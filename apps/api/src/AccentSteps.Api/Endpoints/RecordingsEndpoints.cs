@@ -31,65 +31,80 @@ public static class RecordingsEndpoints
 
 			var recordingId = Guid.NewGuid().ToString();
 			var recordingFolder = Path.Combine(recordingsRoot, recordingId);
-			var pendingFolder = recordingFolder + ".pending";
-
-			// Publish the original, normalized audio and passage together.
-			Directory.CreateDirectory(pendingFolder);
+			Directory.CreateDirectory(recordingFolder);
 			try
 			{
-				var audioPath = Path.Combine(pendingFolder, originalName);
+				var audioPath = Path.Combine(recordingFolder, originalName);
 				await using (var stream = File.Create(audioPath))
 				{
 					await audio.CopyToAsync(stream, cancellationToken);
 				}
 
-				var passagePath = Path.Combine(pendingFolder, "passage.txt");
-				await File.WriteAllTextAsync(passagePath, passage, cancellationToken);
-				await converter.ConvertToWavAsync(audioPath, Path.Combine(pendingFolder, "audio.wav"), cancellationToken);
-				Directory.Move(pendingFolder, recordingFolder);
-			}
-			catch (InvalidDataException)
-			{
-				return Results.BadRequest("Could not read the audio. Please record another take.");
-			}
-			catch (Exception ex) when (ex is Win32Exception or TimeoutException)
-			{
-				app.Logger.LogError(ex, "FFmpeg failed for recording {RecordingId}.", recordingId);
-				return Results.Problem("Audio conversion is unavailable.", statusCode: StatusCodes.Status503ServiceUnavailable);
+				var wavPath = Path.Combine(recordingFolder, "audio.wav");
+				try
+				{
+					await converter.ConvertToWavAsync(audioPath, wavPath, cancellationToken);
+				}
+				catch (InvalidDataException)
+				{
+					return Results.BadRequest("Could not read the audio. Please record another take.");
+				}
+				catch (Exception ex) when (ex is Win32Exception or TimeoutException)
+				{
+					app.Logger.LogError(ex, "FFmpeg failed for recording {RecordingId}.", recordingId);
+					return Results.Problem("Audio conversion is unavailable.", statusCode: StatusCodes.Status503ServiceUnavailable);
+				}
+
+				SpeechAssessment? assessment = null;
+				string message;
+				try
+				{
+					assessment = await speech.AssessPassageAsync(wavPath, passage, cancellationToken);
+					message = assessment is null
+						? "No speech detected. Try recording again."
+						: $"Pronunciation score: {assessment.PronunciationScore:F0}/100.";
+				}
+				catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+				{
+					app.Logger.LogWarning("Assessment failed for recording {RecordingId} ({ErrorType}).",
+						recordingId, ex.GetType().Name);
+					message = "Speech assessment is unavailable.";
+				}
+
+				return Results.Ok(new { message, recordingId, bytes = audio.Length, assessment });
 			}
 			finally
 			{
-				if (Directory.Exists(pendingFolder))
-				{
-					Directory.Delete(pendingFolder, recursive: true);
-				}
+				await DeleteRecordingAsync(recordingFolder, recordingId, app.Logger);
 			}
+		});
+	}
 
-			SpeechAssessment? assessment = null;
-			string message;
+	private static async Task DeleteRecordingAsync(string folder, string recordingId, ILogger logger)
+	{
+		// File handles can take a moment to close. Cleanup must outlive a canceled request.
+		for (var attempt = 1; ; attempt++)
+		{
 			try
 			{
-				var wavPath = Path.Combine(recordingFolder, "audio.wav");
-				assessment = await speech.AssessPassageAsync(wavPath, passage, cancellationToken);
-				message = assessment is null
-					? "Recording saved. No speech detected. Try recording again."
-					: $"Recording saved. Pronunciation score: {assessment.PronunciationScore:F0}/100.";
+				Directory.Delete(folder, recursive: true);
+				return;
 			}
-			catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+			catch (DirectoryNotFoundException)
 			{
-				app.Logger.LogWarning("Assessment failed for recording {RecordingId} ({ErrorType}).",
-					recordingId, ex.GetType().Name);
-				message = "Recording saved. Speech assessment is unavailable.";
+				return;
 			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+			{
+				if (attempt == 3)
+				{
+					logger.LogError(ex, "Could not delete temporary audio for recording {RecordingId}.", recordingId);
+					return;
+				}
 
-			return Results.Ok(new
-			{
-				message,
-				recordingId,
-				bytes = audio.Length,
-				assessment
-			});
-		});
+				await Task.Delay(100 * attempt, CancellationToken.None);
+			}
+		}
 	}
 
 	private static string? GetAudioFileName(string contentType)
