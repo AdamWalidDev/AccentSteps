@@ -112,7 +112,7 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 					aria-label="Back to lessons"
 					aria-haspopup={status === "recording" ? "dialog" : undefined}
 					onClick={handleBackToLessons}
-					disabled={status === "starting" || status === "uploading"}
+					disabled={status === "starting" || status === "analysing"}
 				>
 					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 						strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -188,7 +188,6 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 				<PassageRecorder
 					key={passageIndex}
 					passage={passage.text}
-					hasAssessment={review !== undefined}
 					status={status}
 					selectAudio={selectAudio}
 					onStatusChange={setStatus}

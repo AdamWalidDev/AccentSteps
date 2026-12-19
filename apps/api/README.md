@@ -10,7 +10,8 @@ source control. Run `dotnet run --launch-profile http` from the project director
 
 ## What happens on upload
 
-1. The browser sends the recording and passage to `POST /recordings`.
+1. When uploads are enabled, **Stop recording** sends the completed take and
+   passage to `POST /recordings`. Discarded takes stay off the server.
 2. The API temporarily stores the original audio and a 16 kHz, mono, 16-bit PCM
    WAV in `Recordings/<recordingId>/`. The passage stays in memory.
 3. If configured, the API sends the WAV and passage to Azure Speech for
@@ -26,7 +27,9 @@ source control. Run `dotnet run --launch-profile http` from the project director
    Both values are null when the timing cannot be matched to the scored word.
    When pauses split the take, the API weights each segment's score by its word count.
    If there is no speech or Azure is unavailable, `assessment` is null.
-   The message explains what happened.
+   The message explains what happened. Only a service failure sets `canRetry`
+   to true so the learner can resend the local take with **Retry assessment**.
+   Silence calls for a new recording.
 
 If a file is locked, the API retries deletion twice and logs an error if it
 still cannot delete the folder. A process crash can also interrupt cleanup.

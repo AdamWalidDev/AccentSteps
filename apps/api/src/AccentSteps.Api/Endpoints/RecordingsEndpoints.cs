@@ -56,6 +56,7 @@ public static class RecordingsEndpoints
 				}
 
 				SpeechAssessment? assessment = null;
+				var canRetry = false;
 				string message;
 				try
 				{
@@ -68,10 +69,11 @@ public static class RecordingsEndpoints
 				{
 					app.Logger.LogWarning("Assessment failed for recording {RecordingId} ({ErrorType}).",
 						recordingId, ex.GetType().Name);
+					canRetry = true;
 					message = "Speech assessment is unavailable.";
 				}
 
-				return Results.Ok(new { message, recordingId, bytes = audio.Length, assessment });
+				return Results.Ok(new { message, recordingId, bytes = audio.Length, assessment, canRetry });
 			}
 			finally
 			{
