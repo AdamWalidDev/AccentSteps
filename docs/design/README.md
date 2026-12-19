@@ -2,10 +2,10 @@
 
 ## Before and after recording
 
-The two phones show the same lesson at different points in practice. Keep the
+The two phones show the same AccentSteps lesson before and after recording. Keep the
 banner and passage in place so the learner can find the word they just read.
 
-[![The coastal drive on mobile before recording, with a large Start recording button, and after recording, with playback and feedback on “three”](coastal-drive-before-after.png)](coastal-drive-before-after.png)
+[![AccentSteps on mobile before and after recording The coastal drive, with playback and feedback on “three”](accentsteps-coastal-drive-before-after.png)](accentsteps-coastal-drive-before-after.png)
 
 - **Before the first take**, show the passage on a peach card with **Listen to
   example**. Place **Next passage** below the card, followed by the idle orange
@@ -25,7 +25,7 @@ feedback panel. Select a screenshot to see it at full size.
 
 | Mobile | Desktop |
 | --- | --- |
-| [<img src="coastal-drive-mobile.png" width="240" alt="Stacked reading and feedback cards with recording and navigation actions in a bottom bar">](coastal-drive-mobile.png) | [<img src="coastal-drive-desktop.png" width="720" alt="Reading and recording on the left, with pronunciation feedback for the word three on the right">](coastal-drive-desktop.png) |
+| [<img src="accentsteps-coastal-drive-mobile.png" width="240" alt="AccentSteps on mobile with feedback below the recording and both actions in the bottom bar">](accentsteps-coastal-drive-mobile.png) | [<img src="accentsteps-coastal-drive-desktop.png" width="720" alt="AccentSteps on desktop with the passage and recording on the left and feedback on “three” on the right">](accentsteps-coastal-drive-desktop.png) |
 
 ## Lesson selection
 
