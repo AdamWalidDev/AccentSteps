@@ -34,6 +34,35 @@ function formatTime(seconds: number): string {
     return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`
 }
 
+function AnalysisIndicator() {
+    const indicator = useRef<HTMLDivElement>(null)
+
+    useEffect(() => {
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        indicator.current?.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "instant" : "smooth" })
+    }, [])
+
+    return (
+        <div className="analysing" ref={indicator}>
+            <div className="analysis-ring" aria-hidden="true">
+                <svg viewBox="0 0 100 100" fill="none" strokeWidth="6.5" focusable="false">
+                    <circle cx="50" cy="50" r="46.5" stroke="#ffe7d2" />
+                    <circle
+                        cx="50" cy="50" r="46.5" stroke="currentColor"
+                        pathLength="100" strokeDasharray="66 34" strokeLinecap="round"
+                        transform="rotate(-90 50 50)"
+                    />
+                </svg>
+                {[12, 22, 34, 22, 12].map((height, index) => (
+                    <span key={index} style={{ height: `${height}%`, animationDelay: `${index * 120}ms` }} />
+                ))}
+            </div>
+            <strong>Analyzing your recording</strong>
+            <span>Checking your pronunciation…</span>
+        </div>
+    )
+}
+
 function RecordingTimer() {
     const [elapsedSeconds, setElapsedSeconds] = useState(0)
 
@@ -224,9 +253,7 @@ export default function PassageRecorder({ passage, status, selectAudio, onStatus
                 </>
             )}
             <div className="assessment-status" role="status" aria-atomic="true">
-                {isAnalysing
-                    ? <span className="analysing">Analysing pronunciation…</span>
-                    : notice?.message}
+                {isAnalysing ? <AnalysisIndicator /> : notice?.message}
             </div>
             {audioBlob && notice?.canRetry && (
                 <button type="button" className="retry-assessment" disabled={status !== "idle"}
