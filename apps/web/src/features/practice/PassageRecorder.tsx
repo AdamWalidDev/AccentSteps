@@ -18,6 +18,7 @@ type PassageRecorderProps = {
     passage: string
     hasAssessment: boolean
     status: RecorderStatus
+    selectAudio: (audio: HTMLAudioElement | null) => void
     onStatusChange: (status: RecorderStatus) => void
     onWordScores: (scores: WordScore[]) => void
     children?: ReactNode
@@ -50,7 +51,7 @@ function RecordingTimer() {
     )
 }
 
-export default function PassageRecorder({ passage, hasAssessment, status, onStatusChange, onWordScores, children }: PassageRecorderProps) {
+export default function PassageRecorder({ passage, hasAssessment, status, selectAudio, onStatusChange, onWordScores, children }: PassageRecorderProps) {
     const recorderRef = useRef<MediaRecorder | null>(null)
     const audioRef = useRef<HTMLAudioElement>(null)
     const [audioUrl, setAudioUrl] = useState("")
@@ -74,7 +75,7 @@ export default function PassageRecorder({ passage, hasAssessment, status, onStat
     }, [audioUrl])
 
     async function handleStartRecording() {
-        audioRef.current?.pause()
+        selectAudio(null)
         onStatusChange("starting")
         setMessage("")
         let stream: MediaStream | null = null
@@ -125,11 +126,13 @@ export default function PassageRecorder({ passage, hasAssessment, status, onStat
 
         try {
             if (audio.paused) {
+                selectAudio(audio)
                 await audio.play()
             } else {
                 audio.pause()
             }
         } catch (error) {
+            if (error instanceof DOMException && error.name === "AbortError") return
             console.error("Could not control playback:", error)
         }
     }

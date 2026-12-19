@@ -43,6 +43,7 @@
 }
 
 .main-content .back-to-lessons:focus-visible,
+.main-content .listen-example:focus-visible,
 .discard-dialog button:focus-visible {
     outline: 3px solid #0b132b;
     outline-offset: 3px;
@@ -171,6 +172,55 @@ html:has(.discard-dialog[open]) {
 
 .main-content button:disabled {
     opacity: 0.5;
+}
+
+.passage-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    margin-block: -10px;
+}
+
+.main-content .listen-example {
+    display: inline-flex;
+    /* Keep the speaker in place when the label changes to Pause example. */
+    min-inline-size: 10em;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-size: 0.9375rem;
+    cursor: pointer;
+}
+
+.main-content .listen-example:disabled {
+    cursor: default;
+}
+
+.main-content .listen-example:enabled:is(:hover, :focus-visible) {
+    color: #c73b06;
+}
+
+.example-error {
+    flex-basis: 100%;
+    color: #af2212;
+    font-size: 0.875rem;
+    padding-bottom: 8px;
+}
+
+@media (width < 400px) {
+    .passage-heading .practice-card-title {
+        font-size: 1rem;
+    }
+
+    .main-content .listen-example {
+        font-size: 0.875rem;
+    }
 }
 
 .practice-text {

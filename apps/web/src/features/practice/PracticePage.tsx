@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import ExampleAudio from "./ExampleAudio"
 import { fetchFeedback, type CoachingTip } from "./feedback"
 import { findFocusIndex, splitPassage } from "./focusWord"
 import { passages } from "./passage"
@@ -13,6 +14,7 @@ type FeedbackResult = { status: "ready"; tip: CoachingTip | null } | { status: "
 
 export default function PracticePage({ initialPassageId, onBack }: PracticePageProps) {
 	const [status, setStatus] = useState<RecorderStatus>("idle")
+	const activeAudio = useRef<HTMLAudioElement | null>(null)
 	const discardDialog = useRef<HTMLDialogElement>(null)
 	const [wordScores, setWordScores] = useState<WordScore[]>([])
 	const [feedback, setFeedback] = useState<FeedbackResult | null>(null)
@@ -25,6 +27,16 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 	const focusWord = wordScores.toSorted((a, b) => a.accuracy - b.accuracy)[0]
 	const focusIndex = findFocusIndex(parts, wordScores, focusWord)
 	const showFeedback = focusWord !== undefined && focusIndex !== -1
+
+	// Only one clip can play at a time. Recording needs both clips paused.
+	function selectAudio(next: HTMLAudioElement | null) {
+		if (activeAudio.current !== next) activeAudio.current?.pause()
+		activeAudio.current = next
+	}
+
+	useEffect(() => {
+		return () => selectAudio(null)
+	}, [passage.id])
 
 	useEffect(() => {
 		if (!showFeedback || feedback !== null) return
@@ -114,7 +126,15 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 			)}
 
 			<section className="practice-card">
-				<h2 className="practice-card-title">Reading passage</h2>
+				<header className="passage-heading">
+					<h2 className="practice-card-title">Reading passage</h2>
+					<ExampleAudio
+						key={passage.id}
+						src={passage.audio}
+						disabled={status === "starting" || status === "recording"}
+						selectAudio={selectAudio}
+					/>
+				</header>
 				<p className="practice-text">
 					{parts.map((part, i) => (
 						<span key={i} className={i === focusIndex ? "focus-word" : undefined}>
@@ -127,6 +147,7 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 					passage={passage.text}
 					hasAssessment={showFeedback}
 					status={status}
+					selectAudio={selectAudio}
 					onStatusChange={setStatus}
 					onWordScores={handleWordScores}
 				>
