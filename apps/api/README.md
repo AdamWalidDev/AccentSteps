@@ -1,6 +1,6 @@
 # Recording uploads
 
-The API uses .NET 10 and FFmpeg. From `apps/api/src/AccentCoach.Api`, put
+The API uses .NET 10 and FFmpeg. From `apps/api/src/AccentSteps.Api`, put
 `ffmpeg.exe` (or `ffmpeg`) in `.tools/`, install it on your PATH, or set
 `FFmpeg__Path` to the full executable path. The local binary stays out of Git.
 
@@ -26,7 +26,7 @@ source control. Run `dotnet run --launch-profile http` from the project director
 From the repository root with Node.js 24 and FFmpeg available, run
 
 ```sh
-dotnet build apps/api/src/AccentCoach.Api -c Release
+dotnet build apps/api/src/AccentSteps.Api -c Release
 node --test apps/api/tests/recordings.test.mjs
 ```
 

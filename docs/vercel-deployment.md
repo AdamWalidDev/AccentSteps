@@ -1,6 +1,6 @@
 # Frontend demo on Vercel
 
-Import the existing `AdamWalidDev/AccentCoach` GitHub repository into Vercel.
+Import the existing `AdamWalidDev/AccentSteps` GitHub repository into Vercel.
 
 - Production branch: `main`
 - Root directory: `apps/web`
