@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { findFocusIndex, splitPassage } from "../src/features/practice/focusWord.ts"
+import { exampleTiming, findFocusIndex, getWordHighlights, splitPassage } from "../src/features/practice/focusWord.ts"
 
 function highlight(passage, spoken, focusIndex) {
     const parts = splitPassage(passage)
@@ -40,4 +40,60 @@ test("leaves ambiguous or missing words unmarked", () => {
     assert.equal(highlight(passage, "the", 0), passage)
     assert.equal(highlight(passage, "rain", 0), passage)
     assert.equal(findFocusIndex(splitPassage(passage), []), -1)
+})
+
+test("only scores below 80 are highlighted and the weakest matched word is selected first", () => {
+    const parts = splitPassage("It was a rainy day.")
+    const scores = [
+        { word: "it", accuracy: 80 }, { word: "was", accuracy: 79.9 },
+        { word: "a", accuracy: 90 }, { word: "rainy", accuracy: 0 },
+        { word: "day", accuracy: 63 },
+    ]
+    const { highlights, weakestIndex } = getWordHighlights(parts, scores)
+    assert.deepEqual([...highlights.keys()].map(index => parts[index]), ["was", "rainy", "day"])
+    assert.equal(highlights.get(weakestIndex), scores[3])
+})
+
+test("repeated words keep their own scores and matching take and example audio", () => {
+    const parts = splitPassage("Rain,  rain!")
+    const scores = [
+        { word: "rain", accuracy: 53, startMs: 120, durationMs: 300 },
+        { word: "rain", accuracy: 61, startMs: 610, durationMs: 360 },
+    ]
+    const examples = [["Rain", 0, 340], ["rain", 455, 820]]
+    const { highlights } = getWordHighlights(parts, scores)
+    assert.equal(highlights.get(0), scores[0])
+    assert.equal(highlights.get(2), scores[1])
+    assert.deepEqual(exampleTiming(parts, 0, examples), { startMs: 0, durationMs: 340 })
+    assert.deepEqual(exampleTiming(parts, 2, examples), { startMs: 455, durationMs: 365 })
+})
+
+test("high scores still provide context for repeated words and unmatched scores do not hide valid highlights", () => {
+    const parts = splitPassage("The streets and the sky.")
+    const scores = [
+        { word: "um", accuracy: 9 }, { word: "the", accuracy: 56 }, { word: "sky", accuracy: 95 },
+    ]
+    const { highlights, weakestIndex } = getWordHighlights(parts, scores)
+    assert.deepEqual([...highlights.keys()], [6])
+    assert.equal(weakestIndex, 6)
+    assert.equal(getWordHighlights(parts, [scores[1]]).highlights.size, 0)
+})
+
+test("no highlight or default selection when every score is 80 or better or there is no assessment", () => {
+    const parts = splitPassage("Rain falls.")
+    const scores = [{ word: "rain", accuracy: 80 }, { word: "falls", accuracy: 97 }]
+    for (const take of [scores, []]) {
+        const { highlights, weakestIndex, allPassed } = getWordHighlights(parts, take)
+        assert.equal(highlights.size, 0)
+        assert.equal(weakestIndex, -1)
+        assert.equal(allPassed, take.length > 0)
+    }
+})
+
+test("an extra reading of a single passage word keeps its lowest score", () => {
+    const parts = splitPassage("Rain falls.")
+    const scores = [39, 67, 45].map(accuracy => ({ word: "rain", accuracy }))
+    const { highlights, weakestIndex } = getWordHighlights(parts, scores)
+    assert.equal(highlights.size, 1)
+    assert.equal(highlights.get(weakestIndex), scores[0])
 })

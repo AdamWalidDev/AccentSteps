@@ -65,3 +65,31 @@ export function findFocusIndex(parts: string[], scores: WordScore[], focusWord?:
 	// Don't guess when two occurrences fit equally well.
 	return ranked[0].cost === ranked[1].cost ? -1 : ranked[0].partIndex
 }
+
+export const reviewThreshold = 80
+
+export function getWordHighlights(parts: string[], scores: WordScore[]) {
+	const highlights = new Map<number, WordScore>()
+	let weakestIndex = -1
+	let lowestAccuracy = reviewThreshold
+
+	for (const score of scores) {
+		if (!Number.isFinite(score.accuracy) || score.accuracy < 0 || score.accuracy >= reviewThreshold) continue
+
+		// Use the entire take for context, including correctly pronounced words.
+		const index = findFocusIndex(parts, scores, score)
+		if (index === -1) continue
+
+		// A learner may say the same passage word more than once.
+		const previous = highlights.get(index)
+		if (previous && previous.accuracy <= score.accuracy) continue
+		highlights.set(index, score)
+		if (score.accuracy < lowestAccuracy) {
+			lowestAccuracy = score.accuracy
+			weakestIndex = index
+		}
+	}
+
+	const allPassed = scores.length > 0 && scores.every(score => score.accuracy >= reviewThreshold)
+	return { highlights, weakestIndex, allPassed }
+}
