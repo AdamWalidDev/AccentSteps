@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import ExampleAudio from "./ExampleAudio"
 import { fetchFeedback, type CoachingTip } from "./feedback"
-import { findFocusIndex, splitPassage } from "./focusWord"
+import WordComparison from "./WordComparison"
+import { exampleTiming, findFocusIndex, splitPassage } from "./focusWord"
 import { passages } from "./passage"
 import PassageRecorder, { type RecorderStatus, type WordScore } from "./PassageRecorder"
 
@@ -14,8 +15,9 @@ type FeedbackResult = { status: "ready"; tip: CoachingTip | null } | { status: "
 
 export default function PracticePage({ initialPassageId, onBack }: PracticePageProps) {
 	const [status, setStatus] = useState<RecorderStatus>("idle")
-	const activeAudio = useRef<HTMLAudioElement | null>(null)
+	const activeAudio = useRef<Pick<HTMLAudioElement, "pause"> | null>(null)
 	const discardDialog = useRef<HTMLDialogElement>(null)
+	const [scoredTake, setScoredTake] = useState<Blob>()
 	const [wordScores, setWordScores] = useState<WordScore[]>([])
 	const [feedback, setFeedback] = useState<FeedbackResult | null>(null)
 	const [passageIndex, setPassageIndex] = useState(() =>
@@ -28,8 +30,8 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 	const focusIndex = findFocusIndex(parts, wordScores, focusWord)
 	const showFeedback = focusWord !== undefined && focusIndex !== -1
 
-	// Only one clip can play at a time. Recording needs both clips paused.
-	function selectAudio(next: HTMLAudioElement | null) {
+	// The full recordings and word clips share one playback control.
+	function selectAudio(next: Pick<HTMLAudioElement, "pause"> | null) {
 		if (activeAudio.current !== next) activeAudio.current?.pause()
 		activeAudio.current = next
 	}
@@ -54,7 +56,8 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 		return () => controller.abort()
 	}, [focusWord, showFeedback, feedback])
 
-	function handleWordScores(scores: WordScore[]) {
+	function handleWordScores(scores: WordScore[], take?: Blob) {
+		setScoredTake(take)
 		setWordScores(scores)
 		setFeedback(null)
 	}
@@ -190,6 +193,17 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 							</>
 						)}
 					</div>
+					{scoredTake && (
+						<WordComparison
+							word={parts[focusIndex]}
+							take={scoredTake}
+							takeTiming={focusWord}
+							example={passage.audio}
+							exampleTiming={exampleTiming(parts, focusIndex, passage.exampleWords)}
+							disabled={status !== "idle"}
+							selectAudio={selectAudio}
+						/>
+					)}
 				</section>
 			)}
 		</main>

@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import "./PracticePage.css"
 import IdleWaveform from "./IdleWaveform"
 import Waveform from "./Waveform"
+import type { WordTiming } from "./wordAudio"
 
 const uploadsEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_UPLOAD === "true"
 
 export type RecorderStatus = "idle" | "starting" | "recording" | "uploading"
-export type WordScore = {
+export type WordScore = WordTiming & {
     word: string
     accuracy: number
     errorType: string
@@ -20,7 +21,7 @@ type PassageRecorderProps = {
     status: RecorderStatus
     selectAudio: (audio: HTMLAudioElement | null) => void
     onStatusChange: (status: RecorderStatus) => void
-    onWordScores: (scores: WordScore[]) => void
+    onWordScores: (scores: WordScore[], take?: Blob) => void
     children?: ReactNode
 }
 
@@ -179,7 +180,7 @@ export default function PassageRecorder({ passage, hasAssessment, status, select
                 throw new Error(`Upload failed (HTTP ${response.status})`)
             }
             const result = await response.json()
-            onWordScores(result.assessment?.words ?? [])
+            onWordScores(result.assessment?.words ?? [], audioBlob)
             setMessage(result.message)
         } catch (error) {
             setMessage("Upload failed. Please try again.")

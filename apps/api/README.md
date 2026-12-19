@@ -17,6 +17,9 @@ source control. Run `dotnet run --launch-profile http` from the project director
    US English pronunciation assessment. Existing files are never sent automatically.
 4. The response includes `message`, `recordingId`, `bytes` and `assessment`.
    The assessment contains the transcript, pronunciation score and word scores.
+   Each word includes `startMs` and `durationMs` for playback in the original take.
+   The start time is relative to the beginning of the recording, including pauses.
+   Both values are null when the timing cannot be matched to the scored word.
    When pauses split the take, the API weights each segment's score by its word count.
    If there is no speech or Azure is unavailable, the recording stays saved and
    `assessment` is null. The message explains what happened.

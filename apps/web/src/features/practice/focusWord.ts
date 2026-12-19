@@ -1,3 +1,4 @@
+import type { Passage } from "./passage"
 import type { WordScore } from "./PassageRecorder"
 
 const separators = /([\s.,!?;:]+)/g
@@ -28,12 +29,25 @@ function alignmentCosts(passage: string[], spoken: string[]) {
 	return costs
 }
 
+function wordIndexes(parts: string[]) {
+	return parts.flatMap((part, i) => normalize(part) ? [i] : [])
+}
+
+export function exampleTiming(parts: string[], focusIndex: number, words: Passage["exampleWords"]) {
+	const position = wordIndexes(parts).indexOf(focusIndex)
+	const entry = words[position]
+	if (!entry || entry[0] !== parts[focusIndex]) return null
+
+	const [, startMs, endMs] = entry
+	return { startMs, durationMs: endMs - startMs }
+}
+
 export function findFocusIndex(parts: string[], scores: WordScore[], focusWord?: WordScore) {
 	const focus = focusWord ? scores.indexOf(focusWord) : -1
 	if (focus === -1) return -1
 
 	// Skip separators while matching, but keep the original indexes for highlighting.
-	const partIndexes = parts.flatMap((part, i) => normalize(part) ? [i] : [])
+	const partIndexes = wordIndexes(parts)
 	const words = partIndexes.map(i => normalize(parts[i]))
 	const spoken = scores.map(score => normalize(score.word))
 	const candidates = words.flatMap((word, i) => word === spoken[focus] ? [i] : [])
