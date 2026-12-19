@@ -22,10 +22,13 @@ export default function LessonSelectionPage({
   return (
     <div className="lesson-selection-page">
       <header className="lesson-selection-header">
-        <div className="lesson-brand">
-          <img src="/favicon.svg" alt="" width="32" height="32" />
-          <span>AccentSteps</span>
-        </div>
+        <img
+          className="lesson-brand"
+          src="/images/accentsteps-wordmark.svg"
+          alt="AccentSteps"
+          width="164"
+          height="32"
+        />
         <img
           className="lesson-accent-indicator"
           src="/images/us-flag.svg"
