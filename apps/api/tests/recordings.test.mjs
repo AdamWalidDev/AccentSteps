@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { execFileSync, spawn } from "node:child_process"
 import { once } from "node:events"
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import { join, resolve } from "node:path"
 import { createInterface } from "node:readline"
@@ -33,12 +33,17 @@ async function startApi(t, root, openAIEndpoint = "") {
     throw new Error("The API exited before listening")
 }
 
-test("POST /recordings saves the original, PCM WAV and passage without Azure", { timeout: 30000 }, async t => {
+test("POST /recordings removes only the current upload on conversion or assessment failure", { timeout: 30000 }, async t => {
     const webm = execFileSync(ffmpeg, [
         "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=0.3",
         "-ac", "2", "-ar", "48000", "-c:a", "libopus", "-f", "webm", "pipe:1",
     ], { windowsHide: true })
     const root = mkdtempSync(join(api, "obj/recordings-test-"))
+    const recordings = join(root, "Recordings")
+    const existing = join(recordings, "existing-take")
+    mkdirSync(existing, { recursive: true })
+    writeFileSync(join(existing, "audio.webm"), webm)
+
     const url = await startApi(t, root)
     const response = await fetch(url + "/antiforgery-token")
     assert.equal(response.status, 200, "Could not get an antiforgery token")
@@ -59,27 +64,18 @@ test("POST /recordings saves the original, PCM WAV and passage without Azure", {
     assert.equal((await upload(Buffer.alloc(0), passage)).status, 400)
     assert.equal((await upload(webm, passage, "text/plain")).status, 415)
     assert.equal((await upload("corrupted audio", passage)).status, 400)
+    assert.deepEqual(readdirSync(recordings), ["existing-take"])
 
     const result = await upload(webm, passage)
     assert.equal(result.status, 200)
     const { recordingId, bytes, message, assessment } = await result.json()
     assert.equal(bytes, webm.length)
     assert.equal(assessment, null)
-    assert.match(message, /saved.*unavailable/i)
-
-    const recordings = join(root, "Recordings")
-    assert.deepEqual(readdirSync(recordings), [recordingId])
-    const folder = join(recordings, recordingId)
-    assert.deepEqual(readFileSync(join(folder, "audio.webm")), webm)
-    assert.equal(readFileSync(join(folder, "passage.txt"), "utf8"), passage)
-    const wav = readFileSync(join(folder, "audio.wav"))
-    assert.equal(wav.toString("ascii", 0, 4), "RIFF")
-    assert.equal(wav.toString("ascii", 8, 12), "WAVE")
-    assert.equal(wav.readUInt16LE(20), 1) // PCM
-    assert.equal(wav.readUInt16LE(22), 1) // mono
-    assert.equal(wav.readUInt32LE(24), 16000)
-    assert.equal(wav.readUInt16LE(34), 16)
-    assert.ok(wav.length >= 0.3 * 16000 * 2)
+    assert.match(message, /assessment is unavailable/i)
+    assert.doesNotMatch(message, /saved/i)
+    assert.ok(recordingId)
+    assert.deepEqual(readdirSync(recordings), ["existing-take"])
+    assert.deepEqual(readFileSync(join(existing, "audio.webm")), webm)
 })
 
 test("POST /feedback identifies the weakest sound in a scored word", { timeout: 30000 }, async t => {
