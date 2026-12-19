@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { exampleTiming, findFocusIndex, splitPassage } from "../src/features/practice/focusWord.ts"
 import { passages } from "../src/features/practice/passage.ts"
-import { wordSamples } from "../src/features/practice/wordAudio.ts"
+import { createWordBuffer, wordSamples } from "../src/features/practice/wordAudio.ts"
 import { waveformBars } from "../src/features/practice/waveformBars.ts"
 
 test("example timings match the text and are ordered for every passage", () => {
@@ -55,4 +55,29 @@ test("missing and invalid timestamps never fall back to playing the entire take"
 test("waveforms reflect the clip samples and stay finite for silence", () => {
     assert.deepEqual(waveformBars(Float32Array.of(0, 0, 1, -1), 2), [2, 36])
     assert.deepEqual(waveformBars(new Float32Array(1), 3), [2, 2, 2])
+})
+
+test("switching words slices independent clips from the same decoded take", () => {
+    const samples = new Float32Array(16000)
+    samples.fill(0.25, 0, 4000)
+    samples.fill(0.75, 8000, 12000)
+    const decoded = { sampleRate: 16000, getChannelData: () => samples }
+    const context = {
+        createBuffer(channels, length, rate) {
+            assert.equal(channels, 1)
+            assert.equal(rate, decoded.sampleRate)
+            const data = new Float32Array(length)
+            return { data, copyToChannel: clip => data.set(clip) }
+        },
+    }
+
+    const first = createWordBuffer(context, decoded, { startMs: 0, durationMs: 250 })
+    assert.equal(createWordBuffer(context, decoded, { startMs: null, durationMs: null }), null)
+    const second = createWordBuffer(context, decoded, { startMs: 500, durationMs: 200 })
+    assert.equal(first.data.length, 4000)
+    assert.equal(second.data.length, 3200)
+    assert.equal(first.data[100], 0.25)
+    assert.equal(second.data[100], 0.75)
+    assert.equal(samples[0], 0.25)
+    assert.equal(samples[8000], 0.75)
 })

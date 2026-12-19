@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react"
-import { decodeWord, type WordTiming } from "./wordAudio"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { createWordBuffer, decodeAudio, type WordTiming } from "./wordAudio"
 import { waveformBars } from "./waveformBars"
 
 type PlayerProps = {
@@ -9,6 +9,7 @@ type PlayerProps = {
 }
 
 type WordComparisonProps = PlayerProps & {
+    wordIndex: number
     take: Blob
     takeTiming: WordTiming
     example: string
@@ -17,23 +18,17 @@ type WordComparisonProps = PlayerProps & {
 
 type WordPlayerProps = PlayerProps & {
     label: "You" | "Example"
-    source: Blob | string
+    audio: DecodedAudio | null | undefined
     timing: WordTiming | null
 }
 
-type Clip = { context: AudioContext; buffer: AudioBuffer; bars: number[] }
+type DecodedAudio = { context: AudioContext; buffer: AudioBuffer }
 
-function WordPlayer({ label, word, source, timing, selectAudio, disabled }: WordPlayerProps) {
-    const [clip, setClip] = useState<Clip>()
-    const [failed, setFailed] = useState(false)
-    const [playing, setPlaying] = useState(false)
-    const current = useRef<AudioBufferSourceNode | null>(null)
-    const startMs = timing?.startMs
-    const durationMs = timing?.durationMs
-    const available = startMs != null && durationMs != null && startMs >= 0 && durationMs > 0
+// Keep each full recording decoded while the learner moves between words.
+function useDecodedAudio(source: Blob | string) {
+    const [audio, setAudio] = useState<DecodedAudio | null>()
 
     useEffect(() => {
-        if (!available) return
         const controller = new AbortController()
         const { signal } = controller
         let context: AudioContext | undefined
@@ -41,24 +36,44 @@ function WordPlayer({ label, word, source, timing, selectAudio, disabled }: Word
         async function prepare() {
             try {
                 context = new AudioContext()
-                const buffer = await decodeWord(context, source, { startMs, durationMs }, signal)
-                if (!signal.aborted) {
-                    setClip({ context, buffer, bars: waveformBars(buffer.getChannelData(0), 30) })
-                }
+                const buffer = await decodeAudio(context, source, signal)
+                if (!signal.aborted) setAudio({ context, buffer })
             } catch {
-                if (!signal.aborted) setFailed(true)
+                if (!signal.aborted) setAudio(null)
             }
         }
 
         void prepare()
         return () => {
             controller.abort()
+            void context?.close()
+        }
+    }, [source])
+
+    return audio
+}
+
+function WordPlayer({ label, word, audio, timing, selectAudio, disabled }: WordPlayerProps) {
+    const [failed, setFailed] = useState(false)
+    const [playing, setPlaying] = useState(false)
+    const current = useRef<AudioBufferSourceNode | null>(null)
+    const startMs = timing?.startMs
+    const durationMs = timing?.durationMs
+    const clip = useMemo(() => {
+        if (startMs == null || durationMs == null) return null
+        if (!audio) return audio // undefined while loading, null if decoding failed
+        const buffer = createWordBuffer(audio.context, audio.buffer, { startMs, durationMs })
+        if (!buffer) return null
+        return { context: audio.context, buffer, bars: waveformBars(buffer.getChannelData(0), 30) }
+    }, [audio, startMs, durationMs])
+
+    useEffect(() => {
+        return () => {
             current.current?.stop()
             current.current?.disconnect()
             current.current = null
-            void context?.close()
         }
-    }, [available, source, startMs, durationMs])
+    }, [])
 
     function toggleWord() {
         if (!clip || disabled || failed) return
@@ -113,19 +128,22 @@ function WordPlayer({ label, word, source, timing, selectAudio, disabled }: Word
                     </svg>
                 )}
             </button>
-            {(!available || failed) && (
+            {(clip === null || failed) && (
                 <p role="status">{label === "You" ? "Couldn’t isolate your word." : "Example unavailable."}</p>
             )}
         </div>
     )
 }
 
-export default function WordComparison({ take, takeTiming, example, exampleTiming, ...player }: WordComparisonProps) {
+export default function WordComparison({ wordIndex, take, takeTiming, example, exampleTiming, ...player }: WordComparisonProps) {
+    const takeAudio = useDecodedAudio(take)
+    const exampleAudio = useDecodedAudio(example)
+
     return (
-        <section className="word-comparison" aria-label="Compare the word">
+        <section key={wordIndex} className="word-comparison" aria-label="Compare the word">
             <h3>Compare the word</h3>
-            <WordPlayer {...player} label="You" source={take} timing={takeTiming} />
-            <WordPlayer {...player} label="Example" source={example} timing={exampleTiming} />
+            <WordPlayer {...player} label="You" audio={takeAudio} timing={takeTiming} />
+            <WordPlayer {...player} label="Example" audio={exampleAudio} timing={exampleTiming} />
         </section>
     )
 }

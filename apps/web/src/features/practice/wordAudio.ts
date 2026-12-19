@@ -24,7 +24,7 @@ export function wordSamples(samples: Float32Array, sampleRate: number, timing: W
     return clip
 }
 
-export async function decodeWord(context: AudioContext, source: string | Blob, timing: WordTiming, signal: AbortSignal) {
+export async function decodeAudio(context: AudioContext, source: string | Blob, signal: AbortSignal) {
     let audio: Blob
     if (typeof source === "string") {
         const response = await fetch(source, { signal })
@@ -38,8 +38,12 @@ export async function decodeWord(context: AudioContext, source: string | Blob, t
     signal.throwIfAborted()
     const decoded = await context.decodeAudioData(data)
     signal.throwIfAborted()
+    return decoded
+}
+
+export function createWordBuffer(context: AudioContext, decoded: AudioBuffer, timing: WordTiming) {
     const samples = wordSamples(decoded.getChannelData(0), decoded.sampleRate, timing)
-    if (!samples) throw new Error("Word timing unavailable")
+    if (!samples) return null
 
     const clip = context.createBuffer(1, samples.length, decoded.sampleRate)
     clip.copyToChannel(samples, 0)

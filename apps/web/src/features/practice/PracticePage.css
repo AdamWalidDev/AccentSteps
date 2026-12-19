@@ -234,11 +234,41 @@ html:has(.discard-dialog[open]) {
     padding-block: 16px;
 }
 
-.focus-word {
+.main-content .focus-word {
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    line-height: 1.15;
+    letter-spacing: inherit;
+    color: inherit;
     background-color: #ffe1c6;
     border-radius: 0.15em;
-    text-decoration: underline 0.1em #f34708;
+    text-decoration: underline dotted 0.06em #c73b06;
     text-underline-offset: 0.14em;
+    cursor: pointer;
+}
+
+.main-content .focus-word[aria-pressed="true"] {
+    background-color: #ffbf89;
+    text-decoration: underline solid 0.1em #c73b06;
+}
+
+.main-content .focus-word:focus-visible {
+    outline: 2px solid #0b132b;
+    outline-offset: 2px;
+}
+
+@media (hover: hover) {
+    .main-content .focus-word:hover {
+        background-color: #ffce9f;
+    }
+}
+
+.word-hint {
+    color: #52596b;
+    font-size: 0.875rem;
+    line-height: 1.4;
 }
 
 .recorder-section {
@@ -527,6 +557,15 @@ html:has(.discard-dialog[open]) {
 
     .main-content:has(.recorder-actions.has-recording) {
         padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+    }
+
+    .focus-word-card {
+        scroll-margin-bottom: calc(6rem + env(safe-area-inset-bottom));
+    }
+
+    /* Reserve space for the sound heading and tip above the play buttons. */
+    .coaching-tip[aria-busy="true"] {
+        min-height: 6.5rem;
     }
 
     .recorder-actions.has-recording {
