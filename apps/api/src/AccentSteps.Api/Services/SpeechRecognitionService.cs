@@ -7,7 +7,8 @@ namespace AccentSteps.Api.Services;
 
 // A missing score in a feedback request must not be interpreted as zero.
 public sealed record PhonemeScore(string Phoneme, [property: JsonRequired] double Accuracy);
-public sealed record WordScore(string Word, [property: JsonRequired] double Accuracy, string ErrorType, PhonemeScore[] Phonemes);
+public sealed record WordScore(string Word, [property: JsonRequired] double Accuracy, string ErrorType,
+	PhonemeScore[] Phonemes, double? StartMs = null, double? DurationMs = null);
 public sealed record SpeechAssessment(string Transcript, double PronunciationScore, WordScore[] Words);
 
 public sealed class SpeechRecognitionService(IConfiguration configuration)
@@ -26,6 +27,8 @@ public sealed class SpeechRecognitionService(IConfiguration configuration)
 		}
 
 		var config = SpeechConfig.FromSubscription(key, region);
+		config.OutputFormat = OutputFormat.Detailed;
+		config.RequestWordLevelTimestamps();
 		using var audio = AudioConfig.FromWavFileInput(wavPath);
 		using var recognizer = new SpeechRecognizer(config, "en-US", audio);
 		// Continuous recognition keeps listening through pauses. It doesn't support miscue detection.
@@ -103,16 +106,26 @@ public sealed class SpeechRecognitionService(IConfiguration configuration)
 			return null;
 		}
 
-		var words = scores.Words
-			.Select(word => new WordScore(
+		// Offsets are measured from the start of the entire take, even after a pause.
+		var timings = result.Best()?.FirstOrDefault()?.Words?.ToArray();
+		var assessed = scores.Words.ToArray();
+		var words = assessed.Select((word, index) =>
+		{
+			// Pair by position so repeated words keep their own audio.
+			var timing = timings?.Length == assessed.Length ? timings[index] : null;
+			var matched = timing is { Offset: >= 0, Duration: > 0 }
+				&& string.Equals(timing.Word, word.Word, StringComparison.OrdinalIgnoreCase);
+			return new WordScore(
 				word.Word,
 				word.AccuracyScore,
 				word.ErrorType,
 				word.Phonemes?
 					.Where(sound => double.IsFinite(sound.AccuracyScore))
 					.Select(sound => new PhonemeScore(sound.Phoneme, sound.AccuracyScore))
-					.ToArray() ?? []))
-			.ToArray();
+					.ToArray() ?? [],
+				matched ? TimeSpan.FromTicks(timing!.Offset).TotalMilliseconds : null,
+				matched ? TimeSpan.FromTicks(timing!.Duration).TotalMilliseconds : null);
+		}).ToArray();
 		if (!double.IsFinite(scores.PronunciationScore) || words.Any(word => !double.IsFinite(word.Accuracy)))
 		{
 			throw new InvalidDataException("Azure returned an invalid pronunciation score.");

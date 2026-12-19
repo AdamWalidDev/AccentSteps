@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { waveformBars } from "./waveformBars"
 
 export default function Waveform({ audioBlob, progress }: { audioBlob: Blob; progress: number }) {
     const [bars, setBars] = useState<number[]>([])
@@ -12,22 +13,7 @@ export default function Waveform({ audioBlob, progress }: { audioBlob: Blob; pro
             .then(audio => {
                 if (!active || !audio) return
 
-                const samples = audio.getChannelData(0)
-                const barCount = 60
-                const blockSize = Math.floor(samples.length / barCount)
-                const newBars: number[] = []
-
-                for (let i = 0; i < barCount; i++) {
-                    let sum = 0
-                    for (let j = 0; j < blockSize; j++) {
-                        sum += Math.abs(samples[i * blockSize + j])
-                    }
-                    newBars.push(blockSize > 0 ? sum / blockSize : 0)
-                }
-
-                const max = Math.max(...newBars, 0.0001)
-                // Scale each bar to a height between 2 and 36 pixels.
-                setBars(newBars.map(value => 2 + (value / max) * 34))
+                setBars(waveformBars(audio.getChannelData(0), 60))
             })
             .catch(error => {
                 if (active) console.error("Could not decode audio data", error)

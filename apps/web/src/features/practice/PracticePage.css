@@ -44,6 +44,7 @@
 
 .main-content .back-to-lessons:focus-visible,
 .main-content .listen-example:focus-visible,
+.main-content .play-word:focus-visible,
 .discard-dialog button:focus-visible {
     outline: 3px solid #0b132b;
     outline-offset: 3px;
@@ -410,6 +411,95 @@ html:has(.discard-dialog[open]) {
 
 .coaching-tip .retry-feedback:hover {
     background: #ffe1c6;
+}
+
+.word-comparison {
+    flex: 1 1 100%;
+    min-width: 0;
+    display: grid;
+    gap: 8px;
+    border-top: 1px solid #d6d3ce;
+    padding-top: 12px;
+}
+
+.word-comparison h3 {
+    margin: 0;
+    font-size: 1.0625rem;
+}
+
+.word-player {
+    min-width: 0;
+}
+
+.main-content .play-word {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: #0b132b;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.main-content .play-word:disabled {
+    cursor: default;
+}
+
+.word-play-icon {
+    flex: none;
+}
+
+.word-waveform {
+    flex: 1;
+    min-width: 0;
+    max-width: 58%;
+    margin-left: auto;
+    height: 36px;
+    fill: #f34708;
+}
+
+.word-player:last-child .word-waveform {
+    fill: #164b8e;
+}
+
+.play-word:enabled:is(:hover, :focus-visible) .word-play-icon {
+    color: #c73b06;
+}
+
+.word-player p {
+    font-size: 0.875rem;
+    line-height: 1.35;
+}
+
+@media (width < 800px) {
+    .word-comparison {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+        gap: 14px;
+    }
+
+    .word-comparison h3 {
+        display: none;
+    }
+
+    .main-content .play-word {
+        font-size: 0.9375rem;
+        gap: 6px;
+    }
+
+    .word-waveform {
+        height: 28px;
+    }
+}
+
+@media (width < 360px) {
+    .word-comparison {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2px;
+    }
 }
 
 @media (min-width: 800px) {
