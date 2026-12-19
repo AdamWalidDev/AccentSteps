@@ -68,9 +68,10 @@ test("POST /recordings removes only the current upload on conversion or assessme
 
     const result = await upload(webm, passage)
     assert.equal(result.status, 200)
-    const { recordingId, bytes, message, assessment } = await result.json()
+    const { recordingId, bytes, message, assessment, canRetry } = await result.json()
     assert.equal(bytes, webm.length)
     assert.equal(assessment, null)
+    assert.equal(canRetry, true)
     assert.match(message, /assessment is unavailable/i)
     assert.doesNotMatch(message, /saved/i)
     assert.ok(recordingId)

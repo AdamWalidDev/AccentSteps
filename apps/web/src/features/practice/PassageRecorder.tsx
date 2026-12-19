@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import "./PracticePage.css"
 import IdleWaveform from "./IdleWaveform"
 import Waveform from "./Waveform"
+import { requestAssessment, startRecording } from "./recording"
 import type { WordTiming } from "./wordAudio"
 
 const uploadsEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_UPLOAD === "true"
 
-export type RecorderStatus = "idle" | "starting" | "recording" | "uploading"
+export type RecorderStatus = "idle" | "starting" | "recording" | "analysing"
 export type WordScore = WordTiming & {
     word: string
     accuracy: number
@@ -14,10 +15,10 @@ export type WordScore = WordTiming & {
     phonemes: { phoneme: string; accuracy: number }[]
 }
 
-type Recording = { audio: Blob; passage: string }
+type Recording = { audio: Blob; passage: string; url: string }
+type Notice = { message: string; canRetry?: boolean }
 type PassageRecorderProps = {
     passage: string
-    hasAssessment: boolean
     status: RecorderStatus
     selectAudio: (audio: HTMLAudioElement | null) => void
     onStatusChange: (status: RecorderStatus) => void
@@ -52,18 +53,20 @@ function RecordingTimer() {
     )
 }
 
-export default function PassageRecorder({ passage, hasAssessment, status, selectAudio, onStatusChange, onWordScores, children }: PassageRecorderProps) {
-    const recorderRef = useRef<MediaRecorder | null>(null)
+export default function PassageRecorder({ passage, status, selectAudio, onStatusChange, onWordScores, children }: PassageRecorderProps) {
+    const recorderRef = useRef<ReturnType<typeof startRecording> | null>(null)
+    const assessmentRef = useRef<AbortController | null>(null)
     const audioRef = useRef<HTMLAudioElement>(null)
-    const [audioUrl, setAudioUrl] = useState("")
     const [recording, setRecording] = useState<Recording | null>(null)
     const [microphoneStream, setMicrophoneStream] = useState<MediaStream | null>(null)
-    const [message, setMessage] = useState("")
+    const [notice, setNotice] = useState<Notice>()
     const [isPlaying, setIsPlaying] = useState(false)
     const [currentTime, setCurrentTime] = useState(0)
     const [duration, setDuration] = useState(0)
 
     const isRecording = status === "recording"
+    const isAnalysing = status === "analysing"
+    const audioUrl = recording?.url
     const audioBlob = recording?.passage === passage ? recording.audio : null
     const progress = duration > 0 ? currentTime / duration : 0
 
@@ -78,29 +81,25 @@ export default function PassageRecorder({ passage, hasAssessment, status, select
     async function handleStartRecording() {
         selectAudio(null)
         onStatusChange("starting")
-        setMessage("")
+        setNotice(undefined)
         let stream: MediaStream | null = null
 
         try {
             stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-            const recorder = new MediaRecorder(stream)
-            recorder.addEventListener("dataavailable", (event) => {
-                if (recorderRef.current === recorder && event.data.size > 0) {
-                    setAudioUrl(URL.createObjectURL(event.data))
-                    setRecording({ audio: event.data, passage })
-                }
-            })
-            recorder.addEventListener("stop", () => {
-                recorder.stream.getTracks().forEach((track) => track.stop())
+            recorderRef.current = startRecording(new MediaRecorder(stream), audio => {
                 recorderRef.current = null
                 setMicrophoneStream(null)
-                onStatusChange("idle")
-            })
+                if (!audio) {
+                    setNotice({ message: "We couldn’t capture your recording. Please try again." })
+                    onStatusChange("idle")
+                    return
+                }
 
-            recorder.start()
-            recorderRef.current = recorder
+                setRecording({ audio, passage, url: URL.createObjectURL(audio) })
+                if (uploadsEnabled) void analyseRecording(audio)
+                else onStatusChange("idle")
+            })
             setMicrophoneStream(stream)
-            setAudioUrl("")
             setRecording(null)
             onWordScores([])
             onStatusChange("recording")
@@ -108,17 +107,13 @@ export default function PassageRecorder({ passage, hasAssessment, status, select
             stream?.getTracks().forEach((track) => track.stop())
             setMicrophoneStream(null)
             onStatusChange("idle")
-            setMessage("Could not start recording. Check your microphone permissions.")
+            setNotice({ message: "Could not start recording. Check your microphone permissions." })
             console.error("Could not start recording:", error)
         }
     }
 
     function handleStopRecording() {
-        const recorder = recorderRef.current
-
-        if (recorder && recorder.state !== "inactive") {
-            recorder.stop()
-        }
+        recorderRef.current?.stop()
     }
 
     async function handlePlayPause() {
@@ -148,45 +143,31 @@ export default function PassageRecorder({ passage, hasAssessment, status, select
         window.addEventListener("beforeunload", handleBeforeUnload)
         return () => {
             window.removeEventListener("beforeunload", handleBeforeUnload)
-            recorderRef.current?.stream.getTracks().forEach((track) => track.stop())
+            assessmentRef.current?.abort()
+            recorderRef.current?.discard()
             recorderRef.current = null
         }
     }, [])
 
-    async function handleUpload() {
-        if (!uploadsEnabled || !audioBlob || status !== "idle") return
+    async function analyseRecording(audio: Blob) {
+        if (assessmentRef.current) return
 
-        onStatusChange("uploading")
-        setMessage("")
-
+        const controller = new AbortController()
+        assessmentRef.current = controller
+        onStatusChange("analysing")
+        setNotice(undefined)
         try {
-            const tokenResponse = await fetch("/antiforgery-token")
-            if (!tokenResponse.ok) {
-                throw new Error("Could not get upload token")
+            const result = await requestAssessment(audio, passage, controller.signal)
+            if (controller.signal.aborted) return
+            onWordScores(result.assessment?.words ?? [], audio)
+            setNotice({ message: result.message, canRetry: result.canRetry })
+        } catch {
+            if (!controller.signal.aborted) {
+                setNotice({ message: "We couldn’t assess this recording.", canRetry: true })
             }
-            const { token } = await tokenResponse.json()
-
-            const formData = new FormData()
-            formData.append("audio", audioBlob, "recording")
-            formData.append("passage", passage)
-
-            const response = await fetch("/recordings", {
-                method: "POST",
-                headers: { RequestVerificationToken: token },
-                body: formData
-            })
-
-            if (!response.ok) {
-                throw new Error(`Upload failed (HTTP ${response.status})`)
-            }
-            const result = await response.json()
-            onWordScores(result.assessment?.words ?? [], audioBlob)
-            setMessage(result.message)
-        } catch (error) {
-            setMessage("Upload failed. Please try again.")
-            console.error("Error uploading recording:", error)
         } finally {
-            onStatusChange("idle")
+            assessmentRef.current = null
+            if (!controller.signal.aborted) onStatusChange("idle")
         }
     }
 
@@ -197,11 +178,6 @@ export default function PassageRecorder({ passage, hasAssessment, status, select
             )}
             {audioBlob && audioUrl && (
                 <>
-                    {uploadsEnabled && !hasAssessment && (
-                        <button type="button" className="upload-recording" onClick={handleUpload} disabled={status !== "idle"}>
-                            {status === "uploading" ? "Uploading…" : "Upload for feedback"}
-                        </button>
-                    )}
                     <h2>Your Recording</h2>
                     <div className="playback-row">
                         <button
@@ -247,6 +223,17 @@ export default function PassageRecorder({ passage, hasAssessment, status, select
                     />
                 </>
             )}
+            <div className="assessment-status" role="status" aria-atomic="true">
+                {isAnalysing
+                    ? <span className="analysing">Analysing pronunciation…</span>
+                    : notice?.message}
+            </div>
+            {audioBlob && notice?.canRetry && (
+                <button type="button" className="retry-assessment" disabled={status !== "idle"}
+                    onClick={() => analyseRecording(audioBlob)}>
+                    Retry assessment
+                </button>
+            )}
             <div className={`recorder-actions${audioBlob ? " has-recording" : ""}`}>
                 {!audioBlob && children}
                 {!audioBlob && (
@@ -258,7 +245,7 @@ export default function PassageRecorder({ passage, hasAssessment, status, select
                 <button
                     type="button"
                     onClick={isRecording ? handleStopRecording : handleStartRecording}
-                    disabled={status === "starting" || status === "uploading"}
+                    disabled={status === "starting" || isAnalysing}
                     className={isRecording ? "stop-recording" : "start-recording"}
                 >
                     {!isRecording && (
@@ -281,7 +268,9 @@ export default function PassageRecorder({ passage, hasAssessment, status, select
                 </button>
                 {audioBlob && children}
             </div>
-            <p role="status">{message}</p>
+            {uploadsEnabled && !audioBlob && (
+                <p className="assessment-note">When you stop, your recording is sent for feedback.</p>
+            )}
         </section>
     )
 }
