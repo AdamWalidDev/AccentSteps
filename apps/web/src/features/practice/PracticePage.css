@@ -44,6 +44,7 @@
 
 .main-content .back-to-lessons:focus-visible,
 .main-content .listen-example:focus-visible,
+.main-content .stop-recording:focus-visible,
 .main-content .play-word:focus-visible,
 .discard-dialog button:focus-visible {
     outline: 3px solid #0b132b;
@@ -157,8 +158,22 @@ html:has(.discard-dialog[open]) {
 }
 
 .main-content .stop-recording {
-    background-color: #dc3545;
-    box-shadow: 0 4px 0 #7a1c1c;
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    padding: 0;
+    border-radius: 50%;
+    background-color: #dc4408;
+    color: white;
+    box-shadow: 0 3px 7px rgb(124 39 12 / 12%);
+    cursor: pointer;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .main-content .stop-recording {
+        transition: width 0.28s ease, border-radius 0.22s, background-color 0.22s, transform 0.15s;
+    }
 }
 
 .main-content .start-recording:active:not(:disabled) {
@@ -167,7 +182,7 @@ html:has(.discard-dialog[open]) {
 }
 
 .main-content .stop-recording:active:not(:disabled) {
-    transform: translateY(4px);
+    transform: scale(0.94);
     box-shadow: none;
 }
 
@@ -285,6 +300,10 @@ html:has(.discard-dialog[open]) {
     flex-wrap: wrap;
 }
 
+.recorder-actions:not(.has-recording) {
+    justify-content: center;
+}
+
 .recorder-actions:not(.has-recording) .start-recording {
     width: 100%;
 }
@@ -298,9 +317,12 @@ html:has(.discard-dialog[open]) {
     flex: 0 0 100%;
     display: grid;
     justify-items: center;
-    /* Reserve the timer row so starting a take doesn't shift the controls. */
-    grid-template-rows: auto minmax(32px, auto);
-    padding-top: 32px;
+    padding-block: 32px;
+}
+
+.idle-waveform:has(.recording-timer) {
+    padding-block: 16px 0;
+    gap: 8px;
 }
 
 .idle-waveform svg {
@@ -311,10 +333,20 @@ html:has(.discard-dialog[open]) {
 }
 
 .recording-timer {
-    align-self: center;
-    font-size: 1.125rem;
-    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9375rem;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
+}
+
+.recording-timer::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: #dc4408;
 }
 
 .main-content .recorder-section button {

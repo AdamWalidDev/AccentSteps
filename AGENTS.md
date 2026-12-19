@@ -11,12 +11,11 @@
 ## Personalized recommendations (post-MVP)
 
 Keep the MVP passage-only. When adding daily practice, use these mobile
-references for layout and interactions. Keep the current AccentSteps branding
-even though the mockup shows the earlier name.
+references for the AccentSteps layout, branding and interactions.
 
 | Recommended for you | Daily practice |
 | --- | --- |
-| [<img src="docs/design/recommended-for-you.png" width="270" alt="Daily review words, a new word and a related story">](docs/design/recommended-for-you.png) | [<img src="docs/design/daily-practice.png" width="270" alt="Word playback, highlighted sound, coaching tip and retry">](docs/design/daily-practice.png) |
+| [<img src="docs/design/accentsteps-recommended-for-you.png" width="270" alt="AccentSteps recommends two review words, a new word and a related story">](docs/design/accentsteps-recommended-for-you.png) | [<img src="docs/design/accentsteps-daily-practice.png" width="270" alt="AccentSteps daily practice with word playback, a highlighted sound, a coaching tip and a retry button">](docs/design/accentsteps-daily-practice.png) |
 
 ### Build the daily set
 

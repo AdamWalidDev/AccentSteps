@@ -48,7 +48,7 @@ function RecordingTimer() {
 
     return (
         <span className="recording-timer" role="timer" aria-label="Recording time">
-            {formatTime(elapsedSeconds)}
+            Recording {formatTime(elapsedSeconds)}
         </span>
     )
 }
@@ -238,8 +238,8 @@ export default function PassageRecorder({ passage, status, selectAudio, onStatus
                 {!audioBlob && children}
                 {!audioBlob && (
                     <div className="idle-waveform">
-                        <IdleWaveform stream={isRecording ? microphoneStream : null} />
                         {isRecording && <RecordingTimer />}
+                        <IdleWaveform stream={isRecording ? microphoneStream : null} />
                     </div>
                 )}
                 <button
@@ -247,8 +247,13 @@ export default function PassageRecorder({ passage, status, selectAudio, onStatus
                     onClick={isRecording ? handleStopRecording : handleStartRecording}
                     disabled={status === "starting" || isAnalysing}
                     className={isRecording ? "stop-recording" : "start-recording"}
+                    aria-label={isRecording ? "Stop recording" : undefined}
                 >
-                    {!isRecording && (
+                    {isRecording ? (
+                        <svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true">
+                            <rect width="22" height="22" rx="3" />
+                        </svg>
+                    ) : (
                         <svg
                             width="24"
                             height="24"
@@ -264,7 +269,7 @@ export default function PassageRecorder({ passage, status, selectAudio, onStatus
                             <path d="M12 19v3M8 22h8" />
                         </svg>
                     )}
-                    {isRecording ? "Stop recording" : audioBlob ? "Record again" : "Start recording"}
+                    {!isRecording && (audioBlob ? "Record again" : "Start recording")}
                 </button>
                 {audioBlob && children}
             </div>
