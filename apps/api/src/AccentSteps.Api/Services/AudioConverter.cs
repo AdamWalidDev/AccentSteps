@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace AccentCoachApi.Services;
+namespace AccentSteps.Api.Services;
 
 public sealed class AudioConverter
 {

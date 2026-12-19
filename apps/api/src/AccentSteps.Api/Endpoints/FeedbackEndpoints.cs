@@ -1,6 +1,6 @@
-﻿using AccentCoachApi.Services;
+﻿using AccentSteps.Api.Services;
 
-namespace AccentCoachApi.Endpoints;
+namespace AccentSteps.Api.Endpoints;
 
 public sealed record FeedbackRequest(WordScore FocusWord);
 

@@ -3,7 +3,7 @@ using Microsoft.CognitiveServices.Speech;
 using Microsoft.CognitiveServices.Speech.Audio;
 using Microsoft.CognitiveServices.Speech.PronunciationAssessment;
 
-namespace AccentCoachApi.Services;
+namespace AccentSteps.Api.Services;
 
 // A missing score in a feedback request must not be interpreted as zero.
 public sealed record PhonemeScore(string Phoneme, [property: JsonRequired] double Accuracy);

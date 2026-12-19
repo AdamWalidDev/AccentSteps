@@ -8,10 +8,10 @@
 **/obj/
 
 # Local recordings and their passage text
-/apps/api/src/AccentCoach.Api/Recordings/
+/apps/api/src/AccentSteps.Api/Recordings/
 
 # Optional local FFmpeg installation
-/apps/api/src/AccentCoach.Api/.tools/
+/apps/api/src/AccentSteps.Api/.tools/
 
 # Frontend
 **/node_modules/

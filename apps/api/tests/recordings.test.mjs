@@ -7,8 +7,8 @@ import { join, resolve } from "node:path"
 import { createInterface } from "node:readline"
 import test from "node:test"
 
-const api = resolve(import.meta.dirname, "../src/AccentCoach.Api")
-const dll = join(api, "bin/Release/net10.0/AccentCoach.Api.dll")
+const api = resolve(import.meta.dirname, "../src/AccentSteps.Api")
+const dll = join(api, "bin/Release/net10.0/AccentSteps.Api.dll")
 const executable = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg"
 const local = join(api, ".tools", executable)
 const ffmpeg = process.env.FFmpeg__Path || (existsSync(local) ? local : executable)

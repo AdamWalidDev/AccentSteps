@@ -1,8 +1,8 @@
 using System.ComponentModel;
-using AccentCoachApi.Services;
+using AccentSteps.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
-namespace AccentCoachApi.Endpoints;
+namespace AccentSteps.Api.Endpoints;
 
 public static class RecordingsEndpoints
 {

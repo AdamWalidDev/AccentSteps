@@ -1,5 +1,5 @@
-using AccentCoachApi.Endpoints;
-using AccentCoachApi.Services;
+using AccentSteps.Api.Endpoints;
+using AccentSteps.Api.Services;
 using Microsoft.AspNetCore.Antiforgery;
 
 var builder = WebApplication.CreateBuilder(args);

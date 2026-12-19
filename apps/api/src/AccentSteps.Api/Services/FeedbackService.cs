@@ -1,6 +1,6 @@
 ﻿using OpenAI.Responses;
 
-namespace AccentCoachApi.Services
+namespace AccentSteps.Api.Services
 {
 	public sealed class FeedbackService(IConfiguration configuration)
 	{
