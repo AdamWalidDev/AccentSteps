@@ -26,7 +26,7 @@ export default function LessonSelectionPage({
           className="lesson-brand"
           src="/images/accentsteps-wordmark.svg"
           alt="AccentSteps"
-          width="164"
+          width="184"
           height="32"
         />
         <img
