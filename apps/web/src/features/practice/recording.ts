@@ -63,6 +63,13 @@ export async function requestAssessment(audio: Blob, passage: string, signal: Ab
     if (response.status === 400 || response.status === 415) {
         return { message: "We couldn’t read the audio. Please record another take.", assessment: null }
     }
+    if (response.status === 429) {
+        return {
+            message: "You’ve used all 10 pronunciation checks for today. You can still listen to your recording. Checks reset at midnight UTC.",
+            assessment: null,
+            canRetry: false,
+        }
+    }
     if (!response.ok) throw new Error(`Assessment failed (HTTP ${response.status})`)
     return response.json()
 }

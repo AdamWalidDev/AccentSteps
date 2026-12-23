@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using AccentSteps.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace AccentSteps.Api.Endpoints;
 
@@ -11,7 +12,11 @@ public static class RecordingsEndpoints
 		var recordingsRoot = Path.Combine(app.Environment.ContentRootPath, "Recordings");
 
 		app.MapPost("/recordings", async (IFormFile? audio, [FromForm] string? passage,
-			AudioConverter converter, SpeechRecognitionService speech, CancellationToken cancellationToken) =>
+			AudioConverter converter,
+			SpeechRecognitionService speech,
+			ClaimsPrincipal user,
+			RecordingLimitService limitService,
+			CancellationToken cancellationToken) =>
 		{
 			if (audio is null || audio.Length == 0)
 			{
@@ -55,6 +60,21 @@ public static class RecordingsEndpoints
 					return Results.Problem("Audio conversion is unavailable.", statusCode: StatusCodes.Status503ServiceUnavailable);
 				}
 
+				if (!user.IsInRole("Admin"))
+				{
+					var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+
+					if (string.IsNullOrEmpty(userId))
+					{
+						return Results.Forbid();
+					}
+
+					if (!await limitService.TryConsumeAsync(userId, cancellationToken))
+					{
+						return Results.StatusCode(
+							StatusCodes.Status429TooManyRequests);
+					}
+				}
 				SpeechAssessment? assessment = null;
 				var canRetry = false;
 				string message;
@@ -79,7 +99,9 @@ public static class RecordingsEndpoints
 			{
 				await DeleteRecordingAsync(recordingFolder, recordingId, app.Logger);
 			}
-		});
+		})
+		.RequireAuthorization("BetaAccess")
+		.DisableCookieRedirect();
 	}
 
 	private static async Task DeleteRecordingAsync(string folder, string recordingId, ILogger logger)
