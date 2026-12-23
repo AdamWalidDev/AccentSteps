@@ -52,6 +52,8 @@ public static class AuthEndpoints
 
 			await signInManager.SignOutAsync();
 			return Results.Ok(new { message = "Logout successful." });
-		}).RequireAuthorization();
+		})
+		.RequireAuthorization()
+		.DisableCookieRedirect();
 	}
 }
