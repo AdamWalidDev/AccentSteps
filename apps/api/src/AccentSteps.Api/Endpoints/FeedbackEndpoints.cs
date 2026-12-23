@@ -31,6 +31,8 @@ public static class FeedbackEndpoints
 			}
 
 			return Results.Ok(new { focusWord.Word, focusWord.Accuracy, weakestPhoneme, feedback });
-		});
+		})
+		.RequireAuthorization("BetaAccess")
+		.DisableCookieRedirect();
 	}
 }

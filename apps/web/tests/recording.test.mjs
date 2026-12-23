@@ -77,6 +77,20 @@ test("assessment sends the completed take and passage once with the antiforgery 
     assert.equal(await upload[1].body.get("audio").text(), "take")
 })
 
+test("a 429 response explains the daily limit without offering a retry", async t => {
+    t.mock.method(globalThis, "fetch", async url => {
+        if (url === "/antiforgery-token") return Response.json({ token: "test-token" })
+        assert.equal(url, "/recordings")
+        return new Response(null, { status: 429 })
+    })
+
+    const result = await requestAssessment(new Blob(["take"]), "Rain falls.", new AbortController().signal)
+    assert.match(result.message, /10 pronunciation checks/)
+    assert.match(result.message, /midnight UTC/)
+    assert.equal(result.assessment, null)
+    assert.equal(result.canRetry, false)
+})
+
 test("a failed token request never sends audio", async t => {
     const request = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 503 }))
     await assert.rejects(requestAssessment(new Blob(["take"]), "Rain falls.", new AbortController().signal))
