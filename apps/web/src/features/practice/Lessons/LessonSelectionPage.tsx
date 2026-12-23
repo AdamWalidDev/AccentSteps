@@ -1,13 +1,16 @@
+import type { ReactNode } from "react";
 import "./LessonSelectionPage.css";
 import { passages, type Passage } from "../passage";
 
 type LessonSelectionPageProps = {
+  children?: ReactNode;
   selectedDifficulty: Passage["difficulty"] | null;
   onDifficultyChange: (difficulty: Passage["difficulty"] | null) => void;
   onStartPractice: (passageId: number) => void;
 };
 
 export default function LessonSelectionPage({
+  children,
   selectedDifficulty,
   onDifficultyChange,
   onStartPractice,
@@ -43,6 +46,7 @@ export default function LessonSelectionPage({
           <h1>Choose your lesson</h1>
           <p>A little practice, every day.</p>
         </header>
+        {children}
         <div className="difficulty-filters" role="group" aria-label="Filter by difficulty">
           <button
             type="button"
