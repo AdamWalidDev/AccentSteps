@@ -46,3 +46,37 @@ node --test apps/api/tests/recordings.test.mjs
 The test uses a generated WebM tone, a temporary folder and disabled speech
 credentials. It checks that invalid audio and failed assessments leave no
 temporary files and that an existing recording stays intact.
+
+## Inviting beta testers
+
+Sign in as an Admin, open **Invite beta tester** on the lesson page, enter
+the tester’s email and choose **Create link**. Use **Copy link** and send it
+privately to the intended tester. Anyone with the link can set the initial
+password. AccentSteps sends no email. The link expires after 24 hours and
+works once. To replace a lost or expired link, enter the same email again
+and choose **Replace link**. This invalidates the first link.
+
+The link uses the website’s current origin. A localhost link works only on
+your computer. For remote testers, open the deployed HTTPS website with
+`VITE_ENABLE_UPLOAD=true` set at build time. Route `/admin`, `/auth`,
+`/antiforgery-token`, `/recordings` and `/feedback` to the same API.
+Keep the API’s ASP.NET Core Data Protection keys across restarts.
+
+`POST /admin/beta-testers` creates the invited account. It requires the Admin
+role and always assigns BetaTester. The public invitation endpoints check
+an Identity token tied to that account before showing the email or setting
+its first password. The app removes the invitation from the address bar.
+Reopen the original link if you refresh before finishing setup.
+
+### Testing invitations locally
+
+With Docker running, the `postgres:17-alpine` image installed and the
+project’s EF tools restored, run these commands from the repository root
+in PowerShell. The test creates a temporary PostgreSQL container and stops
+it after the check.
+
+```powershell
+dotnet build apps/api/src/AccentSteps.Api -c Release
+$env:RUN_INVITATION_TESTS = '1'
+node --test apps/api/tests/invitations.test.mjs
+```
