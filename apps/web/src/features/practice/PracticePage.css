@@ -152,7 +152,7 @@ html:has(.discard-dialog[open]) {
     align-items: center;
     justify-content: center;
     gap: 10px;
-    background-color: #c73b06;
+    background: var(--record-gradient);
     font-weight: 700;
     border-radius: 10px;
     box-shadow: none;
@@ -160,6 +160,11 @@ html:has(.discard-dialog[open]) {
 
 .main-content button:disabled {
     opacity: 0.5;
+}
+
+.main-content .start-recording:disabled {
+    opacity: 1;
+    cursor: progress;
 }
 
 .main-content :is(.back-to-lessons, .listen-example):disabled {
@@ -263,6 +268,7 @@ html:has(.discard-dialog[open]) {
 }
 
 .recorder-section {
+    --record-gradient: linear-gradient(90deg, #ff7901, #fa5c01 55%, #f04400);
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -414,6 +420,22 @@ html:has(.discard-dialog[open]) {
     align-items: baseline;
 }
 
+/* Keep the outgoing feedback at its document position as the passage scrolls back. */
+.focus-word-card[inert] {
+    position: absolute;
+    inset-inline: 17px;
+    animation: feedback-exit 260ms ease-in forwards;
+}
+
+@keyframes feedback-exit {
+    to { opacity: 0; }
+}
+
+.recorder-control[data-retake] {
+    position: relative;
+    z-index: 1;
+}
+
 .focus-word-card h2 {
     display: flex;
     align-items: center;
@@ -552,7 +574,7 @@ html:has(.discard-dialog[open]) {
 }
 
 @media (min-width: 800px) {
-    .main-content:has(.focus-word-card) {
+    .main-content:has(.focus-word-card:not([inert])) {
         display: grid;
         grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
         align-content: start;

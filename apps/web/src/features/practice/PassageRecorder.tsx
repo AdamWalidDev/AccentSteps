@@ -3,6 +3,7 @@ import "./PracticePage.css"
 import RecorderControl, { MicrophoneIcon } from "./RecorderControl"
 import Waveform from "./Waveform"
 import { requestAssessment, startRecording } from "./recording"
+import type { RetakeOrigin } from "./retake"
 import type { WordTiming } from "./wordAudio"
 
 const uploadsEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_UPLOAD === "true"
@@ -21,6 +22,7 @@ type PassageRecorderProps = {
     passage: string
     status: RecorderStatus
     selectAudio: (audio: HTMLAudioElement | null) => void
+    onTakeStart: () => void
     onStatusChange: (status: RecorderStatus) => void
     onWordScores: (scores: WordScore[], take?: Blob) => void
     children?: ReactNode
@@ -34,10 +36,12 @@ function formatTime(seconds: number): string {
     return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`
 }
 
-export default function PassageRecorder({ passage, status, selectAudio, onStatusChange, onWordScores, children }: PassageRecorderProps) {
+export default function PassageRecorder({ passage, status, selectAudio, onTakeStart, onStatusChange, onWordScores, children }: PassageRecorderProps) {
     const recorderRef = useRef<ReturnType<typeof startRecording> | null>(null)
     const assessmentRef = useRef<AbortController | null>(null)
+    const againRef = useRef<HTMLButtonElement>(null)
     const audioRef = useRef<HTMLAudioElement>(null)
+    const [retake, setRetake] = useState<RetakeOrigin | null>(null)
     const [recording, setRecording] = useState<Recording | null>(null)
     const [microphoneStream, setMicrophoneStream] = useState<MediaStream | null>(null)
     const [notice, setNotice] = useState<Notice>()
@@ -62,7 +66,6 @@ export default function PassageRecorder({ passage, status, selectAudio, onStatus
     async function handleStartRecording() {
         selectAudio(null)
         onStatusChange("starting")
-        setNotice(undefined)
         let stream: MediaStream | null = null
 
         try {
@@ -71,6 +74,7 @@ export default function PassageRecorder({ passage, status, selectAudio, onStatus
                 recorderRef.current = null
                 setMicrophoneStream(null)
                 if (!audio) {
+                    setRetake(null)
                     setNotice({ message: "We couldn’t capture your recording. Please try again." })
                     onStatusChange("idle")
                     return
@@ -78,17 +82,24 @@ export default function PassageRecorder({ passage, status, selectAudio, onStatus
 
                 setRecording({ audio, passage, url: URL.createObjectURL(audio) })
                 if (uploadsEnabled) void analyseRecording(audio)
-                else onStatusChange("idle")
+                else {
+                    setRetake(null)
+                    onStatusChange("idle")
+                }
             })
+            // Measure only after permission succeeds, before removing playback and feedback.
+            const button = againRef.current?.getBoundingClientRect()
+            setRetake(button ? { button, scrollY: window.scrollY } : null)
+            setNotice(undefined)
             setMicrophoneStream(stream)
             setRecording(null)
-            onWordScores([])
+            onTakeStart()
             onStatusChange("recording")
         } catch (error) {
             stream?.getTracks().forEach((track) => track.stop())
             setMicrophoneStream(null)
             onStatusChange("idle")
-            setNotice({ message: "Could not start recording. Check your microphone permissions." })
+            setNotice({ message: "Could not start recording. Check your microphone permissions.", canRetry: notice?.canRetry })
             console.error("Could not start recording:", error)
         }
     }
@@ -153,7 +164,10 @@ export default function PassageRecorder({ passage, status, selectAudio, onStatus
             }
         } finally {
             assessmentRef.current = null
-            if (!controller.signal.aborted) onStatusChange("idle")
+            if (!controller.signal.aborted) {
+                setRetake(null)
+                onStatusChange("idle")
+            }
         }
     }
 
@@ -220,7 +234,7 @@ export default function PassageRecorder({ passage, status, selectAudio, onStatus
             )}
             {showReview ? (
                 <div className="recorder-actions has-recording">
-                    <button type="button" className="start-recording" onClick={handleStartRecording}
+                    <button ref={againRef} type="button" className="start-recording" onClick={handleStartRecording}
                         disabled={status === "starting"}>
                         <MicrophoneIcon /> Record again
                     </button>
@@ -228,7 +242,7 @@ export default function PassageRecorder({ passage, status, selectAudio, onStatus
                 </div>
             ) : (
                 <>
-                    <RecorderControl status={status} stream={microphoneStream}
+                    <RecorderControl retake={retake} status={status} stream={microphoneStream}
                         onStart={handleStartRecording} onStop={handleStopRecording} />
                     <div className="recorder-navigation" aria-hidden={status !== "idle"}>
                         {children}

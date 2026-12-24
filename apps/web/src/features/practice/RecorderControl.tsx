@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { microphoneBarHeights, startMicrophoneWaveform } from "./microphoneWaveform"
+import { animateRetake, type RetakeOrigin } from "./retake"
 import type { RecorderStatus } from "./PassageRecorder"
 import "./RecorderControl.css"
 
 type ControlProps = {
+    retake: RetakeOrigin | null
     status: RecorderStatus
     stream: MediaStream | null
     onStart: () => void
@@ -65,23 +67,32 @@ function LiveWaveform({ stream }: { stream: MediaStream | null }) {
     )
 }
 
-export default function RecorderControl({ status, stream, onStart, onStop }: ControlProps) {
+export default function RecorderControl({ retake, status, stream, onStart, onStop }: ControlProps) {
+    const pill = useRef<HTMLButtonElement>(null)
     const recording = status === "recording"
     const analysing = status === "analysing"
 
+    useLayoutEffect(() => {
+        if (!retake || !pill.current) return
+        pill.current.focus({ preventScroll: true })
+        return animateRetake(pill.current, retake)
+    }, [retake])
+
     return (
-        <div className="recorder-control" data-state={status}>
+        <div className="recorder-control" data-state={status} data-retake={retake ? "" : undefined}>
             <div className="recorder-caption">
                 {(recording || analysing) && <RecordingTimer running={recording} />}
                 <strong className="analysis-caption" role="status">{analysing && "Analyzing…"}</strong>
             </div>
-            <button type="button" className="record-pill" onClick={recording ? onStop : onStart}
+            <button ref={pill} type="button" className="record-pill" onClick={recording ? onStop : onStart}
                 disabled={status === "starting" || analysing}
                 aria-label={recording ? "Stop recording" : analysing ? "Analyzing recording" : "Start recording"}>
-                <span className="pill-start" aria-hidden="true">
-                    <MicrophoneIcon />
-                    <span>Start recording</span>
-                </span>
+                {!retake && (
+                    <span className="pill-start" aria-hidden="true">
+                        <MicrophoneIcon />
+                        <span>Start recording</span>
+                    </span>
+                )}
                 <span className="pill-recording" aria-hidden="true">
                     <LiveWaveform stream={stream} />
                     <span className="pill-stop">Stop</span>
