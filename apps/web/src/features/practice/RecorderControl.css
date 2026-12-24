@@ -54,7 +54,7 @@
     width: 100%;
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, #ff7901, #fa5c01 55%, #f04400);
+    background: var(--record-gradient);
 }
 
 .record-pill:active:enabled::before {
@@ -127,8 +127,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
     .recorder-control:is([data-state="recording"], [data-state="analysing"]) .record-pill::before {
-        animation: mic-press 830ms var(--ease);
         transition: width 620ms var(--ease);
+    }
+
+    .recorder-control:not([data-retake]):is([data-state="recording"], [data-state="analysing"]) .record-pill::before {
+        animation: mic-press 830ms var(--ease);
     }
 
     .recorder-navigation, .recording-timer {
@@ -157,6 +160,15 @@
 
     .recorder-control[data-state="recording"] .pill-stop {
         animation: control-in 225ms ease 600ms backwards;
+    }
+
+    .recorder-control[data-retake][data-state="recording"] .pill-stop {
+        animation-duration: 160ms;
+        animation-delay: 0ms;
+    }
+
+    .recorder-control[data-retake][data-state="recording"] .recording-timer {
+        animation-delay: 240ms;
     }
 
     .recorder-control[data-state="analysing"] .pill-recording {

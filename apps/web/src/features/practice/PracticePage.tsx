@@ -11,7 +11,7 @@ type PracticePageProps = {
 	onBack: () => void
 }
 
-type Review = ReturnType<typeof getWordHighlights> & { take?: Blob }
+type Review = ReturnType<typeof getWordHighlights> & { take?: Blob; exitTop?: number }
 type FeedbackResult =
 	| { status: "loading" }
 	| { status: "ready"; tip: CoachingTip | null }
@@ -75,6 +75,18 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 		setFocusIndex(result.weakestIndex)
 		const weakest = result.highlights.get(result.weakestIndex)
 		if (weakest) void loadFeedback(result.weakestIndex, weakest)
+	}
+
+	function handleTakeStart() {
+		const card = feedbackCard.current
+		// Let the old feedback recede with the page on a scrolled phone.
+		if (review && card && window.scrollY > 0 &&
+			window.matchMedia("(width < 800px) and (prefers-reduced-motion: no-preference)").matches) {
+			feedbackController.current?.abort()
+			setReview({ ...review, exitTop: card.getBoundingClientRect().top + window.scrollY })
+		} else {
+			handleWordScores([])
+		}
 	}
 
 	function selectWord(index: number, word: WordScore) {
@@ -171,7 +183,7 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 					</header>
 					<p className="practice-text">
 						{parts.map((part, index) => {
-							const word = review?.highlights.get(index)
+							const word = review?.exitTop === undefined && review?.highlights.get(index)
 							if (!word) return part
 							return (
 								<button
@@ -188,7 +200,7 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 							)
 						})}
 					</p>
-					{review && review.highlights.size > 1 && (
+					{review && review.exitTop === undefined && review.highlights.size > 1 && (
 						<p className="word-hint">Select a highlighted word for feedback.</p>
 					)}
 				</section>
@@ -198,6 +210,7 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 					status={status}
 					selectAudio={selectAudio}
 					onStatusChange={setStatus}
+					onTakeStart={handleTakeStart}
 					onWordScores={handleWordScores}
 				>
 					<button
@@ -211,7 +224,13 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 			</div>
 
 			{review && (
-				<section ref={feedbackCard} id="coach-feedback" className="focus-word-card" aria-labelledby="feedback-title">
+				<section ref={feedbackCard} id="coach-feedback" className="focus-word-card" aria-labelledby="feedback-title"
+					inert={review.exitTop !== undefined}
+					style={{ top: review.exitTop }}
+					onAnimationEnd={event => {
+						if (review.exitTop !== undefined && event.target === event.currentTarget) handleWordScores([])
+					}}
+				>
 					<h2 id="feedback-title">
 						<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 							strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

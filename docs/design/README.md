@@ -20,6 +20,10 @@ banner and passage in place so the learner can find the word they just read.
 - **During review**, show **Your recording** below the passage with a play
   button, waveform, elapsed time and total duration. Local previews without
   uploads move directly to review.
+- **Record again** keeps the review visible until the microphone is ready.
+  Expand the tapped button directly into the live waveform over 480 ms, bringing
+  the passage back into view at the same pace. Skip the initial microphone and
+  Start recording label. With reduced motion, switch directly to the live pill.
 - **When feedback arrives**, highlight the relevant word in the passage and
   reveal **Coach feedback** on the same page. For “three”, show a tip about the
   “th” sound. Let learners compare their pronunciation of that word (**You**)
