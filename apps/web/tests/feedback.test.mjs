@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { fetchFeedback } from "../src/features/practice/feedback.ts"
+import { FeedbackLimitError, fetchFeedback } from "../src/features/practice/feedback.ts"
 
 const focusWord = {
     word: "three", accuracy: 64, errorType: "Mispronunciation",
@@ -37,6 +37,12 @@ test("a missing or blank tip leaves the score available", async t => {
     assert.equal(await fetchFeedback(focusWord, signal), null)
     feedback = "   "
     assert.equal(await fetchFeedback(focusWord, signal), null)
+})
+
+test("429 signals the daily limit separately from retryable feedback errors", async t => {
+    const request = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 429 }))
+    await assert.rejects(fetchFeedback(focusWord, new AbortController().signal), FeedbackLimitError)
+    assert.equal(request.mock.callCount(), 1)
 })
 
 test("failed requests and malformed responses can be retried", async t => {

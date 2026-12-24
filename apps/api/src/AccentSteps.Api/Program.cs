@@ -8,11 +8,13 @@ using Microsoft.AspNetCore.Identity;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
+builder.Services.AddHealthChecks();
 builder.Services.AddAntiforgery();
 
 builder.Services.AddSingleton<AudioConverter>();
 builder.Services.AddScoped<SpeechRecognitionService>();
 builder.Services.AddScoped<FeedbackService>();
+builder.Services.AddScoped<FeedbackLimitService>();
 builder.Services.AddScoped<RecordingLimitService>();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -139,5 +141,7 @@ app.MapAuthEndpoints();
 app.MapAdminEndpoints();
 app.MapRecordingsEndpoints();
 app.MapFeedbackEndpoints();
+
+app.MapHealthChecks("/health");
 
 app.Run();

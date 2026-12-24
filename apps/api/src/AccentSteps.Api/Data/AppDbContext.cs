@@ -8,7 +8,8 @@ namespace AccentSteps.Api.Data
 	{
 		public DbSet<DailyRecordingUsage> DailyRecordingUsages =>
 			Set<DailyRecordingUsage>();
+
+		public DbSet<DailyFeedbackUsage> DailyFeedbackUsages =>
+			Set<DailyFeedbackUsage>();
 	}
 }
-
-

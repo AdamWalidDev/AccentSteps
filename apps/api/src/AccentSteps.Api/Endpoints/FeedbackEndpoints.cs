@@ -1,4 +1,5 @@
-﻿using AccentSteps.Api.Services;
+﻿using System.Security.Claims;
+using AccentSteps.Api.Services;
 
 namespace AccentSteps.Api.Endpoints;
 
@@ -8,7 +9,9 @@ public static class FeedbackEndpoints
 {
 	public static void MapFeedbackEndpoints(this WebApplication app)
 	{
-		app.MapPost("/feedback", async (FeedbackRequest request, FeedbackService feedbackService) =>
+		app.MapPost("/feedback", async (FeedbackRequest request,
+			FeedbackService feedbackService, FeedbackLimitService limitService,
+			ClaimsPrincipal user, CancellationToken cancellationToken) =>
 		{
 			var focusWord = request.FocusWord;
 			if (focusWord is null || string.IsNullOrWhiteSpace(focusWord.Word))
@@ -27,6 +30,15 @@ public static class FeedbackEndpoints
 			string? feedback = null;
 			if (weakestPhoneme is not null)
 			{
+				if (!user.IsInRole("Admin"))
+				{
+					var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+					if (string.IsNullOrEmpty(userId)) return Results.Forbid();
+
+					if (!await limitService.TryConsumeAsync(userId, cancellationToken))
+						return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+				}
+
 				feedback = await feedbackService.GenerateFeedbackAsync(focusWord.Word, weakestPhoneme.Phoneme);
 			}
 
