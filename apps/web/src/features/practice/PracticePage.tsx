@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import ExampleAudio from "./ExampleAudio"
-import { fetchFeedback, type CoachingTip } from "./feedback"
+import { FeedbackLimitError, fetchFeedback, type CoachingTip } from "./feedback"
 import WordComparison from "./WordComparison"
 import { exampleTiming, getWordHighlights, reviewThreshold, splitPassage } from "./focusWord"
 import { passages } from "./passage"
@@ -16,6 +16,7 @@ type Review = ReturnType<typeof getWordHighlights> & { take?: Blob; exitTop?: nu
 type FeedbackResult =
 	| { status: "loading" }
 	| { status: "ready"; tip: CoachingTip | null }
+	| { status: "limited" }
 	| { status: "error" }
 
 export default function PracticePage({ initialPassageId, onBack, uploadsEnabled }: PracticePageProps) {
@@ -63,8 +64,8 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 		try {
 			const tip = await fetchFeedback(word, signal)
 			update({ status: "ready", tip })
-		} catch {
-			update({ status: "error" })
+		} catch (error) {
+			update({ status: error instanceof FeedbackLimitError ? "limited" : "error" })
 		}
 	}
 
@@ -259,6 +260,9 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 										<p>{feedback.tip.text}</p>
 									</>
 								) : <p>No pronunciation tip is available for this word.</p>)}
+								{feedback?.status === "limited" && (
+									<p>You’ve used today’s 30 feedback requests. You can still replay your recording. New tips are available after midnight UTC.</p>
+								)}
 								{uploadsEnabled && feedback?.status === "error" && (
 									<>
 										<p>We couldn’t load your pronunciation tip.</p>

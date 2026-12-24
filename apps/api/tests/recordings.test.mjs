@@ -1,39 +1,19 @@
 import assert from "node:assert/strict"
-import { execFileSync, spawn } from "node:child_process"
+import { execFileSync } from "node:child_process"
 import { once } from "node:events"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import { join, resolve } from "node:path"
-import { createInterface } from "node:readline"
+import { randomUUID } from "node:crypto"
 import test from "node:test"
+import { browser, startApi } from "./testApi.mjs"
 
 const api = resolve(import.meta.dirname, "../src/AccentSteps.Api")
-const dll = join(api, "bin/Release/net10.0/AccentSteps.Api.dll")
 const executable = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg"
 const local = join(api, ".tools", executable)
 const ffmpeg = process.env.FFmpeg__Path || (existsSync(local) ? local : executable)
 
-// Override developer credentials and send any coaching requests to the local test server.
-async function startApi(t, root, openAIEndpoint = "") {
-    const server = spawn("dotnet", [
-        dll, "--urls", "http://127.0.0.1:0", "--contentRoot", root,
-        "--FFmpeg:Path", ffmpeg, "--AzureSpeech:Key=", "--AzureSpeech:Region=",
-        `--OpenAI:Key=${openAIEndpoint ? "test-only" : ""}`, `--OpenAI:Endpoint=${openAIEndpoint}`,
-    ], { cwd: root, windowsHide: true, stdio: ["ignore", "pipe", "inherit"] })
-    const exited = once(server, "exit")
-    t.after(async () => {
-        server.kill()
-        await exited
-        rmSync(root, { recursive: true, maxRetries: 3 })
-    })
-    for await (const line of createInterface({ input: server.stdout })) {
-        const match = line.match(/Now listening on: (http:\/\/127\.0\.0\.1:\d+)/)
-        if (match) return match[1]
-    }
-    throw new Error("The API exited before listening")
-}
-
-test("POST /recordings removes only the current upload on conversion or assessment failure", { timeout: 30000 }, async t => {
+test("POST /recordings removes only the current upload on conversion or assessment failure", { timeout: 120000 }, async t => {
     const webm = execFileSync(ffmpeg, [
         "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=0.3",
         "-ac", "2", "-ar", "48000", "-c:a", "libopus", "-f", "webm", "pipe:1",
@@ -44,19 +24,16 @@ test("POST /recordings removes only the current upload on conversion or assessme
     mkdirSync(existing, { recursive: true })
     writeFileSync(join(existing, "audio.webm"), webm)
 
-    const url = await startApi(t, root)
-    const response = await fetch(url + "/antiforgery-token")
-    assert.equal(response.status, 200, "Could not get an antiforgery token")
-    const cookie = response.headers.get("set-cookie").split(";")[0]
-    const { token } = await response.json()
+    t.after(() => rmSync(root, { recursive: true, maxRetries: 3 }))
+    const { url, admin } = await startApi(t, { root, ffmpeg })
+    const owner = browser(url)
+    assert.equal((await owner("/auth/login", admin)).status, 200)
 
     async function upload(bytes, passage, type = "audio/webm;codecs=opus") {
         const body = new FormData()
         body.append("audio", new Blob([bytes], { type }), "recording")
         body.append("passage", passage)
-        return fetch(url + "/recordings", {
-            method: "POST", headers: { cookie, RequestVerificationToken: token }, body,
-        })
+        return owner("/recordings", body)
     }
 
     const passage = "We went for a walk."
@@ -79,7 +56,7 @@ test("POST /recordings removes only the current upload on conversion or assessme
     assert.deepEqual(readFileSync(join(existing, "audio.webm")), webm)
 })
 
-test("POST /feedback identifies the weakest sound in a scored word", { timeout: 30000 }, async t => {
+test("POST /feedback validates scores and enforces the daily tester limit", { timeout: 120000 }, async t => {
     const requests = []
     const tip = "Practise the final vowel slowly."
     const mock = createServer(async (req, res) => {
@@ -100,12 +77,20 @@ test("POST /feedback identifies the weakest sound in a scored word", { timeout: 
     await once(mock, "listening")
     t.after(() => mock.close())
     const endpoint = `http://127.0.0.1:${mock.address().port}/v1`
-    const url = await startApi(t, mkdtempSync(join(api, "obj/feedback-test-")), endpoint)
-    const post = focusWord => fetch(url + "/feedback", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ focusWord }),
-    })
+    const { url, admin } = await startApi(t, { openAIEndpoint: endpoint })
+    const owner = browser(url)
+    assert.equal((await owner("/auth/login", admin)).status, 200)
+
+    async function signInTester(email) {
+        const account = browser(url)
+        const password = "Beta!2" + randomUUID()
+        const invite = await (await owner("/admin/beta-testers", { email })).json()
+        assert.equal((await account("/auth/invitations/accept", { invite, password })).status, 204)
+        assert.equal((await account("/auth/login", { email, password })).status, 200)
+        return word => account("/feedback", { focusWord: word }, false)
+    }
+
+    const post = await signInTester("first@example.invalid")
     const focusWord = {
         word: "three", accuracy: 64, errorType: "Mispronunciation",
         phonemes: [{ phoneme: "θ", accuracy: 42 }, { phoneme: "ɹ", accuracy: 88 }, { phoneme: "i", accuracy: 35 }],
@@ -130,4 +115,23 @@ test("POST /feedback identifies the weakest sound in a scored word", { timeout: 
     assert.equal((await post({ ...focusWord, phonemes: [{ phoneme: "θ" }] })).status, 400)
     assert.equal((await post({ ...focusWord, accuracy: undefined })).status, 400)
     assert.equal(requests.length, 2)
+    assert.equal((await browser(url)("/feedback", { focusWord }, false)).status, 401)
+
+    // Twenty-eight more paid requests fit, despite validation failures and a no-sounds result.
+    for (let count = 3; count <= 30; count++) {
+        assert.equal((await post(focusWord)).status, 200, "Request " + count)
+    }
+    assert.equal((await post(focusWord)).status, 429)
+    assert.equal((await post({ ...focusWord, phonemes: [] })).status, 200)
+    assert.equal(requests.length, 30, "The rejected request must never reach OpenAI")
+
+    const other = await signInTester("second@example.invalid")
+    const burst = await Promise.all(Array.from({ length: 35 }, () => other(focusWord)))
+    assert.equal(burst.filter(r => r.status === 200).length, 30)
+    assert.equal(burst.filter(r => r.status === 429).length, 5)
+    assert.equal(requests.length, 60)
+
+    for (let count = 1; count <= 31; count++)
+        assert.equal((await owner("/feedback", { focusWord }, false)).status, 200)
+    assert.equal(requests.length, 91, "Admins are exempt")
 })

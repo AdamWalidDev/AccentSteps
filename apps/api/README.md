@@ -34,9 +34,21 @@ source control. Run `dotnet run --launch-profile http` from the project director
 If a file is locked, the API retries deletion twice and logs an error if it
 still cannot delete the folder. A process crash can also interrupt cleanup.
 
-## Offline upload test
+## Daily beta limits
 
-From the repository root with Node.js 24 and FFmpeg available, run
+Each tester has separate allowances of 10 recordings and 30 AI feedback requests
+per UTC day. Admins are exempt. PostgreSQL reserves one feedback request before
+the OpenAI call. A failed provider call still uses that slot. Requests with
+invalid scores or no phonemes use none. Once the allowance runs out,
+`POST /feedback` returns HTTP 429 before calling OpenAI. Playback and existing
+tips remain available.
+
+Apply the `AddDailyFeedbackUsage` EF migration before running this API version.
+
+## Offline upload and feedback tests
+
+Use Node.js 24, FFmpeg and Docker with the `postgres:17-alpine` image installed.
+Restore the project’s EF tools, then run these commands from the repository root.
 
 ```sh
 dotnet build apps/api/src/AccentSteps.Api -c Release
@@ -45,7 +57,9 @@ node --test apps/api/tests/recordings.test.mjs
 
 The test uses a generated WebM tone, a temporary folder and disabled speech
 credentials. It checks that invalid audio and failed assessments leave no
-temporary files and that an existing recording stays intact.
+temporary files and that an existing recording stays intact. The feedback test
+uses a local OpenAI substitute and disposable PostgreSQL accounts to check
+the limit, concurrent requests, independent testers and the Admin exemption.
 
 ## Inviting beta testers
 

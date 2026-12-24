@@ -22,6 +22,22 @@ namespace AccentSteps.Api.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("AccentSteps.Api.Data.DailyFeedbackUsage", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("UsageDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("FeedbackCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "UsageDate");
+
+                    b.ToTable("DailyFeedbackUsages");
+                });
+
             modelBuilder.Entity("AccentSteps.Api.Data.DailyRecordingUsage", b =>
                 {
                     b.Property<string>("UserId")
