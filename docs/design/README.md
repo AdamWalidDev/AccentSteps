@@ -7,9 +7,9 @@ banner and passage in place so the learner can find the word they just read.
 
 [![AccentSteps on mobile before and after recording The coastal drive, with playback and feedback on “three”](accentsteps-coastal-drive-before-after.png)](accentsteps-coastal-drive-before-after.png)
 
-- **Before recording**, place the prompt and the orange **Start recording**
-  pill below the passage card. Keep **Next passage** and the upload notice
-  below the pill.
+- **Before recording**, leave the space above **Start recording** empty for
+  the timer and analysis status. Keep **Next passage** and the upload notice
+  below the orange pill.
 - **While recording**, show elapsed time above the same button. A white
   microphone waveform and **■ Stop** share the pill. Tapping anywhere on it
   stops the take.

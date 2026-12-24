@@ -8,21 +8,16 @@
     text-align: center;
 }
 
-/* The prompt sizes a shared row so the timer and analysis cannot move the button. */
+/* Reserve the same space for the timer and analysis even while idle. */
 .recorder-caption {
     display: grid;
+    block-size: 2.625rem;
     place-items: center;
     line-height: 1.4;
 }
 
 .recorder-caption > * {
     grid-area: 1 / 1;
-}
-
-.recording-prompt span {
-    display: block;
-    font-size: .875rem;
-    color: #636d7a;
 }
 
 .recording-timer, .analysis-caption {
@@ -136,7 +131,7 @@
         transition: width 620ms var(--ease);
     }
 
-    .recording-prompt, .recorder-navigation, .recording-timer {
+    .recorder-navigation, .recording-timer {
         transition: opacity 250ms ease;
     }
 
