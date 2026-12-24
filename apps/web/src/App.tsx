@@ -6,6 +6,8 @@ import LessonSelectionPage from './features/practice/Lessons/LessonSelectionPage
 import PracticePage from './features/practice/PracticePage'
 import type { Passage } from './features/practice/passage'
 
+const uploadsConfigured = import.meta.env.DEV || import.meta.env.VITE_ENABLE_UPLOAD === 'true'
+
 export default function App() {
 	const [selectedPassageId, setSelectedPassageId] = useState<number | null>(null)
 	const [selectedDifficulty, setSelectedDifficulty] = useState<Passage['difficulty'] | null>(null)
@@ -14,8 +16,11 @@ export default function App() {
 	const [signingOut, setSigningOut] = useState(false)
 	const lessonsScrollY = useRef(0)
 
+	const uploadsEnabled = uploadsConfigured && !signingOut &&
+		(user?.isAdmin === true || user?.isBetaTester === true)
+
 	useEffect(() => {
-		if (!import.meta.env.DEV && import.meta.env.VITE_ENABLE_UPLOAD !== 'true') return
+		if (!uploadsConfigured) return
 
 		let active = true
 		getCurrentUser()
@@ -56,6 +61,7 @@ export default function App() {
 			<PracticePage
 				key={selectedPassageId}
 				initialPassageId={selectedPassageId}
+				uploadsEnabled={uploadsEnabled}
 				onBack={() => setSelectedPassageId(null)}
 			/>
 		)
