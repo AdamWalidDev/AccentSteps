@@ -102,10 +102,9 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 
 	return (
 		<main className="main-content">
-			<header
-				className="lesson-banner"
-				style={{ backgroundImage: `var(--banner-fade), url(/images/${passage.image})` }}
-			>
+			<header className="practice-header">
+				<img src="/images/accentsteps-wordmark.svg" alt="AccentSteps" />
+				<img src="/images/us-flag.svg" width="24" height="16" alt="American English" />
 				<button
 					type="button"
 					className="back-to-lessons"
@@ -120,6 +119,12 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 					</svg>
 					Lessons
 				</button>
+			</header>
+			<header
+				className="lesson-banner"
+				style={{ backgroundImage: `var(--banner-fade), url(/images/${passage.image})` }}
+			>
+				<p className="practice-eyebrow">Daily practice</p>
 				<div aria-live="polite" aria-atomic="true">
 					<h1>{passage.title}</h1>
 					<p className="lesson-meta">
@@ -153,38 +158,40 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 				</dialog>
 			)}
 
-			<section className="practice-card">
-				<header className="passage-heading">
-					<h2 className="practice-card-title">Reading passage</h2>
-					<ExampleAudio
-						key={passage.id}
-						src={passage.audio}
-						disabled={status === "starting" || status === "recording"}
-						selectAudio={selectAudio}
-					/>
-				</header>
-				<p className="practice-text">
-					{parts.map((part, index) => {
-						const word = review?.highlights.get(index)
-						if (!word) return part
-						return (
-							<button
-								key={index}
-								type="button"
-								className="focus-word"
-								aria-pressed={index === focusIndex}
-								aria-label={`${part}, ${word.accuracy}% accuracy`}
-								aria-controls="coach-feedback"
-								onClick={() => selectWord(index, word)}
-							>
-								{part}
-							</button>
-						)
-					})}
-				</p>
-				{review && review.highlights.size > 1 && (
-					<p className="word-hint">Select a highlighted word for feedback.</p>
-				)}
+			<div className="practice-column">
+				<section className="practice-card">
+					<header className="passage-heading">
+						<h2 className="practice-card-title">Reading passage</h2>
+						<ExampleAudio
+							key={passage.id}
+							src={passage.audio}
+							disabled={status === "starting" || status === "recording"}
+							selectAudio={selectAudio}
+						/>
+					</header>
+					<p className="practice-text">
+						{parts.map((part, index) => {
+							const word = review?.highlights.get(index)
+							if (!word) return part
+							return (
+								<button
+									key={index}
+									type="button"
+									className="focus-word"
+									aria-pressed={index === focusIndex}
+									aria-label={`${part}, ${word.accuracy}% accuracy`}
+									aria-controls="coach-feedback"
+									onClick={() => selectWord(index, word)}
+								>
+									{part}
+								</button>
+							)
+						})}
+					</p>
+					{review && review.highlights.size > 1 && (
+						<p className="word-hint">Select a highlighted word for feedback.</p>
+					)}
+				</section>
 				<PassageRecorder
 					key={passageIndex}
 					passage={passage.text}
@@ -201,7 +208,7 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 						Next passage <span aria-hidden="true">→</span>
 					</button>
 				</PassageRecorder>
-			</section>
+			</div>
 
 			{review && (
 				<section ref={feedbackCard} id="coach-feedback" className="focus-word-card" aria-labelledby="feedback-title">

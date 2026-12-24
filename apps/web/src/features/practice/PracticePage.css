@@ -4,7 +4,7 @@
     flex: 1;
     gap: 24px;
     padding: 0 16px 24px;
-    background: #fff8ee;
+    background: #fcf7f0;
     color: #0b132b;
 }
 
@@ -24,7 +24,7 @@
     align-items: center;
     gap: 4px;
     margin: 0 0 0 -4px;
-    padding: 0 8px 0 0;
+    padding: 0;
     background-color: transparent;
     color: inherit;
     font-family: inherit;
@@ -44,7 +44,8 @@
 
 .main-content .back-to-lessons:focus-visible,
 .main-content .listen-example:focus-visible,
-.main-content .stop-recording:focus-visible,
+.main-content .record-pill:focus-visible,
+.main-content .start-recording:focus-visible,
 .main-content .play-word:focus-visible,
 .discard-dialog button:focus-visible {
     outline: 3px solid #0b132b;
@@ -157,37 +158,12 @@ html:has(.discard-dialog[open]) {
     box-shadow: none;
 }
 
-.main-content .stop-recording {
-    display: grid;
-    place-items: center;
-    width: 64px;
-    height: 64px;
-    padding: 0;
-    border-radius: 50%;
-    background-color: #dc4408;
-    color: white;
-    box-shadow: 0 3px 7px rgb(124 39 12 / 12%);
-    cursor: pointer;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .main-content .stop-recording {
-        transition: width 0.28s ease, border-radius 0.22s, background-color 0.22s, transform 0.15s;
-    }
-}
-
-.main-content .start-recording:active:not(:disabled) {
-    transform: translateY(4px);
-    box-shadow: none;
-}
-
-.main-content .stop-recording:active:not(:disabled) {
-    transform: scale(0.94);
-    box-shadow: none;
-}
-
 .main-content button:disabled {
     opacity: 0.5;
+}
+
+.main-content :is(.back-to-lessons, .listen-example):disabled {
+    opacity: .7;
 }
 
 .passage-heading {
@@ -242,11 +218,11 @@ html:has(.discard-dialog[open]) {
 .practice-text {
     text-align: left;
     font-family: georgia, serif;
-    font-size: 1.5rem;
+    font-size: clamp(1.25rem, 5.85vw, 1.5rem);
     line-height: 1.4;
     color: #0b132b;
-    border-block: 1px solid #d6d3ce;
-    padding-block: 16px;
+    border-top: 1px solid #e6ddd1;
+    padding-top: 10px;
 }
 
 .main-content .focus-word {
@@ -300,53 +276,17 @@ html:has(.discard-dialog[open]) {
     flex-wrap: wrap;
 }
 
-.recorder-actions:not(.has-recording) {
-    justify-content: center;
-}
-
-.recorder-actions:not(.has-recording) .start-recording {
-    width: 100%;
-}
-
-.recorder-actions:not(.has-recording) .next-passage {
-    margin-left: auto;
-    color: #c73b06;
-}
-
-.idle-waveform {
-    flex: 0 0 100%;
+.recorder-navigation {
     display: grid;
     justify-items: center;
-    padding-block: 32px;
-}
-
-.idle-waveform:has(.recording-timer) {
-    padding-block: 16px 0;
     gap: 8px;
+    margin-top: 20px;
 }
 
-.idle-waveform svg {
-    display: block;
-    width: min(100%, 320px);
-    height: auto;
-    color: #f34708;
-}
-
-.recording-timer {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.9375rem;
+.main-content .recorder-navigation .next-passage {
+    color: #c73b06;
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-
-.recording-timer::before {
-    content: "";
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background-color: #dc4408;
+    cursor: pointer;
 }
 
 .main-content .recorder-section button {
@@ -362,75 +302,6 @@ html:has(.discard-dialog[open]) {
 
 .assessment-status:empty {
     position: absolute;
-}
-
-.analysing {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    padding-block: 12px;
-    text-align: center;
-    line-height: 1.35;
-}
-
-.analysing strong {
-    font-size: clamp(1.125rem, 5.2vw, 1.375rem);
-}
-
-.analysing > span {
-    color: #52596b;
-}
-
-.analysis-ring {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 3.75%;
-    width: clamp(96px, min(34vw, 15svh), 132px);
-    aspect-ratio: 1;
-    margin-bottom: 8px;
-    color: #ff6205;
-}
-
-.analysis-ring svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-}
-
-.analysis-ring span {
-    width: 5%;
-    border-radius: 999px;
-    background: currentColor;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .analysing {
-        animation: assessment-enter 220ms ease-out;
-    }
-
-    .analysis-ring svg {
-        animation: assessment-spin 1.6s linear infinite;
-    }
-
-    .analysis-ring span {
-        animation: assessment-wave 1.25s ease-in-out infinite;
-    }
-}
-
-@keyframes assessment-enter {
-    from { opacity: 0; transform: translateY(4px); }
-}
-
-@keyframes assessment-spin {
-    to { transform: rotate(1turn); }
-}
-
-@keyframes assessment-wave {
-    50% { transform: scaleY(0.65); }
 }
 
 .main-content .retry-assessment {
@@ -500,8 +371,42 @@ html:has(.discard-dialog[open]) {
     margin: 0;
 }
 
-.practice-card:has(.idle-waveform) {
-    background-color: #fff0e1;
+.practice-card {
+    background: linear-gradient(#fffdfa, #fcf4e9);
+}
+
+.practice-column {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.practice-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: white;
+    padding: 4px 16px;
+    margin: 0 -16px -24px;
+}
+
+.practice-header img:first-child {
+    width: min(43vw, 11rem);
+    margin-right: auto;
+}
+
+.practice-eyebrow {
+    color: #c73b06;
+    font-size: .875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+@media (width < 800px) {
+    .practice-header {
+        margin-bottom: -16px;
+    }
 }
 
 .focus-word-card {
@@ -654,6 +559,7 @@ html:has(.discard-dialog[open]) {
         align-items: start;
     }
 
+    .practice-header,
     .lesson-banner {
         grid-column: 1 / -1;
     }
@@ -673,7 +579,6 @@ html:has(.discard-dialog[open]) {
         padding-bottom: calc(7rem + env(safe-area-inset-bottom));
     }
 
-    .analysing,
     .focus-word-card {
         scroll-margin-bottom: calc(6rem + env(safe-area-inset-bottom));
     }

@@ -7,11 +7,19 @@ banner and passage in place so the learner can find the word they just read.
 
 [![AccentSteps on mobile before and after recording The coastal drive, with playback and feedback on “three”](accentsteps-coastal-drive-before-after.png)](accentsteps-coastal-drive-before-after.png)
 
-- **Before the first take**, show the passage on a peach card with **Listen to
-  example**. Place **Next passage** below the card, followed by the idle orange
-  waveform and a full-width **Start recording** button.
-- **Once a take is available**, show **Your recording** below the passage.
-  Include a play button, waveform, elapsed time and total duration.
+- **Before recording**, place the prompt and the orange **Start recording**
+  pill below the passage card. Keep **Next passage** and the upload notice
+  below the pill.
+- **While recording**, show elapsed time above the same button. A white
+  microphone waveform and **■ Stop** share the pill. Tapping anywhere on it
+  stops the take.
+- **During assessment**, keep the passage and button centre fixed. Collapse
+  the waveform into a white spinner as the pill narrows to a circle over
+  620 ms. Keep the caption and navigation space reserved to prevent jumps.
+  For reduced motion, show each state immediately with a static meter and ring.
+- **During review**, show **Your recording** below the passage with a play
+  button, waveform, elapsed time and total duration. Local previews without
+  uploads move directly to review.
 - **When feedback arrives**, highlight the relevant word in the passage and
   reveal **Coach feedback** on the same page. For “three”, show a tip about the
   “th” sound. Let learners compare their pronunciation of that word (**You**)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import "./PracticePage.css"
-import IdleWaveform from "./IdleWaveform"
+import RecorderControl, { MicrophoneIcon } from "./RecorderControl"
 import Waveform from "./Waveform"
 import { requestAssessment, startRecording } from "./recording"
 import type { WordTiming } from "./wordAudio"
@@ -34,54 +34,6 @@ function formatTime(seconds: number): string {
     return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`
 }
 
-function AnalysisIndicator() {
-    const indicator = useRef<HTMLDivElement>(null)
-
-    useEffect(() => {
-        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        indicator.current?.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "instant" : "smooth" })
-    }, [])
-
-    return (
-        <div className="analysing" ref={indicator}>
-            <div className="analysis-ring" aria-hidden="true">
-                <svg viewBox="0 0 100 100" fill="none" strokeWidth="6.5" focusable="false">
-                    <circle cx="50" cy="50" r="46.5" stroke="#ffe7d2" />
-                    <circle
-                        cx="50" cy="50" r="46.5" stroke="currentColor"
-                        pathLength="100" strokeDasharray="66 34" strokeLinecap="round"
-                        transform="rotate(-90 50 50)"
-                    />
-                </svg>
-                {[12, 22, 34, 22, 12].map((height, index) => (
-                    <span key={index} style={{ height: `${height}%`, animationDelay: `${index * 120}ms` }} />
-                ))}
-            </div>
-            <strong>Analyzing your recording</strong>
-            <span>Checking your pronunciation…</span>
-        </div>
-    )
-}
-
-function RecordingTimer() {
-    const [elapsedSeconds, setElapsedSeconds] = useState(0)
-
-    useEffect(() => {
-        const startedAt = performance.now()
-        const interval = window.setInterval(() => {
-            setElapsedSeconds(Math.floor((performance.now() - startedAt) / 1000))
-        }, 250)
-
-        return () => window.clearInterval(interval)
-    }, [])
-
-    return (
-        <span className="recording-timer" role="timer" aria-label="Recording time">
-            Recording {formatTime(elapsedSeconds)}
-        </span>
-    )
-}
-
 export default function PassageRecorder({ passage, status, selectAudio, onStatusChange, onWordScores, children }: PassageRecorderProps) {
     const recorderRef = useRef<ReturnType<typeof startRecording> | null>(null)
     const assessmentRef = useRef<AbortController | null>(null)
@@ -93,10 +45,10 @@ export default function PassageRecorder({ passage, status, selectAudio, onStatus
     const [currentTime, setCurrentTime] = useState(0)
     const [duration, setDuration] = useState(0)
 
-    const isRecording = status === "recording"
     const isAnalysing = status === "analysing"
     const audioUrl = recording?.url
     const audioBlob = recording?.passage === passage ? recording.audio : null
+    const showReview = audioBlob !== null && !isAnalysing
     const progress = duration > 0 ? currentTime / duration : 0
 
     useEffect(() => {
@@ -181,12 +133,17 @@ export default function PassageRecorder({ passage, status, selectAudio, onStatus
     async function analyseRecording(audio: Blob) {
         if (assessmentRef.current) return
 
+        selectAudio(null)
         const controller = new AbortController()
         assessmentRef.current = controller
         onStatusChange("analysing")
         setNotice(undefined)
         try {
-            const result = await requestAssessment(audio, passage, controller.signal)
+            // Start the upload immediately. A fast response can arrive mid-transition.
+            const transition = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                ? undefined
+                : new Promise(resolve => window.setTimeout(resolve, 620))
+            const result = await requestAssessment(audio, passage, controller.signal).finally(() => transition)
             if (controller.signal.aborted) return
             onWordScores(result.assessment?.words ?? [], audio)
             setNotice({ message: result.message, canRetry: result.canRetry })
@@ -205,7 +162,7 @@ export default function PassageRecorder({ passage, status, selectAudio, onStatus
             {!uploadsEnabled && (
                 <p>Early preview: record and listen back in your browser. Uploads and AI feedback are coming next.</p>
             )}
-            {audioBlob && audioUrl && (
+            {showReview && audioUrl && (
                 <>
                     <h2>Your Recording</h2>
                     <div className="playback-row">
@@ -253,7 +210,7 @@ export default function PassageRecorder({ passage, status, selectAudio, onStatus
                 </>
             )}
             <div className="assessment-status" role="status" aria-atomic="true">
-                {isAnalysing ? <AnalysisIndicator /> : notice?.message}
+                {notice?.message}
             </div>
             {audioBlob && notice?.canRetry && (
                 <button type="button" className="retry-assessment" disabled={status !== "idle"}
@@ -261,47 +218,25 @@ export default function PassageRecorder({ passage, status, selectAudio, onStatus
                     Retry assessment
                 </button>
             )}
-            <div className={`recorder-actions${audioBlob ? " has-recording" : ""}`}>
-                {!audioBlob && children}
-                {!audioBlob && (
-                    <div className="idle-waveform">
-                        {isRecording && <RecordingTimer />}
-                        <IdleWaveform stream={isRecording ? microphoneStream : null} />
+            {showReview ? (
+                <div className="recorder-actions has-recording">
+                    <button type="button" className="start-recording" onClick={handleStartRecording}
+                        disabled={status === "starting"}>
+                        <MicrophoneIcon /> Record again
+                    </button>
+                    {children}
+                </div>
+            ) : (
+                <>
+                    <RecorderControl status={status} stream={microphoneStream}
+                        onStart={handleStartRecording} onStop={handleStopRecording} />
+                    <div className="recorder-navigation" aria-hidden={status !== "idle"}>
+                        {children}
+                        {uploadsEnabled && (
+                            <p className="assessment-note">When you stop, your recording is sent for feedback.</p>
+                        )}
                     </div>
-                )}
-                <button
-                    type="button"
-                    onClick={isRecording ? handleStopRecording : handleStartRecording}
-                    disabled={status === "starting" || isAnalysing}
-                    className={isRecording ? "stop-recording" : "start-recording"}
-                    aria-label={isRecording ? "Stop recording" : undefined}
-                >
-                    {isRecording ? (
-                        <svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true">
-                            <rect width="22" height="22" rx="3" />
-                        </svg>
-                    ) : (
-                        <svg
-                            width="24"
-                            height="24"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            aria-hidden="true"
-                        >
-                            <rect x="9" y="2" width="6" height="13" rx="3" />
-                            <path d="M5 10v2a7 7 0 0 0 14 0v-2" />
-                            <path d="M12 19v3M8 22h8" />
-                        </svg>
-                    )}
-                    {!isRecording && (audioBlob ? "Record again" : "Start recording")}
-                </button>
-                {audioBlob && children}
-            </div>
-            {uploadsEnabled && !audioBlob && (
-                <p className="assessment-note">When you stop, your recording is sent for feedback.</p>
+                </>
             )}
         </section>
     )
