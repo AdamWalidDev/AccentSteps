@@ -1,4 +1,12 @@
-export const idleBarHeights = [12, 16, 24, 32, 40, 48, 64, 80, 64, 48, 40, 32, 24, 16, 12]
+const microphoneBarCount = 35
+// Shape the two lobes of the meter while keeping their amplitude tied to the microphone.
+const weights = Array.from({ length: microphoneBarCount }, (_, index) => {
+    const x = index / (microphoneBarCount - 1)
+    return Math.sin(Math.PI * x) ** 0.55 * (0.32 + 0.68 * Math.sin(2 * Math.PI * x) ** 2)
+})
+
+// A static meter is also used when the learner prefers reduced motion.
+export const microphoneBarHeights = weights.map(weight => 5 + weight * 36)
 
 export function startMicrophoneWaveform(
     stream: MediaStream,
@@ -32,7 +40,7 @@ export function startMicrophoneWaveform(
         source.connect(audioAnalyser)
 
         const samples = new Float32Array(audioAnalyser.fftSize)
-        const heights = [...idleBarHeights]
+        const heights = new Array<number>(microphoneBarCount).fill(5)
         let lastTime: number | null = null
 
         function draw(time: number) {
@@ -54,7 +62,7 @@ export function startMicrophoneWaveform(
                 // Map quiet-to-loud speech (-55 to -15 dB) into the visible bar range.
                 const decibels = 20 * Math.log10(Math.max(rms, 0.00001))
                 const level = Math.min(1, Math.max(0, (decibels + 55) / 40))
-                const target = 6 + level * 74
+                const target = 5 + weights[bar] * level * 59
                 // Fast attack, slower release; timing stays consistent across frame rates.
                 const smoothing = 1 - Math.exp(-elapsed / (target > heights[bar] ? 60 : 180))
                 heights[bar] += (target - heights[bar]) * smoothing

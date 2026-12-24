@@ -85,14 +85,14 @@ test("bars grow with microphone volume and settle smoothly during silence", asyn
     await flushPromises()
 
     audio.advance(120)
-    assert.ok(heights.every(height => Math.abs(height - 6) < 0.01))
+    assert.ok(heights.every(height => Math.abs(height - 5) < 0.01))
 
     audio.setAmplitude(0.02)
     audio.advance()
     const firstSpeechFrame = heights[7]
     audio.advance(60)
     const quietSpeech = heights[7]
-    assert.ok(firstSpeechFrame > 6 && firstSpeechFrame < quietSpeech)
+    assert.ok(firstSpeechFrame > 5 && firstSpeechFrame < quietSpeech)
 
     audio.setAmplitude(0.1)
     audio.advance(60)
@@ -101,9 +101,9 @@ test("bars grow with microphone volume and settle smoothly during silence", asyn
 
     audio.setAmplitude(0)
     audio.advance()
-    assert.ok(heights[7] > 6 && heights[7] < loudSpeech)
+    assert.ok(heights[7] > 5 && heights[7] < loudSpeech)
     audio.advance(120)
-    assert.ok(heights.every(height => Math.abs(height - 6) < 0.01))
+    assert.ok(heights.every(height => Math.abs(height - 5) < 0.01))
 })
 
 test("bars reflect different parts of the audio signal and stay inside the SVG", async t => {
@@ -115,8 +115,22 @@ test("bars reflect different parts of the audio signal and stay inside the SVG",
 
     audio.setAmplitude((index, length) => index < length / 2 ? 0.001 : 2)
     audio.advance(120)
-    assert.ok(heights[0] < heights.at(-1) - 50)
-    assert.ok(heights.every(height => Number.isFinite(height) && height >= 6 && height <= 80))
+    assert.ok(heights[8] < heights[26] - 45)
+    assert.ok(heights.every(height => Number.isFinite(height) && height >= 5 && height <= 64))
+})
+
+test("the 35-bar recording pill tapers at both ends and responds on both sides", async t => {
+    const audio = audioEnvironment(t)
+    let heights = []
+    audio.onCleanup(startMicrophoneWaveform(audio.stream, values => { heights = [...values] }))
+    await flushPromises()
+
+    audio.setAmplitude(0.25)
+    audio.advance(60)
+    assert.equal(heights.length, 35)
+    assert.ok(heights[0] < 6 && heights.at(-1) < 6)
+    assert.ok(heights[8] > heights[17] + 20)
+    assert.ok(heights[26] > heights[17] + 20)
 })
 
 test("cleanup releases analysis without stopping the recorder's microphone stream", async t => {
