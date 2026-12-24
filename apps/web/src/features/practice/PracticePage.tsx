@@ -7,6 +7,7 @@ import { passages } from "./passage"
 import PassageRecorder, { type RecorderStatus, type WordScore } from "./PassageRecorder"
 
 type PracticePageProps = {
+	uploadsEnabled: boolean
 	initialPassageId: number
 	onBack: () => void
 }
@@ -17,7 +18,7 @@ type FeedbackResult =
 	| { status: "ready"; tip: CoachingTip | null }
 	| { status: "error" }
 
-export default function PracticePage({ initialPassageId, onBack }: PracticePageProps) {
+export default function PracticePage({ initialPassageId, onBack, uploadsEnabled }: PracticePageProps) {
 	const [status, setStatus] = useState<RecorderStatus>("idle")
 	const activeAudio = useRef<Pick<HTMLAudioElement, "pause"> | null>(null)
 	const discardDialog = useRef<HTMLDialogElement>(null)
@@ -50,6 +51,8 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 
 	// Each take owns its requests. Switching words keeps pending and completed tips.
 	async function loadFeedback(index: number, word: WordScore) {
+		if (!uploadsEnabled) return
+
 		feedbackController.current ??= new AbortController()
 		const { signal } = feedbackController.current
 		function update(result: FeedbackResult) {
@@ -207,6 +210,7 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 				<PassageRecorder
 					key={passageIndex}
 					passage={passage.text}
+					uploadsEnabled={uploadsEnabled}
 					status={status}
 					selectAudio={selectAudio}
 					onStatusChange={setStatus}
@@ -255,7 +259,7 @@ export default function PracticePage({ initialPassageId, onBack }: PracticePageP
 										<p>{feedback.tip.text}</p>
 									</>
 								) : <p>No pronunciation tip is available for this word.</p>)}
-								{feedback?.status === "error" && (
+								{uploadsEnabled && feedback?.status === "error" && (
 									<>
 										<p>We couldn’t load your pronunciation tip.</p>
 										<button type="button" className="retry-feedback" onClick={() => loadFeedback(focusIndex, focusWord)}>

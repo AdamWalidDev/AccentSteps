@@ -6,8 +6,6 @@ import { requestAssessment, startRecording } from "./recording"
 import type { RetakeOrigin } from "./retake"
 import type { WordTiming } from "./wordAudio"
 
-const uploadsEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_UPLOAD === "true"
-
 export type RecorderStatus = "idle" | "starting" | "recording" | "analysing"
 export type WordScore = WordTiming & {
     word: string
@@ -19,6 +17,7 @@ export type WordScore = WordTiming & {
 type Recording = { audio: Blob; passage: string; url: string }
 type Notice = { message: string; canRetry?: boolean }
 type PassageRecorderProps = {
+    uploadsEnabled: boolean
     passage: string
     status: RecorderStatus
     selectAudio: (audio: HTMLAudioElement | null) => void
@@ -36,7 +35,9 @@ function formatTime(seconds: number): string {
     return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`
 }
 
-export default function PassageRecorder({ passage, status, selectAudio, onTakeStart, onStatusChange, onWordScores, children }: PassageRecorderProps) {
+export default function PassageRecorder({
+    passage, status, uploadsEnabled, selectAudio, onTakeStart, onStatusChange, onWordScores, children,
+}: PassageRecorderProps) {
     const recorderRef = useRef<ReturnType<typeof startRecording> | null>(null)
     const assessmentRef = useRef<AbortController | null>(null)
     const againRef = useRef<HTMLButtonElement>(null)
@@ -142,7 +143,7 @@ export default function PassageRecorder({ passage, status, selectAudio, onTakeSt
     }, [])
 
     async function analyseRecording(audio: Blob) {
-        if (assessmentRef.current) return
+        if (!uploadsEnabled || assessmentRef.current) return
 
         selectAudio(null)
         const controller = new AbortController()
@@ -174,7 +175,7 @@ export default function PassageRecorder({ passage, status, selectAudio, onTakeSt
     return (
         <section className="recorder-section">
             {!uploadsEnabled && (
-                <p>Early preview: record and listen back in your browser. Uploads and AI feedback are coming next.</p>
+                <p>You can record and replay in this browser. AI feedback is available to signed-in beta testers and admins.</p>
             )}
             {showReview && audioUrl && (
                 <>
@@ -226,7 +227,7 @@ export default function PassageRecorder({ passage, status, selectAudio, onTakeSt
             <div className="assessment-status" role="status" aria-atomic="true">
                 {notice?.message}
             </div>
-            {audioBlob && notice?.canRetry && (
+            {uploadsEnabled && audioBlob && notice?.canRetry && (
                 <button type="button" className="retry-assessment" disabled={status !== "idle"}
                     onClick={() => analyseRecording(audioBlob)}>
                     Retry assessment
