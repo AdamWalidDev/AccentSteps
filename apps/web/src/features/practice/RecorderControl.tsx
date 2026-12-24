@@ -72,10 +72,6 @@ export default function RecorderControl({ status, stream, onStart, onStop }: Con
     return (
         <div className="recorder-control" data-state={status}>
             <div className="recorder-caption">
-                <div className="recording-prompt" aria-hidden={recording || analysing}>
-                    <strong>Read the passage aloud</strong>
-                    <span>Speak at your natural pace.</span>
-                </div>
                 {(recording || analysing) && <RecordingTimer running={recording} />}
                 <strong className="analysis-caption" role="status">{analysing && "Analyzing…"}</strong>
             </div>
