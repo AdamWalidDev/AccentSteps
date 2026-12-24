@@ -1,0 +1,125 @@
+.account-bar, .invite-fields {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.account-bar > span {
+    flex: 1 1 230px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.invitation-page {
+    flex: 1;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 26px;
+    padding: clamp(32px, 8vh, 80px) 18px;
+    background: #fff8ee;
+    color: #09152b;
+    color-scheme: light;
+    text-align: left;
+}
+
+.invite-panel, .invite-panel form {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.invite-panel {
+    flex-basis: 100%;
+    box-sizing: border-box;
+    padding: 18px;
+    background: white;
+    border: 1px solid #e6d9cd;
+    border-radius: 16px;
+}
+
+.invitation-page .invite-panel {
+    width: min(100%, 460px);
+    padding: clamp(20px, 5vw, 32px);
+    box-shadow: 0 8px 28px #5338150c;
+}
+
+.invitation-page .invite-eyebrow {
+    text-transform: uppercase;
+    color: #b13709;
+    font-weight: 700;
+    font-size: .8rem;
+    letter-spacing: .08em;
+}
+
+.invitation-page h1 {
+    margin: 0;
+    font: bold 2rem/1.1 Georgia, serif;
+    letter-spacing: -.03em;
+    color: inherit;
+}
+
+.invite-panel label { font-weight: 650; }
+.invitation-page label { margin-top: 6px; }
+.invite-panel p { font-size: .93rem; line-height: 1.5; }
+.invite-panel [role="alert"] { color: #ab2516; }
+.invite-panel #password-hint { color: #514840; font-size: .84rem; }
+
+.beta-login input, .beta-login button,
+.invite-panel input, .account-bar button, .invitation-page button {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 44px;
+    border: 1px solid #c9bcaf;
+    border-radius: 10px;
+    padding: 8px 14px;
+    font: inherit;
+    color: inherit;
+    background: white;
+}
+
+.invite-fields input { flex: 1 1 240px; }
+.account-bar button, .invitation-page button { font-weight: 650; cursor: pointer; }
+.account-bar .invite-toggle { background: #09152b; border-color: #09152b; color: white; }
+.invite-panel .invite-action { background: #ff6426; border-color: #ff6426; }
+.invite-panel input[readonly] { background: #fff8ee; }
+.invite-panel :focus-visible { outline: 3px solid #09152b; outline-offset: 3px; }
+.invite-panel button:disabled { opacity: .65; cursor: wait; }
+.account-bar button:hover, .invite-panel button:hover { filter: brightness(.94); }
+
+.beta-login > summary {
+    width: fit-content;
+    cursor: pointer;
+    font-weight: 650;
+}
+
+.beta-login form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 12px;
+    margin-top: 12px;
+    padding: 18px;
+    background: white;
+    border: 1px solid #e6d9cd;
+    border-radius: 16px;
+}
+
+.beta-login label {
+    display: grid;
+    min-width: 0;
+    flex: 1 1 240px;
+    gap: 6px;
+    font-weight: 650;
+}
+
+.beta-login input { width: 100%; font-weight: 400; }
+.beta-login button { background: #09152b; color: white; font-weight: 650; cursor: pointer; }
+.beta-login [role="alert"] { flex-basis: 100%; order: 1; color: #ab2516; }
+
+@media (max-width: 560px) {
+    .beta-login button, .invite-fields > * { width: 100%; }
+}

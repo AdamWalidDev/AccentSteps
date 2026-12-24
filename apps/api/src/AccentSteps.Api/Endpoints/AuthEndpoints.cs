@@ -1,14 +1,53 @@
-﻿using Microsoft.AspNetCore.Antiforgery;
+﻿using AccentSteps.Api.Services;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 
 namespace AccentSteps.Api.Endpoints;
 
 public sealed record LoginRequest(string Email, string Password);
 
+public sealed record AcceptInvitationRequest(BetaInvitation Invite, string Password);
+
 public static class AuthEndpoints
 {
 	public static void MapAuthEndpoints(this WebApplication app)
 	{
+		var invitations = app.MapGroup("/auth/invitations").AllowAnonymous();
+
+		invitations.MapPost("/preview", async (BetaInvitation invite, HttpContext context,
+			IAntiforgery antiforgery, UserManager<IdentityUser> users) =>
+		{
+			context.Response.Headers.CacheControl = "no-store";
+			if (!await antiforgery.IsRequestValidAsync(context)) return Results.BadRequest();
+
+			var user = await invite.VerifyAsync(users);
+			if (user is null) return Results.BadRequest();
+
+			return Results.Ok(new { user.Email });
+		});
+
+		invitations.MapPost("/accept", async (AcceptInvitationRequest request, HttpContext context,
+			IAntiforgery antiforgery, UserManager<IdentityUser> users) =>
+		{
+			context.Response.Headers.CacheControl = "no-store";
+			if (!await antiforgery.IsRequestValidAsync(context) || request.Invite is null)
+				return Results.BadRequest();
+
+			var user = await request.Invite.VerifyAsync(users);
+			if (user is null) return Results.BadRequest();
+
+			if (string.IsNullOrEmpty(request.Password) || request.Password.Length > 256)
+				return Results.UnprocessableEntity(new { errors = new[] { "Choose a password of up to 256 characters." } });
+
+			// Identity validates the password and changes the security stamp on success.
+			var added = await users.AddPasswordAsync(user, request.Password);
+			if (added.Succeeded) return Results.NoContent();
+
+			var errors = added.Errors.Where(e => e.Code.StartsWith("Password", StringComparison.Ordinal))
+				.Select(e => e.Description).ToArray();
+			return errors.Length == 0 ? Results.BadRequest() : Results.UnprocessableEntity(new { errors });
+		});
+
 		app.MapPost("/auth/login", async (
 			LoginRequest request,
 			SignInManager<IdentityUser> signInManager,

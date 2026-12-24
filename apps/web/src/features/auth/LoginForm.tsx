@@ -2,10 +2,11 @@ import { useActionState } from "react"
 import { login, type CurrentUser } from "./auth"
 
 type LoginFormProps = {
+    initialEmail?: string
     onLogin: (user: CurrentUser) => void
 }
 
-export default function LoginForm({ onLogin }: LoginFormProps) {
+export default function LoginForm({ initialEmail, onLogin }: LoginFormProps) {
     async function signIn(_: string, data: FormData) {
         const email = String(data.get("email") ?? "")
         const password = String(data.get("password") ?? "")
@@ -29,6 +30,7 @@ export default function LoginForm({ onLogin }: LoginFormProps) {
                 Email
                 <input
                     name="email"
+                    defaultValue={initialEmail}
                     type="email"
                     autoComplete="username"
                     required

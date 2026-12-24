@@ -17,8 +17,8 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     return user
 }
 
-async function getToken(): Promise<string> {
-    const response = await fetch("/antiforgery-token")
+export async function getToken(signal?: AbortSignal): Promise<string> {
+    const response = await fetch("/antiforgery-token", { signal })
     if (!response.ok) throw new Error("Couldn’t get a security token.")
     const { token } = await response.json()
     if (typeof token !== "string" || !token.trim()) throw new Error("Missing security token.")

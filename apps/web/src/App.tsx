@@ -1,6 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { getCurrentUser, logout, type CurrentUser } from './features/auth/auth'
 import LoginForm from './features/auth/LoginForm'
+import InviteBetaTester from './features/auth/InviteBetaTester'
+import PasswordSetup from './features/auth/PasswordSetup'
+import { readInvitation } from './features/auth/invitations'
+import './features/auth/Invitations.css'
 import './App.css'
 import LessonSelectionPage from './features/practice/Lessons/LessonSelectionPage'
 import PracticePage from './features/practice/PracticePage'
@@ -14,10 +18,24 @@ export default function App() {
 	const [user, setUser] = useState<CurrentUser | null>()
 	const [authError, setAuthError] = useState('')
 	const [signingOut, setSigningOut] = useState(false)
+	const [invitation, setInvitation] = useState(() => readInvitation(window.location.hash))
+	const [signInEmail, setSignInEmail] = useState('')
 	const lessonsScrollY = useRef(0)
 
 	const uploadsEnabled = uploadsConfigured && !signingOut &&
 		(user?.isAdmin === true || user?.isBetaTester === true)
+
+	useEffect(() => {
+		function openInvitation() {
+			const invite = readInvitation(window.location.hash)
+			if (!invite) return
+			setInvitation(invite)
+		}
+
+		if (invitation) window.history.replaceState(null, '', window.location.pathname + window.location.search)
+		window.addEventListener('hashchange', openInvitation)
+		return () => window.removeEventListener('hashchange', openInvitation)
+	}, [invitation])
 
 	useEffect(() => {
 		if (!uploadsConfigured) return
@@ -56,6 +74,21 @@ export default function App() {
 		window.scrollTo(0, selectedPassageId === null ? lessonsScrollY.current : 0)
 	}, [selectedPassageId])
 
+	if (invitation) {
+		return (
+			<PasswordSetup
+				key={invitation.token}
+				invite={invitation}
+				signedIn={!!user}
+				onDone={email => {
+					setInvitation(null)
+					setSelectedPassageId(null)
+					setSignInEmail(email)
+				}}
+			/>
+		)
+	}
+
 	return selectedPassageId !== null
 		? (
 			<PracticePage
@@ -73,17 +106,21 @@ export default function App() {
 			>
 				{authError && <p role="alert">{authError}</p>}
 				{user === null && (
-					<details>
+					<details className="beta-login" open={!!signInEmail}>
 						<summary>Beta tester sign in</summary>
-						<LoginForm onLogin={setUser} />
+						<LoginForm initialEmail={signInEmail} onLogin={current => {
+							setSignInEmail('')
+							setUser(current)
+						}} />
 					</details>
 				)}
 				{user && (
-					<div>
+					<div className="account-bar">
 						<span role="status">{user.email ? `Signed in as ${user.email}` : 'Signed in'}</span>{' '}
 						<button type="button" onClick={signOut} disabled={signingOut}>
 							{signingOut ? 'Signing out…' : 'Sign out'}
 						</button>
+						{user.isAdmin && !signingOut && <InviteBetaTester />}
 					</div>
 				)}
 			</LessonSelectionPage>

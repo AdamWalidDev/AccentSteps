@@ -32,6 +32,10 @@ builder.Services.AddAuthorization(options =>
 	options.AddPolicy("BetaAccess", policy =>
 		policy.RequireAuthenticatedUser()
 			  .RequireRole("Admin", "BetaTester"));
+
+	options.AddPolicy("AdminOnly", policy =>
+		policy.RequireAuthenticatedUser()
+			  .RequireRole("Admin"));
 });
 
 var app = builder.Build();
@@ -132,6 +136,7 @@ app.MapGet("/antiforgery-token", (IAntiforgery antiforgery, HttpContext context)
 });
 
 app.MapAuthEndpoints();
+app.MapAdminEndpoints();
 app.MapRecordingsEndpoints();
 app.MapFeedbackEndpoints();
 
