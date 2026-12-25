@@ -69,6 +69,7 @@ function LiveWaveform({ stream }: { stream: MediaStream | null }) {
 
 export default function RecorderControl({ retake, status, stream, onStart, onStop }: ControlProps) {
     const pill = useRef<HTMLButtonElement>(null)
+    const starting = status === "starting"
     const recording = status === "recording"
     const analysing = status === "analysing"
 
@@ -85,12 +86,12 @@ export default function RecorderControl({ retake, status, stream, onStart, onSto
                 <strong className="analysis-caption" role="status">{analysing && "Analyzing…"}</strong>
             </div>
             <button ref={pill} type="button" className="record-pill" onClick={recording ? onStop : onStart}
-                disabled={status === "starting" || analysing}
-                aria-label={recording ? "Stop recording" : analysing ? "Analyzing recording" : "Start recording"}>
+                disabled={starting || analysing}
+                aria-label={starting ? "Starting microphone" : recording ? "Stop recording" : analysing ? "Analyzing recording" : "Start recording"}>
                 {!retake && (
                     <span className="pill-start" aria-hidden="true">
                         <MicrophoneIcon />
-                        <span>Start recording</span>
+                        <span>{starting ? "Starting…" : "Start recording"}</span>
                     </span>
                 )}
                 <span className="pill-recording" aria-hidden="true">

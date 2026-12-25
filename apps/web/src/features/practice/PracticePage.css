@@ -158,6 +158,19 @@ html:has(.discard-dialog[open]) {
     box-shadow: none;
 }
 
+/* Reserve the full label width while waiting for microphone access. */
+.retake-label {
+    display: grid;
+}
+
+.retake-label > span {
+    grid-area: 1 / 1;
+}
+
+.retake-label > span:not(:last-child) {
+    visibility: hidden;
+}
+
 .main-content button:disabled {
     opacity: 0.5;
 }

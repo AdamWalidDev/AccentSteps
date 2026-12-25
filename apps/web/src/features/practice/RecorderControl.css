@@ -127,39 +127,39 @@
 
 @media (prefers-reduced-motion: no-preference) {
     .recorder-control:is([data-state="recording"], [data-state="analysing"]) .record-pill::before {
-        transition: width 620ms var(--ease);
+        transition: width 300ms var(--ease);
     }
 
     .recorder-control:not([data-retake]):is([data-state="recording"], [data-state="analysing"]) .record-pill::before {
-        animation: mic-press 830ms var(--ease);
+        animation: mic-press 350ms var(--ease);
     }
 
     .recorder-navigation, .recording-timer {
-        transition: opacity 250ms ease;
+        transition: opacity 150ms ease;
     }
 
     .recorder-control[data-state="recording"] .recording-timer {
-        animation: control-in 340ms ease 300ms backwards;
+        animation: control-in 160ms ease 60ms backwards;
     }
 
     .recorder-control[data-state="recording"] .pill-start {
-        animation: mic-centre 525ms var(--ease);
+        animation: mic-centre 165ms var(--ease);
     }
 
     .recorder-control[data-state="recording"] .pill-start span {
-        animation: control-in 190ms ease reverse forwards;
+        animation: control-in 85ms ease reverse forwards;
     }
 
     .recorder-control[data-state="recording"] .pill-recording {
-        transition: opacity 190ms ease 350ms;
+        transition: opacity 100ms ease 100ms;
     }
 
     .recorder-control[data-state="recording"] .live-waveform {
-        transition: transform 490ms var(--ease) 315ms;
+        transition: transform 220ms var(--ease) 110ms;
     }
 
     .recorder-control[data-state="recording"] .pill-stop {
-        animation: control-in 225ms ease 600ms backwards;
+        animation: control-in 90ms ease 110ms backwards;
     }
 
     .recorder-control[data-retake][data-state="recording"] .pill-stop {
@@ -172,34 +172,34 @@
     }
 
     .recorder-control[data-state="analysing"] .pill-recording {
-        transition: opacity 240ms ease 250ms;
+        transition: opacity 120ms ease 100ms;
     }
 
     .recorder-control[data-state="analysing"] .live-waveform {
-        transition: transform 490ms var(--ease);
+        transition: transform 220ms var(--ease);
     }
 
     .recorder-control[data-state="analysing"] .pill-stop {
         opacity: 0;
-        transition: opacity 200ms ease;
+        transition: opacity 100ms ease;
     }
 
     .recorder-control[data-state="analysing"] .analysis-caption {
-        animation: control-in 340ms ease 220ms backwards;
+        animation: control-in 170ms ease 90ms backwards;
     }
 
     .pill-spinner {
-        animation: control-in 200ms ease 205ms backwards, spinner-turn 1.12s linear infinite;
+        animation: control-in 110ms ease 95ms backwards, spinner-turn 1.12s linear infinite;
     }
 
     .pill-spinner circle {
-        animation: spinner-draw 375ms ease 195ms backwards;
+        animation: spinner-draw 185ms ease 95ms backwards;
     }
 }
 
 @keyframes mic-press {
     0%, 100% { max-width: 100%; }
-    47% { max-width: 61%; }
+    47% { max-width: 86%; }
 }
 
 @keyframes mic-centre {
