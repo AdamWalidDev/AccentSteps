@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { mock, test } from "node:test"
-import { startRecording, requestAssessment } from "../src/features/practice/recording.ts"
+import { prefetchToken, startRecording, requestAssessment } from "../src/features/practice/recording.ts"
 
 function capture() {
     const track = { stop: mock.fn() }
@@ -94,5 +94,42 @@ test("a 429 response explains the daily limit without offering a retry", async t
 test("a failed token request never sends audio", async t => {
     const request = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 503 }))
     await assert.rejects(requestAssessment(new Blob(["take"]), "Rain falls.", new AbortController().signal))
+    assert.equal(request.mock.callCount(), 1)
+})
+
+test("stopping while the token is pending reuses the request and uploads only once", async t => {
+    const { signal } = new AbortController()
+    const token = Promise.withResolvers()
+    const request = t.mock.method(globalThis, "fetch", async url =>
+        url === "/antiforgery-token" ? token.promise : Response.json({ message: "Done" }))
+    const pending = prefetchToken(signal)
+    assert.equal(request.mock.callCount(), 1)
+    const result = requestAssessment(new Blob(["take"]), "Rain falls.", signal, pending)
+    token.resolve(Response.json({ token: "prepared" }))
+    await result
+    assert.deepEqual(request.mock.calls.map(call => call.arguments[0]), ["/antiforgery-token", "/recordings"])
+    assert.equal(request.mock.calls[1].arguments[1].headers.RequestVerificationToken, "prepared")
+})
+
+test("a failed prefetch retries the token on stop without duplicating assessment", async t => {
+    const { signal } = new AbortController()
+    const urls = []
+    t.mock.method(globalThis, "fetch", async url => {
+        urls.push(url)
+        if (urls.length === 1) throw new Error("Offline")
+        return Response.json(url === "/antiforgery-token" ? { token: "fresh" } : { message: "Done" })
+    })
+    const pending = prefetchToken(signal)
+    await requestAssessment(new Blob(["take"]), "Rain falls.", signal, pending)
+    assert.deepEqual(urls, ["/antiforgery-token", "/antiforgery-token", "/recordings"])
+})
+
+test("discarding a take prevents a token retry or upload", async t => {
+    const controller = new AbortController()
+    const request = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 503 }))
+    const pending = prefetchToken(controller.signal)
+    controller.abort()
+    await assert.rejects(requestAssessment(new Blob(["take"]), "Rain falls.", controller.signal, pending),
+        { name: "AbortError" })
     assert.equal(request.mock.callCount(), 1)
 })

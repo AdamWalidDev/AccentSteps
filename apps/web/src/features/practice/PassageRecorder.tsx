@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import "./PracticePage.css"
 import RecorderControl, { MicrophoneIcon } from "./RecorderControl"
 import Waveform from "./Waveform"
-import { requestAssessment, startRecording } from "./recording"
+import { prefetchToken, requestAssessment, startRecording } from "./recording"
 import type { RetakeOrigin } from "./retake"
 import type { WordTiming } from "./wordAudio"
 
@@ -39,6 +39,7 @@ export default function PassageRecorder({
     passage, status, uploadsEnabled, selectAudio, onTakeStart, onStatusChange, onWordScores, children,
 }: PassageRecorderProps) {
     const recorderRef = useRef<ReturnType<typeof startRecording> | null>(null)
+    const captureRef = useRef<AbortController | null>(null)
     const assessmentRef = useRef<AbortController | null>(null)
     const againRef = useRef<HTMLButtonElement>(null)
     const audioRef = useRef<HTMLAudioElement>(null)
@@ -67,14 +68,23 @@ export default function PassageRecorder({
     async function handleStartRecording() {
         selectAudio(null)
         onStatusChange("starting")
+        const capture = new AbortController()
+        captureRef.current = capture
         let stream: MediaStream | null = null
 
         try {
             stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+            if (capture.signal.aborted) {
+                stream.getTracks().forEach(track => track.stop())
+                return
+            }
+            let pendingToken: ReturnType<typeof prefetchToken> | undefined
             recorderRef.current = startRecording(new MediaRecorder(stream), audio => {
+                captureRef.current = null
                 recorderRef.current = null
                 setMicrophoneStream(null)
                 if (!audio) {
+                    capture.abort()
                     setRetake(null)
                     setNotice({ message: "We couldn’t capture your recording. Please try again." })
                     onStatusChange("idle")
@@ -82,12 +92,13 @@ export default function PassageRecorder({
                 }
 
                 setRecording({ audio, passage, url: URL.createObjectURL(audio) })
-                if (uploadsEnabled) void analyseRecording(audio)
+                if (uploadsEnabled) void analyseRecording(audio, capture, pendingToken)
                 else {
                     setRetake(null)
                     onStatusChange("idle")
                 }
             })
+            if (uploadsEnabled) pendingToken = prefetchToken(capture.signal)
             // Measure only after permission succeeds, before removing playback and feedback.
             const button = againRef.current?.getBoundingClientRect()
             setRetake(button ? { button, scrollY: window.scrollY } : null)
@@ -97,6 +108,8 @@ export default function PassageRecorder({
             onTakeStart()
             onStatusChange("recording")
         } catch (error) {
+            capture.abort()
+            captureRef.current = null
             stream?.getTracks().forEach((track) => track.stop())
             setMicrophoneStream(null)
             onStatusChange("idle")
@@ -106,7 +119,9 @@ export default function PassageRecorder({
     }
 
     function handleStopRecording() {
-        recorderRef.current?.stop()
+        if (!recorderRef.current) return
+        if (uploadsEnabled) onStatusChange("analysing")
+        recorderRef.current.stop()
     }
 
     async function handlePlayPause() {
@@ -136,17 +151,19 @@ export default function PassageRecorder({
         window.addEventListener("beforeunload", handleBeforeUnload)
         return () => {
             window.removeEventListener("beforeunload", handleBeforeUnload)
+            captureRef.current?.abort()
             assessmentRef.current?.abort()
             recorderRef.current?.discard()
             recorderRef.current = null
         }
     }, [])
 
-    async function analyseRecording(audio: Blob) {
+    async function analyseRecording(
+        audio: Blob, controller = new AbortController(), pendingToken?: ReturnType<typeof prefetchToken>,
+    ) {
         if (!uploadsEnabled || assessmentRef.current) return
 
         selectAudio(null)
-        const controller = new AbortController()
         assessmentRef.current = controller
         onStatusChange("analysing")
         setNotice(undefined)
@@ -154,8 +171,8 @@ export default function PassageRecorder({
             // Start the upload immediately. A fast response can arrive mid-transition.
             const transition = window.matchMedia("(prefers-reduced-motion: reduce)").matches
                 ? undefined
-                : new Promise(resolve => window.setTimeout(resolve, 620))
-            const result = await requestAssessment(audio, passage, controller.signal).finally(() => transition)
+                : new Promise(resolve => window.setTimeout(resolve, 300))
+            const result = await requestAssessment(audio, passage, controller.signal, pendingToken).finally(() => transition)
             if (controller.signal.aborted) return
             onWordScores(result.assessment?.words ?? [], audio)
             setNotice({ message: result.message, canRetry: result.canRetry })
@@ -237,7 +254,11 @@ export default function PassageRecorder({
                 <div className="recorder-actions has-recording">
                     <button ref={againRef} type="button" className="start-recording" onClick={handleStartRecording}
                         disabled={status === "starting"}>
-                        <MicrophoneIcon /> Record again
+                        <MicrophoneIcon />
+                        <span className="retake-label">
+                            <span>Record again</span>
+                            {status === "starting" && <span>Starting…</span>}
+                        </span>
                     </button>
                     {children}
                 </div>

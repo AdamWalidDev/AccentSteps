@@ -44,12 +44,27 @@ type AssessmentResult = {
     canRetry?: boolean
 }
 
-export async function requestAssessment(audio: Blob, passage: string, signal: AbortSignal): Promise<AssessmentResult> {
+async function fetchToken(signal: AbortSignal): Promise<string> {
     const tokenResponse = await fetch("/antiforgery-token", { signal })
     if (!tokenResponse.ok) throw new Error("Could not get upload token")
     const { token } = await tokenResponse.json()
     if (!token) throw new Error("Missing upload token")
 
+    return token
+}
+
+// A failed warm-up must not interrupt recording. Retry once on submission.
+export function prefetchToken(signal: AbortSignal) {
+    return fetchToken(signal).catch(() => undefined)
+}
+
+export async function requestAssessment(
+    audio: Blob, passage: string, signal: AbortSignal, pendingToken?: Promise<string | undefined>,
+): Promise<AssessmentResult> {
+    const prepared = await pendingToken
+    signal.throwIfAborted()
+    const token = prepared ?? await fetchToken(signal)
+    signal.throwIfAborted()
     const body = new FormData()
     body.append("audio", audio, "recording")
     body.append("passage", passage)
