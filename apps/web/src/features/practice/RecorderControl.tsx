@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react"
+import CoachFox from "./CoachFox"
 import { microphoneBarHeights, startMicrophoneWaveform } from "./microphoneWaveform"
 import { animateRetake, type RetakeOrigin } from "./retake"
 import { maxRecordingSeconds } from "./recording"
@@ -27,40 +28,64 @@ function clock(seconds: number) {
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 }
 
-function RecordingTimer({ running }: { running: boolean }) {
+function RecordingTimer() {
     const [seconds, setSeconds] = useState(0)
 
     useEffect(() => {
-        if (!running) return
         const start = performance.now()
         const interval = window.setInterval(() => {
             setSeconds(Math.floor((performance.now() - start) / 1000))
         }, 250)
         return () => window.clearInterval(interval)
-    }, [running])
+    }, [])
 
     return (
-        <span className="recording-timer" role="timer" aria-hidden={!running}>
-            <strong>Recording</strong> {clock(seconds)} / {clock(maxRecordingSeconds)}
-        </span>
+        <>
+            <strong>I’m listening</strong>
+            <span className="recording-timer" role="timer" aria-label="Recording time">
+                {clock(seconds)} / {clock(maxRecordingSeconds)}
+            </span>
+        </>
     )
 }
 
-function LiveWaveform({ stream }: { stream: MediaStream | null }) {
+function LiveWaveform({ stream, fox }: { stream: MediaStream | null; fox: RefObject<SVGSVGElement | null> }) {
     const svg = useRef<SVGSVGElement>(null)
 
     useEffect(() => {
-        if (!stream || !svg.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+        if (!stream || !svg.current) return
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)")
         const bars = svg.current.querySelectorAll("rect")
-        // Keep the last reading on screen while the waveform contracts into the spinner.
-        return startMicrophoneWaveform(stream, heights => {
+        const coach = fox.current
+        let stop: (() => void) | undefined
+        let lastLevel = -1
+
+        function draw(heights: readonly number[], level: number) {
             bars.forEach((bar, i) => {
                 const height = heights[i]
                 bar.setAttribute("height", String(height))
                 bar.setAttribute("y", String(-height / 2))
             })
-        })
-    }, [stream])
+            // Update the SVG directly so audio frames never re-render the practice screen.
+            const step = Math.round(level * 24)
+            if (step === lastLevel) return
+            lastLevel = step
+            coach?.style.setProperty("--voice", String(step / 24))
+        }
+
+        function updateMotion() {
+            stop?.()
+            if (reduced.matches) draw(microphoneBarHeights, 0)
+            else if (stream) stop = startMicrophoneWaveform(stream, draw)
+        }
+        updateMotion()
+        reduced.addEventListener("change", updateMotion)
+        return () => {
+            stop?.()
+            reduced.removeEventListener("change", updateMotion)
+            coach?.style.removeProperty("--voice")
+        }
+    }, [stream, fox])
 
     return (
         <svg className="live-waveform" ref={svg} viewBox="0 -36 238 72" preserveAspectRatio="none" fill="currentColor">
@@ -74,6 +99,7 @@ function LiveWaveform({ stream }: { stream: MediaStream | null }) {
 
 export default function RecorderControl({ retake, status, stream, onStart, onStop }: ControlProps) {
     const pill = useRef<HTMLButtonElement>(null)
+    const fox = useRef<SVGSVGElement>(null)
     const starting = status === "starting"
     const recording = status === "recording"
     const analysing = status === "analysing"
@@ -86,9 +112,27 @@ export default function RecorderControl({ retake, status, stream, onStart, onSto
 
     return (
         <div className="recorder-control" data-state={status} data-retake={retake ? "" : undefined}>
-            <div className="recorder-caption">
-                {(recording || analysing) && <RecordingTimer running={recording} />}
-                <strong className="analysis-caption" role="status">{analysing && "Analyzing…"}</strong>
+            <div className="recorder-coach">
+                <CoachFox ref={fox} pose={recording ? "listening" : analysing || starting ? "thinking" : "ready"} />
+                <div className="recorder-caption">
+                    {recording ? <RecordingTimer /> : (
+                        <>
+                            <strong role="status">
+                                {analysing ? "Checking your take" : starting ? "Starting microphone…" : "Ready when you are!"}
+                            </strong>
+                            {analysing || starting ? (
+                                <span className="coach-dots" aria-hidden="true"><i /><i /><i /></span>
+                            ) : (
+                                <svg className="idle-waveform" viewBox="0 0 124 40" aria-hidden="true" fill="currentColor">
+                                    {[6, 9, 14, 21, 17, 26, 34, 40, 34, 26, 17, 21, 14, 9, 6].map((h, i) => (
+                                        <rect key={i} x={i * 8.5} y={(40 - h) / 2} width="5" height={h}
+                                            rx="2.5" opacity={0.24 + h / 54} />
+                                    ))}
+                                </svg>
+                            )}
+                        </>
+                    )}
+                </div>
             </div>
             <button ref={pill} type="button" className="record-pill" onClick={recording ? onStop : onStart}
                 disabled={starting || analysing}
@@ -100,7 +144,7 @@ export default function RecorderControl({ retake, status, stream, onStart, onSto
                     </span>
                 )}
                 <span className="pill-recording" aria-hidden="true">
-                    <LiveWaveform stream={stream} />
+                    <LiveWaveform stream={stream} fox={fox} />
                     <span className="pill-stop">Stop</span>
                 </span>
                 {analysing && (

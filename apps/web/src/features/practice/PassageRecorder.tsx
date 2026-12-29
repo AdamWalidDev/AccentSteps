@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import "./PracticePage.css"
+import CoachFox from "./CoachFox"
 import RecorderControl, { MicrophoneIcon } from "./RecorderControl"
 import Waveform from "./Waveform"
 import { maxRecordingSeconds, prefetchToken, requestAssessment, startRecording } from "./recording"
@@ -18,6 +19,7 @@ type Recording = { audio: Blob; passage: string; url: string }
 type Notice = { message: string; canRetry?: boolean }
 type PassageRecorderProps = {
     uploadsEnabled: boolean
+    hasFeedback: boolean
     passage: string
     status: RecorderStatus
     selectAudio: (audio: HTMLAudioElement | null) => void
@@ -36,7 +38,7 @@ function formatTime(seconds: number): string {
 }
 
 export default function PassageRecorder({
-    passage, status, uploadsEnabled, selectAudio, onTakeStart, onStatusChange, onWordScores, children,
+    passage, status, uploadsEnabled, hasFeedback, selectAudio, onTakeStart, onStatusChange, onWordScores, children,
 }: PassageRecorderProps) {
     const recorderRef = useRef<ReturnType<typeof startRecording> | null>(null)
     const captureRef = useRef<AbortController | null>(null)
@@ -197,7 +199,11 @@ export default function PassageRecorder({
         <section className="recorder-section">
             {showReview && audioUrl && (
                 <>
-                    <h2>Your Recording</h2>
+                    <div className="recording-review">
+                        {!hasFeedback && <CoachFox pose="resting" />}
+                        <h2>Your recording</h2>
+                        {hasFeedback && <div role="status">{notice?.message}</div>}
+                    </div>
                     <div className="playback-row">
                         <button
                             type="button"
@@ -236,15 +242,18 @@ export default function PassageRecorder({
                             setDuration(0)
                         }}
                         onPlay={() => setIsPlaying(true)}
+                        data-playing={isPlaying}
                         onPause={() => setIsPlaying(false)}
                         onEnded={() => setIsPlaying(false)}
                         onError={() => setIsPlaying(false)}
                     />
                 </>
             )}
-            <div className="assessment-status" role="status" aria-atomic="true">
-                {notice?.message}
-            </div>
+            {!hasFeedback && (
+                <div className="assessment-status" role="status" aria-atomic="true">
+                    {notice?.message}
+                </div>
+            )}
             {uploadsEnabled && audioBlob && notice?.canRetry && (
                 <button type="button" className="retry-assessment" disabled={status !== "idle"}
                     onClick={() => analyseRecording(audioBlob)}>

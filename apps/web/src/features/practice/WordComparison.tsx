@@ -110,7 +110,7 @@ function WordPlayer({ label, word, audio, timing, selectAudio, disabled }: WordP
 
     return (
         <div className="word-player">
-            <button type="button" className="play-word" onClick={toggleWord}
+            <button type="button" className="play-word" data-playing={playing} onClick={toggleWord}
                 disabled={disabled || !clip || failed}
                 aria-label={`${playing ? "Stop" : "Play"} ${label === "You" ? "your recording" : "the example"} of “${word}”`}>
                 <svg className="word-play-icon" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">

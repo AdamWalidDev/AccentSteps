@@ -106,6 +106,33 @@ test("bars grow with microphone volume and settle smoothly during silence", asyn
     assert.ok(heights.every(height => Math.abs(height - 5) < 0.01))
 })
 
+test("the fox shares the waveform analyser and settles when speech stops", async t => {
+    const audio = audioEnvironment(t)
+    let level
+    const stop = startMicrophoneWaveform(audio.stream, (_, value) => { level = value })
+    audio.onCleanup(stop)
+    await flushPromises()
+    audio.advance()
+    assert.equal(level, 0)
+    audio.setAmplitude(0.03)
+    audio.advance(30)
+    const quiet = level
+    assert.ok(quiet > 0 && quiet < 1)
+    audio.setAmplitude(1)
+    audio.advance(40)
+    const loud = level
+    assert.ok(loud > quiet && loud <= 1)
+    audio.setAmplitude(0)
+    audio.advance()
+    assert.ok(level > 0 && level < loud)
+    audio.advance(100)
+    assert.ok(level < 0.01)
+    assert.equal(audio.contexts.length, 1)
+    assert.equal(audio.contexts[0].createMediaStreamSource.mock.callCount(), 1)
+    stop()
+    assert.equal(audio.frames.size, 0)
+})
+
 test("bars reflect different parts of the audio signal and stay inside the SVG", async t => {
     const audio = audioEnvironment(t)
     let heights = []
