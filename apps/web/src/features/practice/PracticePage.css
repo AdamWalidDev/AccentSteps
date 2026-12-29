@@ -319,6 +319,33 @@ html:has(.discard-dialog[open]) {
     text-align: center;
 }
 
+.assessment-note p {
+    margin: 0;
+    text-wrap: pretty;
+}
+
+.recording-privacy {
+    max-width: 52ch;
+    margin-inline: auto;
+}
+
+.recording-privacy summary {
+    padding: 8px 0;
+    color: #98320d;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.recording-privacy[open] {
+    text-align: left;
+}
+
+.recording-privacy p + p {
+    margin-top: 8px;
+}
+
 .assessment-status:empty {
     position: absolute;
 }

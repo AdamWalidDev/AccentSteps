@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
 using AccentSteps.Api.Data;
 using AccentSteps.Api.Endpoints;
 using AccentSteps.Api.Services;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
@@ -34,6 +36,19 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 	options.UseNpgsql(
 		builder.Configuration.GetConnectionString("DefaultConnection")
 		?? throw new InvalidOperationException("Database connection string is missing.")));
+
+var dataProtection = builder.Services.AddDataProtection()
+	.SetApplicationName("AccentSteps")
+	.PersistKeysToDbContext<AppDbContext>();
+
+if (builder.Configuration["DataProtection:CertificatePath"] is { Length: > 0 } certificatePath)
+{
+	var certificate = X509CertificateLoader.LoadPkcs12FromFile(certificatePath,
+		builder.Configuration["DataProtection:CertificatePassword"], X509KeyStorageFlags.EphemeralKeySet);
+	if (!certificate.HasPrivateKey)
+		throw new InvalidOperationException("Data Protection requires the certificate's private key.");
+	dataProtection.ProtectKeysWithCertificate(certificate);
+}
 
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
 {

@@ -7,6 +7,10 @@ namespace AccentSteps.Api.Endpoints;
 
 public static class RecordingsEndpoints
 {
+	private const int MaxAudioBytes = 5 * 1024 * 1024;
+	// Allow multipart headers and the practice passage in addition to the audio.
+	private const int MaxRequestBytes = MaxAudioBytes + 64 * 1024;
+
 	public static void MapRecordingsEndpoints(this WebApplication app)
 	{
 		var recordingsRoot = Path.Combine(app.Environment.ContentRootPath, "Recordings");
@@ -22,6 +26,9 @@ public static class RecordingsEndpoints
 			{
 				return Results.BadRequest("Please provide a valid audio file.");
 			}
+
+			if (audio.Length > MaxAudioBytes)
+				return Results.Problem("Recordings must be 5 MiB or smaller.", statusCode: StatusCodes.Status413PayloadTooLarge);
 
 			if (string.IsNullOrWhiteSpace(passage))
 			{
@@ -49,6 +56,9 @@ public static class RecordingsEndpoints
 				try
 				{
 					await converter.ConvertToWavAsync(audioPath, wavPath, cancellationToken);
+					if (AudioConverter.ExceedsDurationLimit(wavPath))
+						return Results.Problem($"Recordings must be {AudioConverter.MaxDurationSeconds} seconds or shorter.",
+							statusCode: StatusCodes.Status422UnprocessableEntity);
 				}
 				catch (InvalidDataException)
 				{
@@ -100,6 +110,7 @@ public static class RecordingsEndpoints
 				await DeleteRecordingAsync(recordingFolder, recordingId, app.Logger);
 			}
 		})
+		.WithMetadata(new RequestSizeLimitAttribute(MaxRequestBytes))
 		.RequireAuthorization("BetaAccess")
 		.DisableCookieRedirect();
 	}

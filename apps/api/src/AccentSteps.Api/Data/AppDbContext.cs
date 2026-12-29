@@ -1,11 +1,14 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 
 namespace AccentSteps.Api.Data
 {
 	public class AppDbContext(DbContextOptions<AppDbContext> options)
-		: IdentityDbContext(options)
+		: IdentityDbContext(options), IDataProtectionKeyContext
 	{
+		public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
 		public DbSet<DailyRecordingUsage> DailyRecordingUsages =>
 			Set<DailyRecordingUsage>();
 
