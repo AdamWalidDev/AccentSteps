@@ -45,7 +45,34 @@ above and the verified ingress addresses below. Migrations and account setup
 are separate from starting the container. A separate Vercel deployment needs
 its own build flag and same-origin API routing.
 
-## HTTPS behind Render
+## Two-person beta on Render
+
+The root `render.yaml` provisions one free Frankfurt web service and a private
+PostgreSQL 18 database. Use the same branch for the Blueprint and the web
+service. Deploy manually. Keep the branch available until both have moved
+to the branch that will replace it. The free database expires after 30 days.
+
+- The Blueprint binds the five PG settings to the internal database. With
+  `Beta__Initialize=true`, the single instance runs migrations and ensures
+  both roles exist before serving traffic. Use a separate migration job
+  before scaling beyond one instance.
+- Supply the three provider settings and the Base64-encoded password-protected
+  RSA PFX and its password in Render. Retain the same certificate across deploys.
+  Use only one certificate source. Never expose these settings to Vite.
+- For the first start, supply the owner's email and a fresh ASP.NET Identity
+  password hash as `Beta__AdminEmail` and `Beta__AdminPasswordHash`. Clear
+  both settings after verifying sign-in. Initialization skips an existing admin
+  and never promotes another account. No public registration is enabled.
+- The beta command starts HAProxy on `PORT` and binds Kestrel only to
+  `127.0.0.1:8081`. Only the local proxy is trusted. It checks the Render
+  hostname (except for health probes) and replaces forwarded headers. This
+  assumes [Render's HTTPS edge](https://render.com/docs/web-services#connecting-from-the-public-internet)
+  and [no inbound private connections on Free](https://render.com/docs/free).
+  Revisit this boundary before changing plan, network exposure or hostname.
+- Verify `/health`, the home page and secure cookies at `/antiforgery-token`,
+  then verify admin sign-in and sign-out. No invitations are sent at startup.
+
+## HTTPS behind Render without the beta proxy
 
 Render sets `RENDER=true` and terminates public HTTPS before forwarding the
 request to the API. Before deployment, configure **Environment** on the API

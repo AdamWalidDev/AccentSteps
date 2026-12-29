@@ -1,5 +1,7 @@
 # Only build inputs. Exclude local credentials, recordings, keys and generated output.
 **
+!deploy/start-render.sh
+!deploy/haproxy.cfg
 !apps/web/package.json
 !apps/web/package-lock.json
 !apps/web/index.html

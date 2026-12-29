@@ -18,7 +18,7 @@ async function startRender(t, settings) {
         cwd: api, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], timeout: 20000,
         env: {
             ...env, DOTNET_ENVIRONMENT: "Production", ASPNETCORE_ENVIRONMENT: "Production", RENDER: "true",
-            DataProtection__CertificatePath: "",
+            DataProtection__CertificatePath: "", DataProtection__CertificateBase64: "", Beta__Initialize: "false",
             ConnectionStrings__DefaultConnection: "Host=127.0.0.1;Port=1;Database=unused",
             "Logging__LogLevel__Microsoft.Hosting.Lifetime": "Information", ...settings,
         },
@@ -44,6 +44,15 @@ test("Render requires an explicit, valid proxy list before listening", async t =
     await assert.rejects(startRender(t, {
         TrustedProxies__0: "127.0.0.1", ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true",
     }), /ASPNETCORE_FORWARDEDHEADERS_ENABLED/)
+})
+
+test("the beta refuses to initialize without a certificate or with conflicting sources", async t => {
+    const beta = { TrustedProxies__0: "127.0.0.1", Beta__Initialize: "true" }
+    await assert.rejects(startRender(t, beta), /Data Protection certificate is required/)
+    await assert.rejects(startRender(t, {
+        ...beta, DataProtection__CertificatePath: "test.pfx", DataProtection__CertificateBase64: "invalid",
+    }), /only one Data Protection certificate source/)
+    await assert.rejects(startRender(t, { ...beta, RENDER: "false" }), /requires the production Render service/)
 })
 
 test("a configured proxy can obtain a secure antiforgery cookie only for HTTPS", async t => {
