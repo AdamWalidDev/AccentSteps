@@ -22,6 +22,20 @@ namespace AccentSteps.Api.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("AccentSteps.Api.Data.BetaSignupLink", b =>
+                {
+                    b.Property<string>("TokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TokenHash");
+
+                    b.ToTable("BetaSignupLinks");
+                });
+
             modelBuilder.Entity("AccentSteps.Api.Data.DailyFeedbackUsage", b =>
                 {
                     b.Property<string>("UserId")

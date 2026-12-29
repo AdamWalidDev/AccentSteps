@@ -2,7 +2,8 @@ using Microsoft.AspNetCore.Identity;
 
 namespace AccentSteps.Api.Services;
 
-public sealed record BetaInvitation(string UserId, string Token)
+// A null user ID is a private signup link. No Identity user exists until acceptance.
+public sealed record BetaInvitation(string? UserId, string Token)
 {
 	private const string Purpose = "AccentSteps.BetaInvitation.v1";
 
