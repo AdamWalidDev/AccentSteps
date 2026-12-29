@@ -32,22 +32,40 @@ builder.Services.AddScoped<FeedbackService>();
 builder.Services.AddScoped<FeedbackLimitService>();
 builder.Services.AddScoped<RecordingLimitService>();
 
+var initializeBeta = builder.Configuration.GetValue<bool>("Beta:Initialize");
+if (initializeBeta && (!builder.Environment.IsProduction() || !builder.Configuration.GetValue<bool>("RENDER")))
+	throw new InvalidOperationException("Beta initialization requires the production Render service.");
+
 builder.Services.AddDbContext<AppDbContext>(options =>
-	options.UseNpgsql(
-		builder.Configuration.GetConnectionString("DefaultConnection")
-		?? throw new InvalidOperationException("Database connection string is missing.")));
+	options.UseNpgsql(initializeBeta
+		? BetaDeployment.ConnectionString(builder.Configuration)
+		: builder.Configuration.GetConnectionString("DefaultConnection")
+			?? throw new InvalidOperationException("Database connection string is missing.")));
 
 var dataProtection = builder.Services.AddDataProtection()
 	.SetApplicationName("AccentSteps")
 	.PersistKeysToDbContext<AppDbContext>();
 
-if (builder.Configuration["DataProtection:CertificatePath"] is { Length: > 0 } certificatePath)
+var certificatePath = builder.Configuration["DataProtection:CertificatePath"];
+var encodedCertificate = builder.Configuration["DataProtection:CertificateBase64"];
+var certificatePassword = builder.Configuration["DataProtection:CertificatePassword"];
+if (!string.IsNullOrEmpty(certificatePath) && !string.IsNullOrEmpty(encodedCertificate))
+	throw new InvalidOperationException("Use only one Data Protection certificate source.");
+
+if (!string.IsNullOrEmpty(encodedCertificate) || !string.IsNullOrEmpty(certificatePath))
 {
-	var certificate = X509CertificateLoader.LoadPkcs12FromFile(certificatePath,
-		builder.Configuration["DataProtection:CertificatePassword"], X509KeyStorageFlags.EphemeralKeySet);
+	var certificate = !string.IsNullOrEmpty(encodedCertificate)
+		? X509CertificateLoader.LoadPkcs12(Convert.FromBase64String(encodedCertificate),
+			certificatePassword, X509KeyStorageFlags.EphemeralKeySet)
+		: X509CertificateLoader.LoadPkcs12FromFile(certificatePath!,
+			certificatePassword, X509KeyStorageFlags.EphemeralKeySet);
 	if (!certificate.HasPrivateKey)
 		throw new InvalidOperationException("Data Protection requires the certificate's private key.");
 	dataProtection.ProtectKeysWithCertificate(certificate);
+}
+else if (initializeBeta)
+{
+	throw new InvalidOperationException("A Data Protection certificate is required for the beta.");
 }
 
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
@@ -83,27 +101,7 @@ var app = builder.Build();
 if (args.Contains("seed-roles"))
 {
 	using var scope = app.Services.CreateScope();
-	var roleManager = scope.ServiceProvider
-		.GetRequiredService<RoleManager<IdentityRole>>();
-
-	string[] roles = ["Admin", "BetaTester"];
-
-	foreach (var role in roles)
-	{
-		if (!await roleManager.RoleExistsAsync(role))
-		{
-			var result = await roleManager.CreateAsync(new IdentityRole(role));
-
-			if (!result.Succeeded)
-			{
-				var errors = string.Join(", ", result.Errors.Select(e => e.Description));
-				throw new InvalidOperationException($"Failed to create role '{role}': {errors}");
-			}
-
-			Console.WriteLine($"Role '{role}' created successfully.");
-		}
-	}
-
+	await BetaDeployment.EnsureRolesAsync(scope.ServiceProvider);
 	return;
 }
 
@@ -201,6 +199,9 @@ else
 {
 	app.UseHttpsRedirection();
 }
+
+if (initializeBeta)
+	await BetaDeployment.InitializeAsync(app);
 
 app.UseDefaultFiles();
 app.UseStaticFiles();

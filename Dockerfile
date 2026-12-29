@@ -16,10 +16,11 @@ RUN dotnet publish -c Release --no-restore -o /publish -p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg ca-certificates libasound2t64 libssl3t64 libcurl4t64 \
+    && apt-get install -y --no-install-recommends ffmpeg haproxy ca-certificates libasound2t64 libssl3t64 libcurl4t64 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=api /publish/ ./
+COPY deploy/start-render.sh deploy/haproxy.cfg ./
 RUN install -d -m 700 -o app -g app /app/Recordings
 USER app
 ENV PORT=10000

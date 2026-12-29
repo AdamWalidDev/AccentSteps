@@ -1,0 +1,59 @@
+databases:
+  - name: accentsteps-beta-db
+    region: frankfurt
+    plan: free
+    postgresMajorVersion: "18"
+    ipAllowList: []
+
+services:
+  - name: accentsteps-beta
+    type: web
+    runtime: docker
+    region: frankfurt
+    plan: free
+    autoDeployTrigger: "off"
+    dockerCommand: /bin/bash /app/start-render.sh
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: VITE_ENABLE_UPLOAD
+        value: "true"
+      - key: TrustedProxies__0
+        value: "127.0.0.1"
+      - key: Beta__Initialize
+        value: "true"
+      - key: PGHOST
+        fromDatabase:
+          name: accentsteps-beta-db
+          property: host
+      - key: PGPORT
+        fromDatabase:
+          name: accentsteps-beta-db
+          property: port
+      - key: PGDATABASE
+        fromDatabase:
+          name: accentsteps-beta-db
+          property: database
+      - key: PGUSER
+        fromDatabase:
+          name: accentsteps-beta-db
+          property: user
+      - key: PGPASSWORD
+        fromDatabase:
+          name: accentsteps-beta-db
+          property: password
+      - key: AzureSpeech__Key
+        sync: false
+      - key: AzureSpeech__Region
+        sync: false
+      - key: OpenAI__Key
+        sync: false
+      - key: DataProtection__CertificateBase64
+        sync: false
+      - key: DataProtection__CertificatePassword
+        sync: false
+      - key: Beta__AdminEmail
+        sync: false
+      - key: Beta__AdminPasswordHash
+        sync: false
