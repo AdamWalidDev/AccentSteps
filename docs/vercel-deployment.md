@@ -16,7 +16,9 @@ default. Local development automatically sends a completed take for assessment
 when the learner selects **Stop recording**, using the existing Vite proxy.
 
 Before enabling production uploads, host the ASP.NET Core API and route
-`/antiforgery-token`, `/recordings` and `/feedback` to it. Configure `OpenAI:Key`
+`/auth/*`, `/admin/*`, `/antiforgery-token`, `/recordings` and `/feedback` to it.
+See the [API setup](../apps/api/README.md) for migrations and runtime secrets.
+Configure `OpenAI:Key`
 only on the API server. Verify antiforgery cookies, uploads and coaching tips
 on the deployed site. Then set `VITE_ENABLE_UPLOAD=true` in Vercel and
 redeploy. This enables automatic assessment on **Stop recording**.

@@ -5,9 +5,10 @@ import { browser, startApi } from "./testApi.mjs"
 
 test("only admins can invite, and only the latest unused link sets a tester password",
     { skip: process.env.RUN_INVITATION_TESTS !== "1", timeout: 120000 }, async t => {
-        const { url, admin } = await startApi(t)
-        const owner = browser(url)
-        const visitor = browser(url)
+        const { url, admin, stop, launch, scalar } = await startApi(t)
+        const cookies = new Map()
+        let owner = browser(url, cookies)
+        let visitor = browser(url)
         const create = "/admin/beta-testers"
         const preview = "/auth/invitations/preview"
         const accept = "/auth/invitations/accept"
@@ -31,6 +32,14 @@ test("only admins can invite, and only the latest unused link sets a tester pass
         assert.equal((await duplicate.json()).pending, true)
         assert.deepEqual(await (await visitor(preview, original)).json(), { email })
         const invite = await (await owner(create, { email, replace: true })).json()
+        assert.ok(Number(scalar('SELECT count(*) FROM "DataProtectionKeys"')) > 0)
+        await stop()
+        const restarted = await launch()
+        owner = browser(restarted.url, cookies)
+        visitor = browser(restarted.url)
+        assert.equal((await owner("/auth/me")).status, 200, "admin session survives a process restart")
+        assert.equal((await visitor(preview, invite)).status, 200, "pending invite survives a process restart")
+
         assert.equal((await visitor(accept, { invite: original, password })).status, 400)
         assert.equal((await visitor(preview, { ...invite, token: "invalid" })).status, 400)
         assert.equal((await visitor(accept, { invite, password }, false)).status, 400)

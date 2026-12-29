@@ -1,0 +1,23 @@
+# Only build inputs. Exclude local credentials, recordings, keys and generated output.
+**
+!apps/web/package.json
+!apps/web/package-lock.json
+!apps/web/index.html
+!apps/web/tsconfig*.json
+!apps/web/vite.config.ts
+!apps/web/src/**
+!apps/web/public/**
+!apps/api/src/AccentSteps.Api/AccentSteps.Api.csproj
+!apps/api/src/AccentSteps.Api/appsettings.json
+!apps/api/src/AccentSteps.Api/Program.cs
+!apps/api/src/AccentSteps.Api/Data/**/*.cs
+!apps/api/src/AccentSteps.Api/Endpoints/**/*.cs
+!apps/api/src/AccentSteps.Api/Migrations/**/*.cs
+!apps/api/src/AccentSteps.Api/Services/**/*.cs
+**/.env*
+**/*.pfx
+**/*.p12
+**/*.pem
+**/*.key
+**/node_modules/
+**/.git/

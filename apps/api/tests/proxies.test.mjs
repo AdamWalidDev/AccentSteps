@@ -4,10 +4,10 @@ import { once } from "node:events"
 import { resolve } from "node:path"
 import { createInterface } from "node:readline"
 import test from "node:test"
+import { createTestDatabase } from "./testApi.mjs"
 
 const api = resolve(import.meta.dirname, "../src/AccentSteps.Api")
 
-// Exercise the real production middleware. Neither endpoint opens a database connection.
 async function startRender(t, settings) {
     const env = { ...process.env }
     for (const key of Object.keys(env)) {
@@ -18,6 +18,7 @@ async function startRender(t, settings) {
         cwd: api, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], timeout: 20000,
         env: {
             ...env, DOTNET_ENVIRONMENT: "Production", ASPNETCORE_ENVIRONMENT: "Production", RENDER: "true",
+            DataProtection__CertificatePath: "",
             ConnectionStrings__DefaultConnection: "Host=127.0.0.1;Port=1;Database=unused",
             "Logging__LogLevel__Microsoft.Hosting.Lifetime": "Information", ...settings,
         },
@@ -46,7 +47,11 @@ test("Render requires an explicit, valid proxy list before listening", async t =
 })
 
 test("a configured proxy can obtain a secure antiforgery cookie only for HTTPS", async t => {
-    const url = await startRender(t, { TrustedProxies__0: "2001:db8::1", TrustedProxies__1: "127.0.0.1" })
+    const { env } = await createTestDatabase(t)
+    const url = await startRender(t, {
+        TrustedProxies__0: "2001:db8::1", TrustedProxies__1: "127.0.0.1",
+        ConnectionStrings__DefaultConnection: env.ConnectionStrings__DefaultConnection,
+    })
     const endpoint = url + "/antiforgery-token"
     const token = await fetch(endpoint, { headers: { "X-Forwarded-Proto": "https" } })
     assert.equal(token.status, 200)

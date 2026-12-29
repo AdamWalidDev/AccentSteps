@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import "./PracticePage.css"
 import RecorderControl, { MicrophoneIcon } from "./RecorderControl"
 import Waveform from "./Waveform"
-import { prefetchToken, requestAssessment, startRecording } from "./recording"
+import { maxRecordingSeconds, prefetchToken, requestAssessment, startRecording } from "./recording"
 import type { RetakeOrigin } from "./retake"
 import type { WordTiming } from "./wordAudio"
 
@@ -79,7 +79,7 @@ export default function PassageRecorder({
                 return
             }
             let pendingToken: ReturnType<typeof prefetchToken> | undefined
-            recorderRef.current = startRecording(new MediaRecorder(stream), audio => {
+            recorderRef.current = startRecording(new MediaRecorder(stream), (audio, timedOut) => {
                 captureRef.current = null
                 recorderRef.current = null
                 setMicrophoneStream(null)
@@ -92,11 +92,15 @@ export default function PassageRecorder({
                 }
 
                 setRecording({ audio, passage, url: URL.createObjectURL(audio) })
-                if (uploadsEnabled) void analyseRecording(audio, capture, pendingToken)
-                else {
-                    setRetake(null)
-                    onStatusChange("idle")
+                if (timedOut) {
+                    capture.abort()
+                    setNotice({ message: `Recording stopped at ${maxRecordingSeconds} seconds. This take stayed in your browser.` })
+                } else if (uploadsEnabled) {
+                    void analyseRecording(audio, capture, pendingToken)
+                    return
                 }
+                setRetake(null)
+                onStatusChange("idle")
             })
             if (uploadsEnabled) pendingToken = prefetchToken(capture.signal)
             // Measure only after permission succeeds, before removing playback and feedback.
@@ -191,9 +195,6 @@ export default function PassageRecorder({
 
     return (
         <section className="recorder-section">
-            {!uploadsEnabled && (
-                <p>You can record and replay in this browser. AI feedback is available to signed-in beta testers and admins.</p>
-            )}
             {showReview && audioUrl && (
                 <>
                     <h2>Your Recording</h2>
@@ -266,10 +267,24 @@ export default function PassageRecorder({
                 <>
                     <RecorderControl retake={retake} status={status} stream={microphoneStream}
                         onStart={handleStartRecording} onStop={handleStopRecording} />
-                    <div className="recorder-navigation" aria-hidden={status !== "idle"}>
+                    <div className="recorder-navigation" aria-hidden={status !== "idle"} inert={status !== "idle"}>
                         {children}
-                        {uploadsEnabled && (
-                            <p className="assessment-note">When you stop, your recording is sent for feedback.</p>
+                        {uploadsEnabled ? (
+                            <div className="assessment-note">
+                                <p>Press Stop to send your recording for feedback. Up to {maxRecordingSeconds} seconds and 5 MiB.</p>
+                                <details className="recording-privacy">
+                                    <summary>How we use your voice</summary>
+                                    <p>AccentSteps sends your audio and the passage to Microsoft Azure Speech to assess
+                                        pronunciation. For coaching tips, OpenAI receives a word and its target sound.</p>
+                                    <p>Our server deletes temporary audio after processing. Your playback copy stays in this
+                                        browser. We keep daily usage counts with your account.</p>
+                                    <p>To practise without uploading, sign out on the lessons page. If the timer stops your
+                                        recording, it stays local. For data questions or deletion, reply to your invitation email.</p>
+                                </details>
+                            </div>
+                        ) : (
+                            <p className="assessment-note">Record up to {maxRecordingSeconds} seconds. Your audio stays in this browser.
+                                Sign in as a beta tester for AI feedback.</p>
                         )}
                     </div>
                 </>

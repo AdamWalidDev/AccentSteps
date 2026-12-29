@@ -1,8 +1,11 @@
 import type { WordScore } from "./PassageRecorder"
 
-export function startRecording(recorder: MediaRecorder, onComplete: (audio: Blob | null) => void) {
+export const maxRecordingSeconds = 60
+export const maxUploadBytes = 5 * 1024 * 1024
+
+export function startRecording(recorder: MediaRecorder, onComplete: (audio: Blob | null, timedOut: boolean) => void) {
     const chunks: Blob[] = []
-    let stoppedByLearner = false
+    let reason: "stop" | "timeout" | undefined
     let discarded = false
 
     function releaseMicrophone() {
@@ -12,26 +15,29 @@ export function startRecording(recorder: MediaRecorder, onComplete: (audio: Blob
     recorder.addEventListener("dataavailable", event => {
         if (!discarded && event.data.size > 0) chunks.push(event.data)
     })
-    recorder.addEventListener("error", () => { stoppedByLearner = false })
+    recorder.addEventListener("error", () => { reason = undefined })
     // The final dataavailable event arrives after stop() and before the stop event.
     recorder.addEventListener("stop", () => {
+        clearTimeout(timer)
         if (discarded) return
         releaseMicrophone()
-        if (!stoppedByLearner || !chunks.length) {
-            onComplete(null)
-            return
-        }
-        onComplete(new Blob(chunks, { type: chunks[0].type || recorder.mimeType }))
+        const audio = reason && chunks.length ? new Blob(chunks, { type: chunks[0].type || recorder.mimeType }) : null
+        onComplete(audio, reason === "timeout")
     }, { once: true })
 
+    function finish(cause: "stop" | "timeout") {
+        if (recorder.state === "inactive" || discarded || reason) return
+        clearTimeout(timer)
+        reason = cause
+        recorder.stop()
+    }
+
     recorder.start()
+    const timer = setTimeout(() => finish("timeout"), maxRecordingSeconds * 1000)
     return {
-        stop() {
-            if (recorder.state === "inactive" || discarded) return
-            stoppedByLearner = true
-            recorder.stop()
-        },
+        stop() { finish("stop") },
         discard() {
+            clearTimeout(timer)
             discarded = true
             releaseMicrophone()
         },
@@ -61,6 +67,12 @@ export function prefetchToken(signal: AbortSignal) {
 export async function requestAssessment(
     audio: Blob, passage: string, signal: AbortSignal, pendingToken?: Promise<string | undefined>,
 ): Promise<AssessmentResult> {
+    const tooLarge = {
+        message: "This recording is over 5 MiB. You can replay it or record a shorter take.",
+        assessment: null, canRetry: false,
+    }
+    if (audio.size > maxUploadBytes) return tooLarge
+
     const prepared = await pendingToken
     signal.throwIfAborted()
     const token = prepared ?? await fetchToken(signal)
@@ -75,6 +87,13 @@ export async function requestAssessment(
         signal,
     })
 
+    if (response.status === 413) return tooLarge
+    if (response.status === 422) {
+        return {
+            message: `This take is too long. Record again and stop within ${maxRecordingSeconds} seconds.`,
+            assessment: null, canRetry: false,
+        }
+    }
     if (response.status === 400 || response.status === 415) {
         return { message: "We couldn’t read the audio. Please record another take.", assessment: null }
     }

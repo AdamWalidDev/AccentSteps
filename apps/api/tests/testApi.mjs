@@ -9,7 +9,7 @@ const api = resolve(import.meta.dirname, "../src/AccentSteps.Api")
 const dll = join(api, "bin/Release/net10.0/AccentSteps.Api.dll")
 
 // Run against a fresh loopback-only database. Never reuse developer accounts.
-export async function startApi(t, { root = api, ffmpeg, openAIEndpoint } = {}) {
+export async function createTestDatabase(t) {
     const run = (command, args, options = {}) =>
         execFileSync(command, args, { cwd: api, encoding: "utf8", windowsHide: true, ...options }).trim()
     const pgPassword = randomUUID()
@@ -25,30 +25,45 @@ export async function startApi(t, { root = api, ffmpeg, openAIEndpoint } = {}) {
         ConnectionStrings__DefaultConnection:
             `Host=127.0.0.1;Port=${port};Database=accentsteps_test;Username=postgres;Password=${pgPassword}`,
         Logging__LogLevel__Default: "Warning", "Logging__LogLevel__Microsoft.Hosting.Lifetime": "Information",
-        AzureSpeech__Key: "", AzureSpeech__Region: "",
-        OpenAI__Key: openAIEndpoint ? "test-only" : "", OpenAI__Endpoint: openAIEndpoint ?? "",
-        FFmpeg__Path: ffmpeg ?? "",
+        AzureSpeech__Key: "", AzureSpeech__Region: "", OpenAI__Key: "", OpenAI__Endpoint: "",
+        RENDER: "false", DataProtection__CertificatePath: "",
     }
     run("dotnet", ["ef", "database", "update", "--no-build", "--configuration", "Release"], { env })
+    const scalar = sql => run("docker", ["exec", id, "psql", "-U", "postgres", "-d", "accentsteps_test", "-Atc", sql])
+    return { env, run, scalar }
+}
+
+export async function startApi(t, { root = api, ffmpeg, openAIEndpoint } = {}) {
+    const { env, run, scalar } = await createTestDatabase(t)
+    env.FFmpeg__Path = ffmpeg ?? ""
+    if (openAIEndpoint) {
+        env.OpenAI__Key = "test-only"
+        env.OpenAI__Endpoint = openAIEndpoint
+    }
     run("dotnet", [dll, "seed-roles"], { env })
     const admin = { email: "admin@example.invalid", password: "Aa1!" + randomUUID() }
     run("dotnet", [dll, "seed-admin"], { env, input: admin.email + "\n" + admin.password + "\n" })
 
+    const launch = () => launchServer(t, root, env)
+    return { ...await launch(), admin, launch, scalar }
+}
+
+async function launchServer(t, root, env) {
     const server = spawn("dotnet", [dll, "--urls", "http://127.0.0.1:0", "--contentRoot", root], {
         cwd: api, env, windowsHide: true, stdio: ["ignore", "pipe", "inherit"],
     })
     const exited = once(server, "exit")
-    t.after(async () => { server.kill(); await exited })
+    const stop = async () => { if (!server.killed) server.kill(); await exited }
+    t.after(stop)
     const lines = createInterface({ input: server.stdout })
     for await (const line of lines) {
         const match = line.match(/Now listening on: (http:\/\/127\.0\.0\.1:\d+)/)
-        if (match) return { url: match[1], admin }
+        if (match) return { url: match[1], stop }
     }
     throw new Error("The API exited before listening")
 }
 
-export function browser(url) {
-    const cookies = new Map()
+export function browser(url, cookies = new Map()) {
     async function request(path, data, csrf = true) {
         const headers = {}
         if (data) {

@@ -77,6 +77,49 @@ test("assessment sends the completed take and passage once with the antiforgery 
     assert.equal(await upload[1].body.get("audio").text(), "take")
 })
 
+test("the 60 second limit stops once, preserves playback and marks the take as local", async t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] })
+    const { recorder, track, complete, take, chunk } = capture()
+    t.mock.timers.tick(59_999)
+    assert.equal(recorder.state, "recording")
+    t.mock.timers.tick(1)
+    assert.equal(recorder.state, "inactive")
+    take.stop()
+    chunk("last")
+    recorder.dispatchEvent(new Event("stop"))
+    assert.equal(track.stop.mock.callCount(), 1)
+    assert.equal(complete.mock.callCount(), 1)
+    const [audio, timedOut] = complete.mock.calls[0].arguments
+    assert.equal(timedOut, true)
+    assert.equal(await audio.text(), "last")
+})
+
+test("manual stop cancels the recording deadline even if the last chunk is late", t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] })
+    const { recorder, complete, take, chunk } = capture()
+    take.stop()
+    t.mock.timers.tick(60_000)
+    chunk("take")
+    recorder.dispatchEvent(new Event("stop"))
+    assert.equal(complete.mock.calls[0].arguments[1], false)
+})
+
+test("oversized clips stay local, and server limits suggest recording again", async t => {
+    const { signal } = new AbortController()
+    const maxBytes = 5 * 1024 * 1024
+    const upload = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 413 }))
+    const big = await requestAssessment(new Blob([new Uint8Array(maxBytes + 1)]), "Test", signal)
+    assert.equal(upload.mock.callCount(), 0)
+    assert.match(big.message, /5 MiB/)
+    const exact = await requestAssessment(new Blob([new Uint8Array(maxBytes)]), "Test", signal, Promise.resolve("token"))
+    assert.equal(upload.mock.callCount(), 1)
+    assert.deepEqual(exact, big)
+    upload.mock.mockImplementation(async () => new Response(null, { status: 422 }))
+    const long = await requestAssessment(new Blob(["take"]), "Test", signal, Promise.resolve("token"))
+    assert.match(long.message, /60 seconds/)
+    assert.equal(long.canRetry, false)
+})
+
 test("a 429 response explains the daily limit without offering a retry", async t => {
     t.mock.method(globalThis, "fetch", async url => {
         if (url === "/antiforgery-token") return Response.json({ token: "test-token" })

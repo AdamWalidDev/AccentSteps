@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { microphoneBarHeights, startMicrophoneWaveform } from "./microphoneWaveform"
 import { animateRetake, type RetakeOrigin } from "./retake"
+import { maxRecordingSeconds } from "./recording"
 import type { RecorderStatus } from "./PassageRecorder"
 import "./RecorderControl.css"
 
@@ -22,6 +23,10 @@ export function MicrophoneIcon() {
     )
 }
 
+function clock(seconds: number) {
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
+}
+
 function RecordingTimer({ running }: { running: boolean }) {
     const [seconds, setSeconds] = useState(0)
 
@@ -36,7 +41,7 @@ function RecordingTimer({ running }: { running: boolean }) {
 
     return (
         <span className="recording-timer" role="timer" aria-hidden={!running}>
-            <strong>Recording</strong> {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+            <strong>Recording</strong> {clock(seconds)} / {clock(maxRecordingSeconds)}
         </span>
     )
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { once } from "node:events"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
-import { createServer } from "node:http"
+import { createServer, request } from "node:http"
 import { join, resolve } from "node:path"
 import { randomUUID } from "node:crypto"
 import test from "node:test"
@@ -13,7 +13,7 @@ const executable = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg"
 const local = join(api, ".tools", executable)
 const ffmpeg = process.env.FFmpeg__Path || (existsSync(local) ? local : executable)
 
-test("POST /recordings removes only the current upload on conversion or assessment failure", { timeout: 120000 }, async t => {
+test("POST /recordings enforces size and duration before charging quota and cleans up audio", { timeout: 120000 }, async t => {
     const webm = execFileSync(ffmpeg, [
         "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=0.3",
         "-ac", "2", "-ar", "48000", "-c:a", "libopus", "-f", "webm", "pipe:1",
@@ -25,15 +25,22 @@ test("POST /recordings removes only the current upload on conversion or assessme
     writeFileSync(join(existing, "audio.webm"), webm)
 
     t.after(() => rmSync(root, { recursive: true, maxRetries: 3 }))
-    const { url, admin } = await startApi(t, { root, ffmpeg })
+    const { url, admin, scalar } = await startApi(t, { root, ffmpeg })
     const owner = browser(url)
     assert.equal((await owner("/auth/login", admin)).status, 200)
+    const email = "recordings@example.invalid"
+    const password = "Beta!2" + randomUUID()
+    const invite = await (await owner("/admin/beta-testers", { email })).json()
+    const cookies = new Map()
+    const tester = browser(url, cookies)
+    assert.equal((await tester("/auth/invitations/accept", { invite, password })).status, 204)
+    assert.equal((await tester("/auth/login", { email, password })).status, 200)
 
     async function upload(bytes, passage, type = "audio/webm;codecs=opus") {
         const body = new FormData()
         body.append("audio", new Blob([bytes], { type }), "recording")
         body.append("passage", passage)
-        return owner("/recordings", body)
+        return tester("/recordings", body)
     }
 
     const passage = "We went for a walk."
@@ -41,6 +48,35 @@ test("POST /recordings removes only the current upload on conversion or assessme
     assert.equal((await upload(Buffer.alloc(0), passage)).status, 400)
     assert.equal((await upload(webm, passage, "text/plain")).status, 415)
     assert.equal((await upload("corrupted audio", passage)).status, 400)
+    const maxBytes = 5 * 1024 * 1024
+    assert.equal((await upload(Buffer.alloc(maxBytes + 1), passage)).status, 413)
+    // Wait for the server's decision before sending a body. An eager multi-MiB
+    // fetch can hit a closed socket instead of surfacing Kestrel's early 413.
+    const { token } = await (await tester("/antiforgery-token")).json()
+    const oversized = request(url + "/recordings", {
+        method: "POST",
+        headers: {
+            Cookie: [...cookies.values()].join("; "), RequestVerificationToken: token,
+            "Content-Type": "multipart/form-data; boundary=example",
+            "Content-Length": maxBytes + 128 * 1024, Expect: "100-continue",
+        },
+    })
+    oversized.on("continue", () => oversized.destroy(new Error("Oversized upload accepted")))
+    const [rejection] = await once(oversized, "response")
+    rejection.resume()
+    oversized.end()
+    assert.equal(rejection.statusCode, 413)
+    // A long compressed recording fits the byte limit. Check decoded samples as well.
+    const tone = seconds => execFileSync(ffmpeg, [
+        "-loglevel", "error", "-f", "lavfi", "-i", `sine=frequency=440:duration=${seconds}`,
+        "-ar", "48000", "-c:a", "libopus", "-b:a", "24k", "-f", "webm", "pipe:1",
+    ], { windowsHide: true })
+    const tooLong = tone(61)
+    assert.ok(tooLong.length < maxBytes)
+    assert.equal((await upload(tooLong, passage)).status, 422)
+    assert.equal(scalar('SELECT count(*) FROM "DailyRecordingUsages"'), "0")
+    assert.equal((await upload(tone(60), passage)).status, 200)
+    assert.equal(scalar('SELECT "RecordingCount" FROM "DailyRecordingUsages"'), "1")
     assert.deepEqual(readdirSync(recordings), ["existing-take"])
 
     const result = await upload(webm, passage)

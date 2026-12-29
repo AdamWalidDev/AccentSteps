@@ -19,6 +19,12 @@
 **/dist-ssr/
 /apps/api/src/AccentSteps.Api/wwwroot/
 
+# Runtime certificate material for Data Protection
+*.pfx
+*.p12
+*.key
+*.pem
+
 # Logs
 *.log
 npm-debug.log*

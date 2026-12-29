@@ -8,6 +8,43 @@ For local pronunciation feedback, set `AzureSpeech:Key` and `AzureSpeech:Region`
 in the API project's .NET user secrets. Keep the key out of the frontend and
 source control. Run `dotnet run --launch-profile http` from the project directory.
 
+## Database and Data Protection
+
+Use the API's existing PostgreSQL connection. From `apps/api/src/AccentSteps.Api`,
+verify the target database, then apply the migrations **before starting the API**.
+
+```sh
+dotnet tool restore
+dotnet ef database update --configuration Release
+```
+
+The `AddDataProtectionKeys` migration adds one table. The API reads and writes
+the key ring there under the stable application name `AccentSteps`. Use a separate
+database for each environment. Keep the table private to the server and include
+it in backups. Changing from the old key store can invalidate existing sessions
+and pending invitations once. Sign in again and replace any affected invitations.
+
+For production, mount a password-protected PFX with its RSA private key as a
+runtime secret. Set `DataProtection__CertificatePath` to the mounted path and
+`DataProtection__CertificatePassword` to its password **before the first start**.
+Keep both outside the image and database. Retain the certificate for future
+restarts. An explicit key store alone does not encrypt key XML. Without a
+certificate the keys are stored in plaintext, and adding one later only protects
+new keys. Never print the XML or grant browser clients access to this table.
+
+## Docker
+
+From the repository root, run `docker build -t accentsteps:beta .`. The image
+builds the web client with uploads enabled and serves it from ASP.NET Core
+on the same origin. It contains FFmpeg and the Linux Azure Speech dependencies.
+The non-root process listens on `PORT` (default 10000). Use `/health` for liveness.
+
+Supply `ConnectionStrings__DefaultConnection`, `AzureSpeech__Key`,
+`AzureSpeech__Region` and `OpenAI__Key` at runtime. Use the certificate settings
+above and the verified ingress addresses below. Migrations and account setup
+are separate from starting the container. A separate Vercel deployment needs
+its own build flag and same-origin API routing.
+
 ## HTTPS behind Render
 
 Render sets `RENDER=true` and terminates public HTTPS before forwarding the
@@ -33,7 +70,22 @@ settings. Never populate the list with guessed addresses or trust all peers.
 
 To run the production proxy checks locally after a Release build, use
 `node --test apps/api/tests/proxies.test.mjs` from the repository root.
-These tests use loopback and need no PostgreSQL or cloud credentials.
+The successful token check uses a disposable PostgreSQL container. See the
+offline test prerequisites below.
+
+## Recording limits and privacy
+
+Recording stops at 60 seconds. A timeout keeps the take in the browser for
+playback. Only a manual **Stop** sends eligible audio for assessment. Audio
+over 5 MiB stays local. The server independently checks the file size (413),
+limits the entire request to 5 MiB plus 64 KiB for the form, and checks decoded
+PCM duration (422). Failed limit checks use no daily slot and make no provider
+calls. FFmpeg stops decoding after one sample past the limit.
+
+The recording notice explains local playback, automatic upload on manual Stop,
+temporary server files, Azure Speech assessment and the word and target sound
+sent to OpenAI. Testers can practise locally by signing out. Direct privacy
+questions and deletion requests to the sender of the invitation.
 
 ## What happens on upload
 
@@ -70,8 +122,6 @@ invalid scores or no phonemes use none. Once the allowance runs out,
 `POST /feedback` returns HTTP 429 before calling OpenAI. Playback and existing
 tips remain available.
 
-Apply the `AddDailyFeedbackUsage` EF migration before running this API version.
-
 ## Offline upload and feedback tests
 
 Use Node.js 24, FFmpeg and Docker with the `postgres:17-alpine` image installed.
@@ -79,7 +129,7 @@ Restore the project’s EF tools, then run these commands from the repository ro
 
 ```sh
 dotnet build apps/api/src/AccentSteps.Api -c Release
-node --test apps/api/tests/recordings.test.mjs
+node --test apps/api/tests/recordings.test.mjs apps/api/tests/proxies.test.mjs
 ```
 
 The test uses a generated WebM tone, a temporary folder and disabled speech
