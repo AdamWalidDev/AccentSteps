@@ -1,7 +1,9 @@
+using System.Net;
 using AccentSteps.Api.Data;
 using AccentSteps.Api.Endpoints;
 using AccentSteps.Api.Services;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 
@@ -9,7 +11,17 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
-builder.Services.AddAntiforgery();
+
+var cookieSecurePolicy = builder.Environment.IsDevelopment()
+	? CookieSecurePolicy.SameAsRequest
+	: CookieSecurePolicy.Always;
+
+builder.Services.AddAntiforgery(options =>
+{
+	options.Cookie.HttpOnly = true;
+	options.Cookie.SameSite = SameSiteMode.Strict;
+	options.Cookie.SecurePolicy = cookieSecurePolicy;
+});
 
 builder.Services.AddSingleton<AudioConverter>();
 builder.Services.AddScoped<SpeechRecognitionService>();
@@ -28,6 +40,16 @@ builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
 })
 .AddEntityFrameworkStores<AppDbContext>()
 .AddDefaultTokenProviders();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+	options.Cookie.Name = "AccentSteps.Auth";
+	options.Cookie.HttpOnly = true;
+	options.Cookie.SameSite = SameSiteMode.Lax;
+	options.Cookie.SecurePolicy = cookieSecurePolicy;
+	options.ExpireTimeSpan = TimeSpan.FromHours(8);
+	options.SlidingExpiration = true;
+});
 
 builder.Services.AddAuthorization(options =>
 {
@@ -125,7 +147,29 @@ if (app.Environment.IsDevelopment())
 	app.MapOpenApi();
 }
 
-app.UseHttpsRedirection();
+if (app.Configuration["RENDER"] == "true")
+{
+	var options = new ForwardedHeadersOptions
+	{
+		ForwardedHeaders = ForwardedHeaders.XForwardedProto,
+		ForwardLimit = 1
+	};
+
+	var proxies = app.Configuration.GetSection("TrustedProxies").Get<string[]>() ?? [];
+	foreach (var proxy in proxies)
+	{
+		options.KnownProxies.Add(IPAddress.Parse(proxy));
+	}
+
+	app.UseForwardedHeaders(options);
+}
+else
+{
+	app.UseHttpsRedirection();
+}
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 app.UseAuthentication();
 app.UseAuthorization();
