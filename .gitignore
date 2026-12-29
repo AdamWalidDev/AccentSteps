@@ -17,6 +17,7 @@
 **/node_modules/
 **/dist/
 **/dist-ssr/
+/apps/api/src/AccentSteps.Api/wwwroot/
 
 # Logs
 *.log
