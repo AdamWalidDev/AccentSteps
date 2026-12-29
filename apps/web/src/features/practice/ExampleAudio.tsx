@@ -35,7 +35,7 @@ export default function ExampleAudio({ src, disabled, selectAudio }: ExampleAudi
 
     return (
         <>
-            <button type="button" className="listen-example" onClick={toggleExample} disabled={disabled}>
+            <button type="button" className="listen-example" data-playing={playing} onClick={toggleExample} disabled={disabled}>
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                     strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     {playing ? (

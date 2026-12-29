@@ -68,21 +68,35 @@ export function findFocusIndex(parts: string[], scores: WordScore[], focusWord?:
 
 export const reviewThreshold = 80
 
-export function getWordHighlights(parts: string[], scores: WordScore[]) {
+export type PracticeTarget = { index: number; accuracy: number }
+
+function isScored(word: WordScore) {
+	return word.accuracy >= 0 && word.accuracy <= 100 && Number.isFinite(word.accuracy)
+		&& word.errorType !== "Omission" && word.errorType !== "Insertion"
+}
+
+export function getWordHighlights(parts: string[], scores: WordScore[], previous?: PracticeTarget) {
 	const highlights = new Map<number, WordScore>()
 	let weakestIndex = -1
 	let lowestAccuracy = reviewThreshold
+	let retried: WordScore | undefined
+	const target = previous && parts[previous.index] ? normalize(parts[previous.index]) : undefined
 
 	for (const score of scores) {
-		if (!Number.isFinite(score.accuracy) || score.accuracy < 0 || score.accuracy >= reviewThreshold) continue
+		if (!isScored(score)) continue
+		const inReview = score.accuracy < reviewThreshold
+		// A word that now passes would otherwise disappear from the feedback.
+		if (!inReview && target !== normalize(score.word)) continue
 
 		// Use the entire take for context, including correctly pronounced words.
 		const index = findFocusIndex(parts, scores, score)
 		if (index === -1) continue
+		if (index === previous?.index && (!retried || score.accuracy < retried.accuracy)) retried = score
+		if (!inReview) continue
 
 		// A learner may say the same passage word more than once.
-		const previous = highlights.get(index)
-		if (previous && previous.accuracy <= score.accuracy) continue
+		const existing = highlights.get(index)
+		if (existing && existing.accuracy <= score.accuracy) continue
 		highlights.set(index, score)
 		if (score.accuracy < lowestAccuracy) {
 			lowestAccuracy = score.accuracy
@@ -90,6 +104,10 @@ export function getWordHighlights(parts: string[], scores: WordScore[]) {
 		}
 	}
 
-	const allPassed = scores.length > 0 && scores.every(score => score.accuracy >= reviewThreshold)
-	return { highlights, weakestIndex, allPassed }
+	const improvement = previous && retried && retried.accuracy > previous.accuracy
+		? { ...previous, score: retried }
+		: undefined
+	const allPassed = scores.length > 0 && scores.every(score => isScored(score) && score.accuracy >= reviewThreshold)
+		&& scores.some(score => findFocusIndex(parts, scores, score) !== -1)
+	return { highlights, weakestIndex, allPassed, improvement }
 }

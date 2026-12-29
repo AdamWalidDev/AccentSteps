@@ -97,3 +97,52 @@ test("an extra reading of a single passage word keeps its lowest score", () => {
     assert.equal(highlights.size, 1)
     assert.equal(highlights.get(weakestIndex), scores[0])
 })
+
+test("the selected word can improve even when it leaves the review list", () => {
+    const parts = splitPassage("The streets were wet.")
+    const previous = { index: 2, accuracy: 62 }
+    const streets = { word: "streets", accuracy: 89 }
+    const passed = getWordHighlights(parts, [streets], previous)
+    assert.deepEqual(passed.improvement, { ...previous, score: streets })
+    assert.equal(passed.allPassed, true)
+    assert.equal(passed.highlights.size, 0)
+    assert.equal(passed.weakestIndex, -1)
+
+    const mixed = getWordHighlights(parts, [streets, { word: "wet", accuracy: 53 }], previous)
+    assert.equal(mixed.improvement.score, streets)
+    assert.equal(parts[mixed.weakestIndex], "wet")
+    assert.equal(mixed.allPassed, false)
+})
+
+test("a better score below the threshold still receives coaching", () => {
+    const parts = splitPassage("Rain falls.")
+    const scores = [92, 75].map(accuracy => ({ word: "rain", accuracy }))
+    const result = getWordHighlights(parts, scores, { index: 0, accuracy: 60 })
+    assert.equal(result.improvement.score, scores[1])
+    assert.equal(result.highlights.get(result.weakestIndex), result.improvement.score)
+})
+
+test("progress is tied to the same unambiguous occurrence in the passage", () => {
+    const parts = splitPassage("The streets and the sky.")
+    const previous = { index: 6, accuracy: 66 }
+    const the = { word: "the", accuracy: 90 }
+    const other = { word: "streets", accuracy: 90 }
+    assert.equal(getWordHighlights(parts, [the, other], previous).improvement, undefined)
+    assert.equal(getWordHighlights(parts, [the], previous).improvement, undefined)
+    const match = getWordHighlights(parts, [the, { word: "sky", accuracy: 55 }], previous)
+    assert.equal(match.improvement.score, the)
+})
+
+test("no progress claim on missing, unchanged, worse or invalid evidence", () => {
+    const parts = splitPassage("Rain falls.")
+    const previous = { index: 0, accuracy: 62 }
+    const none = [[], [{ word: "rain", accuracy: 99, errorType: "Omission" }],
+        [{ word: "rain", accuracy: 96, errorType: "Insertion" }], [{ word: "sun", accuracy: 97 }],
+        ...[62, 33, -1, 150, NaN, Infinity].map(accuracy => [{ word: "rain", accuracy }])]
+    for (const scores of none) {
+        const result = getWordHighlights(parts, scores, previous)
+        assert.equal(result.improvement, undefined)
+        assert.equal(result.allPassed, false)
+    }
+    assert.equal(getWordHighlights(parts, [{ word: "rain", accuracy: 89 }]).improvement, undefined)
+})

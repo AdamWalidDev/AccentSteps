@@ -10,7 +10,7 @@ export const microphoneBarHeights = weights.map(weight => 5 + weight * 36)
 
 export function startMicrophoneWaveform(
     stream: MediaStream,
-    onFrame: (heights: readonly number[]) => void,
+    onFrame: (heights: readonly number[], voiceLevel: number) => void,
 ): () => void {
     let context: AudioContext | null = null
     let source: MediaStreamAudioSourceNode | null = null
@@ -42,6 +42,7 @@ export function startMicrophoneWaveform(
         const samples = new Float32Array(audioAnalyser.fftSize)
         const heights = new Array<number>(microphoneBarCount).fill(5)
         let lastTime: number | null = null
+        let voiceLevel = 0
 
         function draw(time: number) {
             if (stopped) return
@@ -50,6 +51,7 @@ export function startMicrophoneWaveform(
             lastTime = time
             audioAnalyser.getFloatTimeDomainData(samples)
 
+            let total = 0
             for (let bar = 0; bar < heights.length; bar++) {
                 const start = Math.floor(bar * samples.length / heights.length)
                 const end = Math.floor((bar + 1) * samples.length / heights.length)
@@ -62,13 +64,17 @@ export function startMicrophoneWaveform(
                 // Map quiet-to-loud speech (-55 to -15 dB) into the visible bar range.
                 const decibels = 20 * Math.log10(Math.max(rms, 0.00001))
                 const level = Math.min(1, Math.max(0, (decibels + 55) / 40))
+                total += level
                 const target = 5 + weights[bar] * level * 59
                 // Fast attack, slower release; timing stays consistent across frame rates.
                 const smoothing = 1 - Math.exp(-elapsed / (target > heights[bar] ? 60 : 180))
                 heights[bar] += (target - heights[bar]) * smoothing
             }
 
-            onFrame(heights)
+            // The coach follows syllables, without reacting to every tiny change in the bars.
+            const average = total / heights.length
+            voiceLevel += (average - voiceLevel) * (1 - Math.exp(-elapsed / (average > voiceLevel ? 80 : 230)))
+            onFrame(heights, voiceLevel)
             if (!stopped) frameId = requestAnimationFrame(draw)
         }
 

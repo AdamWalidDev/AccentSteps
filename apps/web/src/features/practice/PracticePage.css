@@ -263,6 +263,14 @@ html:has(.discard-dialog[open]) {
     text-decoration: underline solid 0.1em #c73b06;
 }
 
+.improved-word {
+    background: #d3f5e9;
+    color: inherit;
+    border-radius: .15em;
+    text-decoration: underline solid .1em #00786f;
+    text-underline-offset: .14em;
+}
+
 .main-content .focus-word:focus-visible {
     outline: 2px solid #0b132b;
     outline-offset: 2px;
@@ -298,8 +306,7 @@ html:has(.discard-dialog[open]) {
 .recorder-navigation {
     display: grid;
     justify-items: center;
-    gap: 8px;
-    margin-top: 20px;
+    gap: 4px;
 }
 
 .main-content .recorder-navigation .next-passage {
@@ -418,8 +425,38 @@ html:has(.discard-dialog[open]) {
 }
 
 .practice-card {
-    background: linear-gradient(#fffdfa, #fcf4e9);
+    background: #fff0df;
 }
+
+.practice-column:has(.playback-row) {
+    gap: 0;
+    background: white;
+    border: 1px solid #d6d3ce;
+    border-radius: 16px;
+}
+
+.practice-column:has(.playback-row) .practice-card {
+    border: 0;
+    background: transparent;
+    padding-bottom: 12px;
+}
+
+.recorder-section:has(.playback-row) {
+    margin-inline: 16px;
+    border-top: 1px solid #e6ddd1;
+    padding: 10px 0 14px;
+}
+
+.recording-review {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+}
+
+.recording-review .coach-fox { width: clamp(68px, 21vw, 94px); }
+.recording-review h2 { margin: 0; font-size: 1rem; color: inherit; font-weight: 700; }
+.recording-review [role="status"] { margin-left: auto; font-size: .875rem; color: #52596b; }
 
 .practice-column {
     display: flex;
@@ -476,13 +513,33 @@ html:has(.discard-dialog[open]) {
     z-index: 1;
 }
 
-.focus-word-card h2 {
+.feedback-intro {
     display: flex;
     align-items: center;
-    gap: 10px;
-    flex-basis: 100%;
-    border-bottom: 1px solid #d6d3ce;
-    padding-bottom: 12px;
+    gap: clamp(12px, 3vw, 20px);
+    width: 100%;
+}
+
+.feedback-intro .coach-fox { width: clamp(78px, 25vw, 110px); }
+.feedback-summary { min-width: 0; }
+.focus-word-accuracy:has(span),
+.word-progress { color: #00756b; font-weight: 700; }
+.focus-word-accuracy span { font-weight: 500; color: #52596b; }
+
+.focus-word-card .feedback-summary h2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 1rem;
+}
+
+.feedback-summary h2 svg { flex: none; }
+
+@media (width < 380px), (800px <= width < 960px) {
+    .feedback-intro .coach-fox { width: 72px; }
+    .focus-word-card .feedback-summary h2 { font-size: .9rem; }
+    .feedback-summary .feedback-word { font-size: 1.75rem; }
+    .focus-word-accuracy { font-size: .875rem; }
 }
 
 .focus-word-card h2 svg {
@@ -490,7 +547,8 @@ html:has(.discard-dialog[open]) {
 }
 
 .feedback-word {
-    font: bold 2.5rem/1.1 Georgia, serif;
+    font: bold 2rem/1.1 Georgia, serif;
+    margin: 4px 0;
     overflow-wrap: anywhere;
 }
 
@@ -641,17 +699,35 @@ html:has(.discard-dialog[open]) {
         padding-bottom: calc(7rem + env(safe-area-inset-bottom));
     }
 
+    .recorder-section:has(.playback-row) {
+        padding-block: 8px 10px;
+        gap: 6px;
+    }
+
+    .main-content .playback-row .play-pause { width: 44px; height: 44px; }
+
     .focus-word-card {
-        scroll-margin-bottom: calc(6rem + env(safe-area-inset-bottom));
+        scroll-margin-bottom: calc(5.2rem + env(safe-area-inset-bottom));
+        gap: 8px;
+        padding-block: 10px 6px;
+    }
+
+    .focus-word-card .coaching-tip { line-height: 1.4; }
+    .focus-word-card .word-comparison { padding-top: 6px; }
+
+    .recording-review h2 {
+        font-size: .9375rem;
+        letter-spacing: -.3px;
     }
 
     /* Reserve space for the sound heading and tip above the play buttons. */
     .coaching-tip[aria-busy="true"] {
-        min-height: 6.5rem;
+        min-height: 4.5rem;
     }
 
     .recorder-actions.has-recording {
         position: fixed;
+        z-index: 2;
         inset: auto 0 0;
         background: white;
         border-top: 1px solid #d6d3ce;
@@ -659,11 +735,37 @@ html:has(.discard-dialog[open]) {
         flex-wrap: nowrap;
     }
 
+    .main-content .recorder-actions.has-recording .start-recording {
+        gap: 5px;
+        flex: 1.15;
+    }
+
+    .recorder-actions.has-recording .next-passage {
+        font-family: inherit;
+    }
+
     .main-content .recorder-actions.has-recording button {
         flex: 1;
         padding-inline: 4px;
         font-weight: 700;
     }
+}
+
+@media (width < 380px) {
+    .main-content .recorder-actions.has-recording button { font-size: .875rem; }
+    .main-content .recorder-actions.has-recording svg { width: 19px; }
+    .recording-review [role="status"] { margin: 0; font-size: .8125rem; }
+}
+
+@media (width < 360px) {
+    .passage-heading .practice-card-title { font-size: .875rem; }
+    .main-content .listen-example { font-size: .8125rem; min-inline-size: 0; gap: 3px; }
+    .main-content .listen-example svg { width: 17px; }
+    .practice-card { padding-inline: 12px; }
+}
+
+@media (height < 650px) and (width < 800px) {
+    .lesson-banner { padding-bottom: 26px; }
 }
 
 .playback-row {
