@@ -13,11 +13,31 @@ const executable = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg"
 const local = join(api, ".tools", executable)
 const ffmpeg = process.env.FFmpeg__Path || (existsSync(local) ? local : executable)
 
-test("POST /recordings enforces size and duration before charging quota and cleans up audio", { timeout: 120000 }, async t => {
-    const webm = execFileSync(ffmpeg, [
+function shortRecording() {
+    return execFileSync(ffmpeg, [
         "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=0.3",
         "-ac", "2", "-ar", "48000", "-c:a", "libopus", "-f", "webm", "pipe:1",
     ], { windowsHide: true })
+}
+
+function recordingBody(bytes, passage, type = "audio/webm;codecs=opus") {
+    const body = new FormData()
+    body.append("audio", new Blob([bytes], { type }), "recording")
+    body.append("passage", passage)
+    return body
+}
+
+async function signInTester(url, owner, email, cookies) {
+    const account = browser(url, cookies)
+    const password = "Beta!2" + randomUUID()
+    const invite = await (await owner("/admin/beta-testers", { email })).json()
+    assert.equal((await account("/auth/invitations/accept", { invite, password })).status, 204)
+    assert.equal((await account("/auth/login", { email, password })).status, 200)
+    return account
+}
+
+test("POST /recordings enforces size and duration before charging quota and cleans up audio", { timeout: 120000 }, async t => {
+    const webm = shortRecording()
     const root = mkdtempSync(join(api, "obj/recordings-test-"))
     const recordings = join(root, "Recordings")
     const existing = join(recordings, "existing-take")
@@ -28,22 +48,13 @@ test("POST /recordings enforces size and duration before charging quota and clea
     const { url, admin, scalar } = await startApi(t, { root, ffmpeg })
     const owner = browser(url)
     assert.equal((await owner("/auth/login", admin)).status, 200)
-    const email = "recordings@example.invalid"
-    const password = "Beta!2" + randomUUID()
-    const invite = await (await owner("/admin/beta-testers", { email })).json()
     const cookies = new Map()
-    const tester = browser(url, cookies)
-    assert.equal((await tester("/auth/invitations/accept", { invite, password })).status, 204)
-    assert.equal((await tester("/auth/login", { email, password })).status, 200)
-
-    async function upload(bytes, passage, type = "audio/webm;codecs=opus") {
-        const body = new FormData()
-        body.append("audio", new Blob([bytes], { type }), "recording")
-        body.append("passage", passage)
-        return tester("/recordings", body)
-    }
+    const tester = await signInTester(url, owner, "recordings@example.invalid", cookies)
+    const upload = (bytes, passage, type) => tester("/recordings", recordingBody(bytes, passage, type))
 
     const passage = "We went for a walk."
+    assert.equal((await browser(url)("/recordings", recordingBody(webm, passage), false)).status, 401)
+    assert.equal((await tester("/recordings", recordingBody(webm, passage), false)).status, 400)
     assert.equal((await upload(webm, " ")).status, 400)
     assert.equal((await upload(Buffer.alloc(0), passage)).status, 400)
     assert.equal((await upload(webm, passage, "text/plain")).status, 415)
@@ -92,6 +103,30 @@ test("POST /recordings enforces size and duration before charging quota and clea
     assert.deepEqual(readFileSync(join(existing, "audio.webm")), webm)
 })
 
+test("POST /recordings allows ten daily takes per tester even with concurrent uploads", { timeout: 120000 }, async t => {
+    const root = mkdtempSync(join(api, "obj/recording-quota-test-"))
+    t.after(() => rmSync(root, { recursive: true, maxRetries: 3 }))
+    const { url, admin, scalar } = await startApi(t, { root, ffmpeg })
+    const owner = browser(url)
+    assert.equal((await owner("/auth/login", admin)).status, 200)
+    const first = await signInTester(url, owner, "first@example.invalid")
+    const second = await signInTester(url, owner, "second@example.invalid")
+    const audio = shortRecording()
+    const upload = async account =>
+        (await account("/recordings", recordingBody(audio, "A rainy day."))).status
+
+    for (let i = 1; i <= 9; i++) assert.equal(await upload(first), 200, "Take " + i)
+    // Only one of the simultaneous requests can reserve the last daily slot.
+    const burst = await Promise.all([upload(first), upload(first), upload(first)])
+    assert.deepEqual(burst.sort(), [200, 429, 429])
+    assert.equal(await upload(first), 429)
+    assert.equal(await upload(second), 200)
+    assert.equal(await upload(owner), 200)
+    const counts = scalar('SELECT "RecordingCount" FROM "DailyRecordingUsages" ORDER BY 1')
+    assert.deepEqual(counts.split(/\s+/).map(Number), [1, 10])
+    assert.deepEqual(readdirSync(join(root, "Recordings")), [])
+})
+
 test("POST /feedback validates scores and enforces the daily tester limit", { timeout: 120000 }, async t => {
     const requests = []
     const tip = "Practise the final vowel slowly."
@@ -117,16 +152,12 @@ test("POST /feedback validates scores and enforces the daily tester limit", { ti
     const owner = browser(url)
     assert.equal((await owner("/auth/login", admin)).status, 200)
 
-    async function signInTester(email) {
-        const account = browser(url)
-        const password = "Beta!2" + randomUUID()
-        const invite = await (await owner("/admin/beta-testers", { email })).json()
-        assert.equal((await account("/auth/invitations/accept", { invite, password })).status, 204)
-        assert.equal((await account("/auth/login", { email, password })).status, 200)
+    async function signInForFeedback(email) {
+        const account = await signInTester(url, owner, email)
         return word => account("/feedback", { focusWord: word }, false)
     }
 
-    const post = await signInTester("first@example.invalid")
+    const post = await signInForFeedback("first@example.invalid")
     const focusWord = {
         word: "three", accuracy: 64, errorType: "Mispronunciation",
         phonemes: [{ phoneme: "θ", accuracy: 42 }, { phoneme: "ɹ", accuracy: 88 }, { phoneme: "i", accuracy: 35 }],
@@ -161,7 +192,7 @@ test("POST /feedback validates scores and enforces the daily tester limit", { ti
     assert.equal((await post({ ...focusWord, phonemes: [] })).status, 200)
     assert.equal(requests.length, 30, "The rejected request must never reach OpenAI")
 
-    const other = await signInTester("second@example.invalid")
+    const other = await signInForFeedback("second@example.invalid")
     const burst = await Promise.all(Array.from({ length: 35 }, () => other(focusWord)))
     assert.equal(burst.filter(r => r.status === 200).length, 30)
     assert.equal(burst.filter(r => r.status === 429).length, 5)
