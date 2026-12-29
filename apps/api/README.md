@@ -8,6 +8,33 @@ For local pronunciation feedback, set `AzureSpeech:Key` and `AzureSpeech:Region`
 in the API project's .NET user secrets. Keep the key out of the frontend and
 source control. Run `dotnet run --launch-profile http` from the project directory.
 
+## HTTPS behind Render
+
+Render sets `RENDER=true` and terminates public HTTPS before forwarding the
+request to the API. Before deployment, configure **Environment** on the API
+web service with the IP addresses of the proxies that connect directly to it.
+
+1. Confirm the full set of ingress peer addresses for this service with Render.
+   The relevant address is the immediate TCP peer (`RemoteIpAddress`), not
+   the public hostname, client IP or Render outbound IP list. If the peers
+   change, update the list before routing traffic through the new addresses.
+2. Set `TrustedProxies__0` to the first verified IP. Add `TrustedProxies__1`,
+   `TrustedProxies__2`, etc. for additional peers. Each value is one IPv4 or
+   IPv6 address, without a port, CIDR suffix or comma-separated list.
+   Leave `ASPNETCORE_FORWARDEDHEADERS_ENABLED` unset.
+3. Deploy and request `/antiforgery-token` through the public HTTPS URL.
+   Check for HTTP 200, a nonempty token and a Secure cookie. A 400 means the
+   API did not see HTTPS. Check the peer list and the last `X-Forwarded-Proto`
+   value. A successful `/health` check alone does not verify HTTPS forwarding.
+
+The API trusts one forwarded scheme from a listed peer. Startup fails on
+Render if the list is missing or invalid. Local development needs no proxy
+settings. Never populate the list with guessed addresses or trust all peers.
+
+To run the production proxy checks locally after a Release build, use
+`node --test apps/api/tests/proxies.test.mjs` from the repository root.
+These tests use loopback and need no PostgreSQL or cloud credentials.
+
 ## What happens on upload
 
 1. When uploads are enabled, **Stop recording** sends the completed take and

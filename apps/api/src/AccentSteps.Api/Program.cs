@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using AccentSteps.Api.Data;
 using AccentSteps.Api.Endpoints;
 using AccentSteps.Api.Services;
@@ -147,18 +148,36 @@ if (app.Environment.IsDevelopment())
 	app.MapOpenApi();
 }
 
-if (app.Configuration["RENDER"] == "true")
+if (app.Configuration.GetValue<bool>("RENDER"))
 {
+	if (app.Configuration.GetValue<bool>("ForwardedHeaders_Enabled"))
+		throw new InvalidOperationException(
+			"Unset ASPNETCORE_FORWARDEDHEADERS_ENABLED on Render. It bypasses TrustedProxies.");
+
+	var proxies = app.Configuration.GetSection("TrustedProxies").GetChildren().ToArray();
+	if (proxies.Length == 0)
+		throw new InvalidOperationException(
+			"Render requires a trusted proxy. Set TrustedProxies__0 to the verified ingress proxy IP.");
+
 	var options = new ForwardedHeadersOptions
 	{
 		ForwardedHeaders = ForwardedHeaders.XForwardedProto,
 		ForwardLimit = 1
 	};
 
-	var proxies = app.Configuration.GetSection("TrustedProxies").Get<string[]>() ?? [];
-	foreach (var proxy in proxies)
+	// Replace the loopback defaults with only the configured immediate peers.
+	options.KnownIPNetworks.Clear();
+	options.KnownProxies.Clear();
+	foreach (var entry in proxies)
 	{
-		options.KnownProxies.Add(IPAddress.Parse(proxy));
+		// TryParse also accepts abbreviated IPv4 addresses such as 127.1.
+		if (!IPAddress.TryParse(entry.Value, out var proxy) ||
+			proxy.Equals(IPAddress.Any) || proxy.Equals(IPAddress.IPv6Any) ||
+			(proxy.AddressFamily == AddressFamily.InterNetwork && proxy.ToString() != entry.Value))
+			throw new InvalidOperationException(
+				$"TrustedProxies__{entry.Key} must be a single IPv4 or IPv6 proxy address.");
+
+		options.KnownProxies.Add(proxy);
 	}
 
 	app.UseForwardedHeaders(options);
@@ -177,6 +196,9 @@ app.UseAntiforgery();
 
 app.MapGet("/antiforgery-token", (IAntiforgery antiforgery, HttpContext context) =>
 {
+	if (cookieSecurePolicy == CookieSecurePolicy.Always && !context.Request.IsHttps)
+		return Results.BadRequest("HTTPS is required to issue an antiforgery token.");
+
 	var tokens = antiforgery.GetAndStoreTokens(context);
 	return Results.Ok(new { token = tokens.RequestToken });
 });
