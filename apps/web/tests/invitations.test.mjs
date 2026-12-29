@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import {
-    acceptInvitation, invitationLink, inviteBetaTester, previewInvitation, readInvitation,
+    acceptInvitation, createPrivateInvite, invitationLink, inviteBetaTester, previewInvitation,
+    privateInvitationMessage, readInvitation,
 } from "../src/features/auth/invitations.ts"
 
 const invite = { userId: "test-id", token: "test+token/with=encoding&" }
@@ -12,6 +13,30 @@ test("invitation links keep credentials in the fragment and survive encoding", (
     assert.deepEqual(readInvitation(link.hash), invite)
     assert.equal(readInvitation("#lessons"), null)
     assert.equal(readInvitation(""), null)
+})
+
+test("a private invitation keeps the secret in the fragment and accepts the tester’s chosen email", async t => {
+    const signup = { userId: null, token: "private+token/with=encoding&" }
+    const calls = []
+    t.mock.method(globalThis, "fetch", async (url, options) => {
+        if (url === "/antiforgery-token") return Response.json({ token: "csrf" })
+        assert.equal(options.headers.RequestVerificationToken, "csrf")
+        calls.push([url, JSON.parse(options.body)])
+        if (url === "/admin/beta-links") return Response.json(signup)
+        if (url === "/auth/invitations/preview") return Response.json({ chooseEmail: true })
+        return new Response(null, { status: 204 })
+    })
+    const link = new URL(invitationLink("https://example.invalid", await createPrivateInvite()))
+    assert.equal(link.pathname + link.search, "/")
+    assert.deepEqual(readInvitation(link.hash), signup)
+    assert.equal(privateInvitationMessage(link.href).split(link.href).length, 2)
+    assert.equal(await previewInvitation(signup, new AbortController().signal), null)
+    await acceptInvitation(signup, "BetaPassword!1", " chosen@example.invalid ")
+    assert.deepEqual(calls, [
+        ["/admin/beta-links", {}],
+        ["/auth/invitations/preview", signup],
+        ["/auth/invitations/accept", { invite: signup, password: "BetaPassword!1", email: "chosen@example.invalid" }],
+    ])
 })
 
 test("creating and accepting an invite uses a new antiforgery token for each POST", async t => {
@@ -31,7 +56,7 @@ test("creating and accepting an invite uses a new antiforgery token for each POS
     })
     assert.deepEqual(await inviteBetaTester(" " + email + " ", false), invite)
     assert.equal(await previewInvitation(invite, controller.signal), email)
-    await acceptInvitation(invite, password)
+    await acceptInvitation(invite, password, "cannot-change@example.invalid")
     assert.deepEqual(requests, [
         ["/admin/beta-testers", { email, replace: false }],
         ["/auth/invitations/preview", invite],

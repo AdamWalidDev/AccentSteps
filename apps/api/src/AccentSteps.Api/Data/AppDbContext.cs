@@ -9,6 +9,8 @@ namespace AccentSteps.Api.Data
 	{
 		public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
+		public DbSet<BetaSignupLink> BetaSignupLinks => Set<BetaSignupLink>();
+
 		public DbSet<DailyRecordingUsage> DailyRecordingUsages =>
 			Set<DailyRecordingUsage>();
 

@@ -29,6 +29,7 @@ builder.Services.AddAntiforgery(options =>
 builder.Services.AddSingleton<AudioConverter>();
 builder.Services.AddScoped<SpeechRecognitionService>();
 builder.Services.AddScoped<FeedbackService>();
+builder.Services.AddScoped<BetaSignupLinks>();
 builder.Services.AddScoped<FeedbackLimitService>();
 builder.Services.AddScoped<RecordingLimitService>();
 

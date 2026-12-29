@@ -16,6 +16,16 @@ public static class AdminEndpoints
 {
 	public static void MapAdminEndpoints(this WebApplication app)
 	{
+		app.MapPost("/admin/beta-links", async (HttpContext context, IAntiforgery antiforgery,
+			BetaSignupLinks links, CancellationToken cancellationToken) =>
+		{
+			context.Response.Headers.CacheControl = "no-store";
+			if (!await antiforgery.IsRequestValidAsync(context)) return Results.BadRequest();
+			return Results.Ok(await links.IssueAsync(cancellationToken));
+		})
+		.RequireAuthorization("AdminOnly")
+		.DisableCookieRedirect();
+
 		app.MapPost("/admin/beta-testers", InviteBetaTester)
 			.RequireAuthorization("AdminOnly")
 			.DisableCookieRedirect();
