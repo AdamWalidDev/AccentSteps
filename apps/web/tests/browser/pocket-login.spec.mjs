@@ -15,7 +15,7 @@ async function mockApi(page, initialUser = null) {
             expect(route.request().headers().requestverificationtoken).toBe("test-token");
             const {email, password} = route.request().postDataJSON();
             await new Promise(resolve => setTimeout(resolve, 350));
-            if (password !== "test-password") return route.fulfill({status: 401});
+            if (password !== "test-password" && password !== "Test-password1!") return route.fulfill({status: 401});
             user = email === admin.email ? admin : beta;
             return route.fulfill({json: {message: "OK"}});
         }
@@ -104,18 +104,6 @@ test("restored admin session bypasses login; sign out returns to login", async (
     await expect(page.getByRole("heading", {name: "Welcome back"})).toBeVisible();
 });
 
-test("private invitation takes precedence and prefills the new login", async ({page}) => {
-    await mockApi(page);
-    await page.goto("/#signup=sample-test-token");
-    await expect(page.getByRole("heading", {name: "Create your beta account"})).toBeVisible();
-    await page.getByLabel("Email", {exact: true}).fill(beta.email);
-    await page.getByLabel("New password").fill("Test-password1!");
-    await page.getByLabel("Confirm password").fill("Test-password1!");
-    await page.getByRole("button", {name: "Create account"}).click();
-    await page.getByRole("button", {name: "Continue to sign in"}).click();
-    await expect(page.getByLabel("Email", {exact: true})).toHaveValue(beta.email);
-});
-
 test("reduced motion disables decorative movement; successful admin sign in keeps access", async ({page}) => {
     await page.emulateMedia({reducedMotion: "reduce"});
     await mockApi(page);
@@ -191,4 +179,117 @@ test("guest choice survives delayed account restoration and refresh until explic
     await resume.click();
     await page.reload();
     await expect(page.getByRole("button", {name: "Invite beta tester"})).toBeVisible();
+});
+
+const signup = "/#signup=sample-test-token";
+const validPassword = "Test-password1!";
+
+async function fillInvitation(page, password = validPassword) {
+    await page.getByLabel("Email", {exact: true}).fill(beta.email);
+    await page.getByLabel("New password", {exact: true}).fill(password);
+    await page.getByLabel("Confirm password", {exact: true}).fill(password);
+}
+
+for (const width of [320, 390, 1280]) {
+    test(`private invitation signs the tester in at ${width}px`, async ({page}) => {
+        await page.setViewportSize({width, height: 844});
+        const calls = await mockApi(page);
+        await page.goto(signup);
+        const fox = page.locator(".coach-fox");
+        await expect(page.getByRole("heading", {name: "Welcome to AccentSteps"})).toBeVisible();
+        await page.getByLabel("Email", {exact: true}).fill(beta.email);
+        await expect(fox).toHaveAttribute("data-pose", "tracking");
+        expect(new URL(page.url()).hash).toBe("");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        for (const label of ["New password", "Confirm password"]) {
+            const field = page.getByLabel(label, {exact: true});
+            await field.fill(validPassword);
+            await expect(fox).toHaveAttribute("data-pose", "privacy");
+            await page.getByRole("button", {name: "Show " + label.toLowerCase()}).click();
+            await expect(field).toHaveAttribute("type", "text");
+            await expect(fox).toHaveAttribute("data-pose", "privacy");
+            await field.press("Tab");
+            await page.keyboard.press("Tab");
+            await expect(field).toHaveAttribute("type", "password");
+        }
+        const buttonTop = () => page.locator(".pocket-submit").evaluate(el => el.getBoundingClientRect().top + scrollY);
+        const initialTop = await buttonTop();
+        const loginRequest = page.waitForRequest("**/auth/login");
+        await page.getByRole("button", {name: "Create account"}).click();
+        expect((await loginRequest).postDataJSON()).toEqual({email: beta.email, password: validPassword});
+        await expect(fox).toHaveAttribute("data-pose", "thinking");
+        await expect(fox).toHaveAttribute("data-pose", "celebrating");
+        expect(await buttonTop()).toBe(initialTop);
+        await expect(page.getByRole("status")).toContainText(beta.email);
+        expect(calls.slice(calls.indexOf("/auth/invitations/accept"))).toEqual([
+            "/auth/invitations/accept", "/antiforgery-token", "/auth/login", "/auth/me",
+        ]);
+        await page.reload();
+        await expect(page.getByRole("status")).toContainText(beta.email);
+    });
+}
+
+test("a failed automatic login offers manual sign-in without reusing the invitation", async ({page}) => {
+    const calls = await mockApi(page);
+    await page.goto(signup);
+    await fillInvitation(page, "Other-password2!");
+    await page.getByRole("button", {name: "Create account"}).click();
+    await expect(page.getByRole("alert")).toContainText("Your account is ready");
+    await page.getByRole("button", {name: "Continue to sign in"}).click();
+    await expect(page.getByLabel("Email", {exact: true})).toHaveValue(beta.email);
+    await expect(page.getByLabel("Password", {exact: true})).toHaveValue("");
+    expect(calls.filter(path => path === "/auth/invitations/accept")).toHaveLength(1);
+});
+
+test("mismatch and rejected registration do not trigger login", async ({page}) => {
+    const calls = await mockApi(page);
+    await page.route("**/auth/invitations/accept", route =>
+        route.fulfill({status: 422, json: {errors: ["Choose a stronger password."]}}));
+    await page.goto(signup);
+    await fillInvitation(page);
+    const confirm = page.getByLabel("Confirm password", {exact: true});
+    await confirm.fill("Does-not-match1!");
+    const create = page.getByRole("button", {name: "Create account"});
+    await create.click();
+    await expect(page.getByRole("alert")).toContainText("don’t match");
+    await confirm.fill(validPassword);
+    await create.click();
+    await expect(page.getByRole("alert")).toContainText("stronger password");
+    await expect(create).toBeEnabled();
+    expect(calls).not.toContain("/auth/login");
+});
+
+test("expired or reused invitations cannot submit", async ({page}) => {
+    await mockApi(page);
+    await page.route("**/auth/invitations/preview", route => route.fulfill({status: 400}));
+    await page.goto(signup);
+    await expect(page.getByRole("alert")).toContainText("expired or already used");
+    await expect(page.getByRole("button", {name: "Create account"})).toHaveCount(0);
+    await page.getByRole("button", {name: "Browse lessons"}).click();
+    await expect(page.getByText(/Guest practice/)).toBeVisible();
+});
+
+test("restored admin session keeps the invitation unused", async ({page}) => {
+    const calls = await mockApi(page, admin);
+    await page.goto(signup);
+    await expect(page.getByText(/already signed in/)).toBeVisible();
+    await page.getByRole("button", {name: "Back to lessons"}).click();
+    await expect(page.getByRole("button", {name: "Invite beta tester"})).toBeVisible();
+    expect(calls).not.toContain("/auth/invitations/accept");
+    expect(calls).not.toContain("/auth/login");
+});
+
+test("addressed invitations retain the assigned email and work with reduced motion", async ({page}) => {
+    await page.emulateMedia({reducedMotion: "reduce"});
+    await mockApi(page);
+    await page.route("**/auth/invitations/preview", route => route.fulfill({json: {email: beta.email}}));
+    await page.goto("/#invite=test-user&token=test-token");
+    await expect(page.getByText(beta.email)).toBeVisible();
+    await expect(page.getByLabel("Email", {exact: true})).toHaveCount(0);
+    await page.getByLabel("New password", {exact: true}).fill(validPassword);
+    await page.getByLabel("Confirm password", {exact: true}).fill(validPassword);
+    const accepted = page.waitForRequest("**/auth/invitations/accept");
+    await page.getByRole("button", {name: "Set password"}).click();
+    expect((await accepted).postDataJSON()).not.toHaveProperty("email");
+    await expect(page.getByRole("status")).toContainText(beta.email);
 });
