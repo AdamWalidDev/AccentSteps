@@ -11,19 +11,6 @@
     overflow-wrap: anywhere;
 }
 
-.invitation-page {
-    flex: 1;
-    display: grid;
-    justify-items: center;
-    align-content: start;
-    gap: 26px;
-    padding: clamp(32px, 8vh, 80px) 18px;
-    background: #fff8ee;
-    color: #09152b;
-    color-scheme: light;
-    text-align: left;
-}
-
 .invite-panel, .invite-panel form {
     display: grid;
     gap: 12px;
@@ -41,34 +28,11 @@
     border-radius: 16px;
 }
 
-.invitation-page .invite-panel {
-    width: min(100%, 460px);
-    padding: clamp(20px, 5vw, 32px);
-    box-shadow: 0 8px 28px #5338150c;
-}
-
-.invitation-page .invite-eyebrow {
-    text-transform: uppercase;
-    color: #b13709;
-    font-weight: 700;
-    font-size: .8rem;
-    letter-spacing: .08em;
-}
-
-.invitation-page h1 {
-    margin: 0;
-    font: bold 2rem/1.1 Georgia, serif;
-    letter-spacing: -.03em;
-    color: inherit;
-}
-
 .invite-panel label { font-weight: 650; }
-.invitation-page label { margin-top: 6px; }
 .invite-panel p { font-size: .93rem; line-height: 1.5; }
 .invite-panel [role="alert"] { color: #ab2516; }
-.invite-panel #password-hint { color: #514840; font-size: .84rem; }
 
-.invite-panel input, .invite-panel textarea, .account-bar button, .invitation-page button {
+.invite-panel input, .invite-panel textarea, .account-bar button {
     box-sizing: border-box;
     min-width: 0;
     min-height: 44px;
@@ -82,7 +46,7 @@
 
 .invite-fields input, .invite-fields p { flex: 1 1 240px; }
 .invite-panel textarea { resize: vertical; }
-.account-bar button, .invitation-page button { font-weight: 650; cursor: pointer; }
+.account-bar button { font-weight: 650; cursor: pointer; }
 .account-bar .invite-toggle { background: #09152b; border-color: #09152b; color: white; }
 .invite-panel .invite-action { background: #ff6426; border-color: #ff6426; }
 .invite-panel input[readonly] { background: #fff8ee; }

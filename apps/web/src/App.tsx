@@ -104,6 +104,18 @@ export default function App() {
 				key={invitation.token}
 				invite={invitation}
 				signedIn={!!user}
+				checkingSession={uploadsConfigured && user === undefined && !authError}
+				sessionError={user === undefined ? authError : ''}
+				onLogin={current => {
+					setInvitation(null)
+					setSelectedPassageId(null)
+					setSignInEmail('')
+					setAuthError('')
+					setGuestMode(false)
+					setUser(current)
+					lessonsScrollY.current = 0
+					window.scrollTo(0, 0)
+				}}
 				onDone={email => {
 					setInvitation(null)
 					setSelectedPassageId(null)
