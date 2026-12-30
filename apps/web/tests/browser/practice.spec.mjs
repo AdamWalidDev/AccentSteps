@@ -44,6 +44,61 @@ async function submitTake(page, start = "Start recording") {
     await expect(page.getByRole("heading", {name: "Your recording"})).toBeVisible();
 }
 
+test("desktop keeps the passage in place as the recording panel becomes feedback", async ({page}) => {
+    await page.setViewportSize({width: 1536, height: 864});
+    await page.emulateMedia({colorScheme: "dark", reducedMotion: "reduce"});
+    await practice(page);
+    const passage = page.locator(".practice-text");
+    const position = () => passage.boundingBox();
+    const before = await position();
+    const start = await button(page, "Start recording").boundingBox();
+    expect(start.x).toBeGreaterThan(before.x + before.width);
+    const seek = page.getByRole("slider", {name: "Seek in the example"});
+    await expect(seek).toBeEnabled();
+    expect((await seek.boundingBox()).y).toBeGreaterThan(before.y + before.height);
+    await seek.press("ArrowRight");
+    const audio = page.locator(".example-controls audio");
+    await expect.poll(() => audio.evaluate(a => a.currentTime)).toBeCloseTo(0.1);
+    await button(page, "Start recording").click();
+    const stop = button(page, "Stop recording");
+    await expect(stop).toBeVisible();
+    expect(await stop.boundingBox()).toEqual(start);
+    await expect(seek).toBeDisabled();
+    await page.waitForTimeout(750);
+    await stop.click();
+    await expect(page.locator("#coach-feedback")).toBeVisible();
+    await expect(seek).toHaveCount(0);
+    expect(await position()).toEqual(before);
+    const feedback = await page.locator("#coach-feedback").boundingBox();
+    expect(feedback.x).toBeGreaterThan(before.x + before.width);
+    for (const name of ["Record again", "Next passage"]) {
+        const action = await button(page, name).boundingBox();
+        expect(action.x + action.width).toBeLessThan(feedback.x);
+    }
+    for (const selector of [".main-content", ".practice-header", ".lesson-banner"]) {
+        expect(await page.locator(selector).boundingBox()).toMatchObject({x: 0, width: 1536});
+    }
+    await page.setViewportSize({width: 390, height: 844});
+    await expect(page.locator(".recorder-actions")).toHaveCSS("position", "fixed");
+    expect((await page.locator("#coach-feedback").boundingBox()).y).toBeGreaterThan((await position()).y);
+});
+
+test("a guest can compare both players on desktop and return to the compact mobile controls", async ({page}) => {
+    await page.setViewportSize({width: 800, height: 800});
+    const calls = await practice(page, {guest: true});
+    const before = await page.locator(".practice-text").boundingBox();
+    await submitTake(page);
+    const seek = page.getByRole("slider", {name: "Seek in the example"});
+    await expect(seek).toBeEnabled();
+    expect(await page.locator(".practice-text").boundingBox()).toEqual(before);
+    expect((await button(page, "Play recording").boundingBox()).x).toBeGreaterThan(before.x + before.width);
+    await page.setViewportSize({width: 799, height: 800});
+    await expect(seek).toHaveCount(0);
+    await expect(button(page, "Listen to example")).toBeVisible();
+    await expect(page.locator(".recorder-actions")).toHaveCSS("position", "fixed");
+    expect(calls).toEqual([]);
+});
+
 test("cancel releases the mic without a check and a cancelled retake restores the original review", async ({page}) => {
     await page.setViewportSize({width: 390, height: 844});
     const calls = await practice(page);

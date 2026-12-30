@@ -850,20 +850,6 @@ html:has(.discard-dialog[open]) {
     }
 }
 
-@media (min-width: 800px) {
-    .main-content:has(.focus-word-card:not([inert])) {
-        display: grid;
-        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-        align-content: start;
-        align-items: start;
-    }
-
-    .practice-header,
-    .lesson-banner {
-        grid-column: 1 / -1;
-    }
-}
-
 @media (width < 800px) {
     .main-content {
         --practice-gap: 16px;

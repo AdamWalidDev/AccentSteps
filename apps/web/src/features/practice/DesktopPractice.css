@@ -1,0 +1,199 @@
+@media (min-width: 800px) {
+    .main-content {
+        --panel-padding: clamp(16px, 2vw, 26px);
+        --practice-gap: clamp(16px, 1.8vw, 22px);
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        align-content: start;
+    }
+
+    .practice-header, .lesson-banner {
+        grid-column: 1 / -1;
+    }
+
+    .practice-header {
+        padding-block: 9px;
+        font-size: .875rem;
+        font-weight: 500;
+    }
+
+    .accent-name {
+        margin-left: -6px;
+        padding-right: 20px;
+        border-right: 1px solid #e6ddd1;
+    }
+
+    .lesson-banner {
+        --scene-height: clamp(156px, 19vw, 208px);
+        display: grid;
+        align-content: center;
+        padding-block: 20px;
+        margin-bottom: 0;
+    }
+
+    .lesson-art { bottom: 0; }
+    .lesson-picture {
+        width: min(81%, 1160px);
+        height: auto;
+        top: 50%;
+        bottom: auto;
+        transform: translateY(-50%);
+    }
+
+    /* The passage stays in the same track when playback joins it on review. */
+    .practice-pair { display: contents; }
+
+    .practice-card, .focus-word-card,
+    .practice-pair .recorder-section {
+        padding: var(--panel-padding);
+        border-radius: 20px;
+        min-width: 0;
+    }
+
+    .practice-card {
+        gap: 14px;
+        padding-top: 16px;
+    }
+
+    .passage-heading { margin: 0; }
+    .practice-card-title {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 44px;
+    }
+    .practice-card-title svg { color: #e64b04; }
+
+    .practice-text {
+        font-size: clamp(23px, 2.85vw, 32px);
+        letter-spacing: -.017em;
+        padding-top: 16px;
+        text-wrap: pretty;
+    }
+
+    /* Before feedback the full example player sits at the foot of the peach card. */
+    .practice-pair .passage-heading { display: contents; }
+    .practice-pair .practice-card { padding-bottom: 0; }
+    .example-controls.expanded {
+        order: 1;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-content: center;
+        gap: 8px 14px;
+        margin: auto calc(-1 * var(--panel-padding)) 0;
+        border-top: 1px solid #ead5bd;
+        border-radius: 0 0 19px 19px;
+        background: white;
+        padding: var(--panel-padding);
+    }
+    .example-controls.expanded h3 {
+        grid-column: 1 / 3;
+        font-size: 1rem;
+        margin: 0;
+    }
+    .example-controls.expanded .example-speed {
+        grid-area: 1 / 3;
+        justify-self: end;
+    }
+    .example-controls.expanded .listen-example {
+        min-inline-size: 0;
+        width: 48px;
+        height: 48px;
+        justify-content: center;
+        border-radius: 50%;
+        background: #0b132b;
+        color: white;
+    }
+    .main-content .expanded .listen-example:enabled:is(:hover, :focus-visible) {
+        color: white;
+        background: #b83c07;
+    }
+    .example-controls.expanded .example-error { grid-column: 1 / -1; }
+    .example-time { font-size: .875rem; font-variant-numeric: tabular-nums; }
+
+    /* Without an assessment, keep local playback opposite the full example. */
+    .practice-pair .recorder-section {
+        background: white;
+        border: 1px solid #d6d3ce;
+        justify-content: center;
+        margin: 0;
+        gap: 8px;
+    }
+    .main-content .recorder-section:has(.recorder-control) { justify-content: flex-start; }
+    .practice-pair .recording-review {
+        flex-direction: column;
+        margin-bottom: 12px;
+    }
+    .practice-pair .recorder-actions { margin-top: 14px; }
+    .main-content .recorder-actions button { padding-inline: 8px; font: 650 .9rem var(--sans); cursor: pointer; }
+    .main-content .recorder-actions .start-recording { padding-inline: 16px; }
+    .main-content .recorder-actions .next-passage { padding-right: 0; }
+    .main-content .recorder-actions .next-passage:hover { color: #c73b06; }
+
+    .recorder-coach { flex-direction: column; gap: 6px; }
+    .recorder-coach .coach-fox { width: clamp(100px, 12vw, 136px); }
+    .recorder-caption {
+        width: 100%;
+        padding: 0;
+        background: transparent;
+        border: 0;
+        box-shadow: none;
+        font-size: clamp(20px, 2vw, 24px);
+        grid-template-rows: 2.5rem 3.5rem;
+    }
+    .recorder-caption::before { display: none; }
+    .idle-waveform { width: min(72%, 208px); max-height: 3rem; }
+    .recorder-control { --pill-height: 3.25rem; grid-template-columns: minmax(0, 1fr); }
+    .recorder-section .record-pill { width: 100%; font-size: 1.08rem; }
+    .recorder-navigation { gap: 8px; }
+    .assessment-note { font-size: .8125rem; text-wrap: balance; }
+    .recording-privacy summary { padding-bottom: 0; }
+    .recorder-control[data-state="recording"] + .recorder-navigation { display: none; }
+
+    .practice-column .practice-card { flex: 1; }
+    .practice-column .recorder-section {
+        margin-inline: var(--panel-padding);
+        padding-block: 16px var(--panel-padding);
+    }
+    .focus-word-card {
+        flex-flow: column;
+        align-items: stretch;
+        padding-top: 16px;
+    }
+    .focus-word-card > * { flex: none; }
+    .feedback-intro {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 14px 16px;
+        align-items: center;
+    }
+    .feedback-summary { display: contents; }
+    .focus-word-card .feedback-summary h2 {
+        grid-area: 1 / 1 / 2 / -1;
+        min-height: 44px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid #e6ddd1;
+        font-size: 1.125rem;
+        gap: 9px;
+    }
+    .feedback-intro .coach-fox { grid-area: 2 / 1 / 4; width: clamp(66px, 7vw, 86px); }
+    .feedback-summary .feedback-word { align-self: end; margin: 0; }
+    .focus-word-accuracy { align-self: start; font-size: .875rem; margin-top: -10px; }
+    .focus-word-card .word-comparison { margin-top: auto; }
+    .focus-word-card .coaching-tip { font-size: .9375rem; }
+}
+
+@media (800px <= width < 960px) {
+    .main-content .listen-example { min-inline-size: 0; }
+    .main-content .recorder-actions button { font-size: .8125rem; }
+    .main-content .recorder-actions .start-recording { padding-inline: 10px; gap: 4px; }
+    .main-content .play-word { font-size: .875rem; gap: 6px; }
+}
+
+@media (min-width: 800px) and (height < 820px) {
+    .lesson-banner { --scene-height: 160px; }
+    .recorder-coach .coach-fox { width: 108px; }
+    .recorder-caption { grid-template-rows: 2.25rem 3rem; }
+    .recorder-control { gap: 10px; }
+    .recorder-navigation { gap: 4px; }
+}
