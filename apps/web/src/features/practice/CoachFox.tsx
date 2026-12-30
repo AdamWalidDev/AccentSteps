@@ -2,7 +2,7 @@ import { useId, type Ref, type CSSProperties } from "react"
 import "./CoachFox.css"
 
 type FoxProps = {
-    pose: "ready" | "listening" | "thinking" | "coaching" | "celebrating" | "resting" | "tracking" | "privacy"
+    pose: "ready" | "listening" | "thinking" | "coaching" | "celebrating" | "resting" | "tracking" | "privacy" | "concerned"
     ref?: Ref<SVGSVGElement>
     pocket?: boolean
     gaze?: number
@@ -92,7 +92,9 @@ export default function CoachFox({ pose, ref, pocket = false, gaze = 0 }: FoxPro
                             <ellipse cx="153" cy="111" rx="10" ry="5.6" />
                         </g>
                         <g className="fox-brows" stroke="#983912" fill="none" strokeWidth="4" strokeLinecap="round">
-                            <path d="M62 75Q67 70 75 71M137 71Q145 70 150 75" />
+                            <path d={pose === "concerned"
+                                ? "M61 76Q71 77 80 68M132 68Q141 77 151 76"
+                                : "M62 75Q67 70 75 71M137 71Q145 70 150 75"} />
                         </g>
                         <g className="fox-open"><g className="fox-blink"><use href={`#${id}-iris`} x="77" y="93" /><use href={`#${id}-iris`} x="135" y="93" /></g></g>
                         <g className="fox-happy" stroke="#291729" strokeWidth="6" strokeLinecap="round" fill="none"><path d="M66 97Q75 81 86 96M126 96Q137 81 146 97" /></g>

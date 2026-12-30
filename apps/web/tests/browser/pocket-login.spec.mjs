@@ -126,3 +126,69 @@ test("reduced motion disables decorative movement; successful admin sign in keep
     await page.getByRole("button", {name: "Sign in", exact: true}).click();
     await expect(page.getByRole("button", {name: "Invite beta tester"})).toBeVisible();
 });
+
+test("leaving the password group conceals the password by mouse and keyboard", async ({page}) => {
+    await mockApi(page);
+    await page.goto("/");
+    const password = page.getByLabel("Password", {exact: true});
+    const show = page.getByRole("button", {name: "Show password"});
+    await password.fill("sample");
+    await show.click();
+    await expect(password).toHaveAttribute("type", "text");
+    await page.getByLabel("Email", {exact: true}).click();
+    await expect(password).toHaveAttribute("type", "password");
+    await password.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Space");
+    await expect(password).toHaveAttribute("type", "text");
+    await page.keyboard.press("Shift+Tab");
+    await expect(password).toHaveAttribute("type", "text");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(password).toHaveAttribute("type", "password");
+});
+
+test("failed login stops thinking and editing either field clears the alert", async ({page}) => {
+    await mockApi(page);
+    await page.goto("/");
+    const email = page.getByLabel("Email", {exact: true});
+    const password = page.getByLabel("Password", {exact: true});
+    await email.fill(beta.email);
+    await password.fill("incorrect");
+    for (const field of [email, password]) {
+        await page.locator(".pocket-submit").click();
+        await expect(page.getByRole("alert")).toContainText("Couldn’t sign in");
+        await expect(page.locator(".coach-fox")).toHaveAttribute("data-pose", "concerned");
+        await field.press("End");
+        await field.press("x");
+        await expect(page.getByRole("alert")).toBeEmpty();
+    }
+});
+
+test("guest choice survives delayed account restoration and refresh until explicit return", async ({page, context}) => {
+    await context.grantPermissions(["microphone"]);
+    const calls = await mockApi(page, admin);
+    const gate = Promise.withResolvers();
+    await page.route("**/auth/me", async route => {
+        await gate.promise;
+        await route.fallback();
+    });
+    await page.goto("/");
+    await page.getByRole("button", {name: "Browse lessons"}).click();
+    gate.resolve();
+    const resume = page.getByRole("button", {name: "Continue to account"});
+    await expect(resume).toBeVisible();
+    await page.reload();
+    await expect(resume).toBeVisible();
+    await page.locator(".practise-passage").click();
+    await expect(page.locator(".assessment-note")).toContainText("Your audio stays in this browser");
+    await page.getByRole("button", {name: "Start recording"}).click();
+    await expect(page.getByRole("timer")).toContainText(/^0:0[1-9]/);
+    await page.getByRole("button", {name: "Stop recording"}).click();
+    await expect(page.getByRole("heading", {name: "Your recording"})).toBeVisible();
+    expect(calls.filter(path => path !== "/auth/me")).toEqual([]);
+    await page.getByRole("button", {name: "Back to lessons"}).click();
+    await resume.click();
+    await page.reload();
+    await expect(page.getByRole("button", {name: "Invite beta tester"})).toBeVisible();
+});

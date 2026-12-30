@@ -12,6 +12,16 @@ import type { Passage } from './features/practice/passage'
 
 const uploadsConfigured = import.meta.env.DEV || import.meta.env.VITE_ENABLE_UPLOAD === 'true'
 
+const guestKey = 'accentsteps.guest'
+
+function readGuestMode() {
+	try {
+		return uploadsConfigured && sessionStorage.getItem(guestKey) === '1'
+	} catch {
+		return false
+	}
+}
+
 export default function App() {
 	const [selectedPassageId, setSelectedPassageId] = useState<number | null>(null)
 	const [selectedDifficulty, setSelectedDifficulty] = useState<Passage['difficulty'] | null>(null)
@@ -20,7 +30,7 @@ export default function App() {
 	const [signingOut, setSigningOut] = useState(false)
 	const [invitation, setInvitation] = useState(() => readInvitation(window.location.hash))
 	const [signInEmail, setSignInEmail] = useState('')
-	const [guestMode, setGuestMode] = useState(false)
+	const [guestMode, setGuest] = useState(readGuestMode)
 	const lessonsScrollY = useRef(0)
 
 	const uploadsEnabled = uploadsConfigured && !guestMode && !signingOut &&
@@ -52,6 +62,18 @@ export default function App() {
 
 		return () => { active = false }
 	}, [])
+
+	// Only explicit navigation changes this preference. A late /auth/me must
+	// never opt a guest into sending their next recording for assessment.
+	function setGuestMode(enabled: boolean) {
+		setGuest(enabled)
+		try {
+			if (enabled) sessionStorage.setItem(guestKey, '1')
+			else sessionStorage.removeItem(guestKey)
+		} catch {
+			// Storage may be disabled. Keep local practice available in memory.
+		}
+	}
 
 	async function signOut() {
 		setSigningOut(true)
@@ -86,7 +108,7 @@ export default function App() {
 					setInvitation(null)
 					setSelectedPassageId(null)
 					setSignInEmail(email)
-					setGuestMode(!email && !user)
+					setGuestMode(!email && (guestMode || !user))
 				}}
 			/>
 		)
