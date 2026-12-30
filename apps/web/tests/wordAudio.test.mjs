@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { exampleTiming, findFocusIndex, splitPassage } from "../src/features/practice/focusWord.ts"
 import { passages } from "../src/features/practice/passage.ts"
-import { createWordBuffer, wordSamples } from "../src/features/practice/wordAudio.ts"
+import { wordSamples, wordWav } from "../src/features/practice/wordAudio.ts"
 import { waveformBars } from "../src/features/practice/waveformBars.ts"
 
 test("example timings match the text and are ordered for every passage", () => {
@@ -61,23 +61,23 @@ test("switching words slices independent clips from the same decoded take", () =
     const samples = new Float32Array(16000)
     samples.fill(0.25, 0, 4000)
     samples.fill(0.75, 8000, 12000)
-    const decoded = { sampleRate: 16000, getChannelData: () => samples }
-    const context = {
-        createBuffer(channels, length, rate) {
-            assert.equal(channels, 1)
-            assert.equal(rate, decoded.sampleRate)
-            const data = new Float32Array(length)
-            return { data, copyToChannel: clip => data.set(clip) }
-        },
-    }
-
-    const first = createWordBuffer(context, decoded, { startMs: 0, durationMs: 250 })
-    assert.equal(createWordBuffer(context, decoded, { startMs: null, durationMs: null }), null)
-    const second = createWordBuffer(context, decoded, { startMs: 500, durationMs: 200 })
-    assert.equal(first.data.length, 4000)
-    assert.equal(second.data.length, 3200)
-    assert.equal(first.data[100], 0.25)
-    assert.equal(second.data[100], 0.75)
+    const first = wordSamples(samples, 16000, { startMs: 0, durationMs: 250 })
+    const second = wordSamples(samples, 16000, { startMs: 500, durationMs: 200 })
+    assert.equal(first.length, 4000)
+    assert.equal(second.length, 3200)
+    assert.equal(first[100], 0.25)
+    assert.equal(second[100], 0.75)
     assert.equal(samples[0], 0.25)
     assert.equal(samples[8000], 0.75)
+})
+
+test("word WAVs retain the sample rate and clip length with bounded mono PCM", async () => {
+    const wav = wordWav(Float32Array.of(-1.5, 0, 0.5, 1.5), 48000)
+    const pcm = new DataView(await wav.arrayBuffer())
+    assert.equal(wav.type, "audio/wav")
+    assert.equal(pcm.byteLength, 44 + 8)
+    assert.equal(pcm.getUint16(22, true), 1)
+    assert.equal(pcm.getUint32(24, true), 48000)
+    assert.equal(pcm.getUint32(40, true), 8)
+    assert.deepEqual([44, 46, 48, 50].map(i => pcm.getInt16(i, true)), [-32768, 0, 16384, 32767])
 })

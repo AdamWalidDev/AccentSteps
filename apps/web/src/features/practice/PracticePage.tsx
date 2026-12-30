@@ -14,7 +14,7 @@ type PracticePageProps = {
 	onBack: () => void
 }
 
-type Review = ReturnType<typeof getWordHighlights> & { take?: Blob; exitTop?: number }
+type Review = ReturnType<typeof getWordHighlights> & { take?: Blob }
 type FeedbackResult =
 	| { status: "loading" }
 	| { status: "ready"; tip: CoachingTip | null }
@@ -23,9 +23,12 @@ type FeedbackResult =
 
 export default function PracticePage({ initialPassageId, onBack, uploadsEnabled }: PracticePageProps) {
 	const [status, setStatus] = useState<RecorderStatus>("idle")
-	const activeAudio = useRef<Pick<HTMLAudioElement, "pause"> | null>(null)
+	const [slowExamples, setSlowExamples] = useState(false)
+	const activeAudio = useRef<HTMLAudioElement | null>(null)
 	const discardDialog = useRef<HTMLDialogElement>(null)
 	const [review, setReview] = useState<Review>()
+	const [exitTop, setExitTop] = useState<number>()
+	const showReview = status !== "recording" && status !== "analysing"
 	const [focusIndex, setFocusIndex] = useState(-1)
 	const [feedbackByIndex, setFeedbackByIndex] = useState<Partial<Record<number, FeedbackResult>>>({})
 	const feedbackController = useRef<AbortController | null>(null)
@@ -48,7 +51,7 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 		: focusWord ? "coaching" : "resting"
 
 	// The full recordings and word clips share one playback control.
-	function selectAudio(next: Pick<HTMLAudioElement, "pause"> | null) {
+	function selectAudio(next: HTMLAudioElement | null) {
 		if (activeAudio.current !== next) activeAudio.current?.pause()
 		activeAudio.current = next
 	}
@@ -62,11 +65,11 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 
 	useEffect(() => {
 		const card = feedbackCard.current
-		if (!card || review?.exitTop !== undefined || !window.matchMedia("(width < 800px)").matches) return
+		if (!card || !window.matchMedia("(width < 800px)").matches) return
 		// Scroll only as far as necessary to clear the fixed mobile recording actions.
 		const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
 		card.scrollIntoView({ block: "nearest", behavior: reduced ? "instant" : "smooth" })
-	}, [review, feedback?.status])
+	}, [review])
 
 	// Each take owns its requests. Switching words keeps pending and completed tips.
 	async function loadFeedback(index: number, word: WordScore) {
@@ -100,16 +103,15 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 	}
 
 	function handleTakeStart() {
-		// Remember only the selected word's position and score, never the old audio.
+		// Keep the review intact until a replacement take is ready, in case the learner cancels.
 		previousTarget.current = comparison ? { index: comparisonIndex, accuracy: comparison.accuracy } : undefined
 		const card = feedbackCard.current
 		// Let the old feedback recede with the page on a scrolled phone.
 		if (review && card && window.scrollY > 0 &&
 			window.matchMedia("(width < 800px) and (prefers-reduced-motion: no-preference)").matches) {
-			feedbackController.current?.abort()
-			setReview({ ...review, exitTop: card.getBoundingClientRect().top + window.scrollY })
+			setExitTop(card.getBoundingClientRect().top + window.scrollY)
 		} else {
-			handleWordScores([])
+			setExitTop(undefined)
 		}
 	}
 
@@ -201,14 +203,16 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 						<ExampleAudio
 							key={passage.id}
 							src={passage.audio}
+							slow={slowExamples}
+							onSlowChange={setSlowExamples}
 							disabled={status === "starting" || status === "recording"}
 							selectAudio={selectAudio}
 						/>
 					</header>
 					<p className="practice-text">
 						{parts.map((part, index) => {
-							const word = review?.exitTop === undefined && review?.highlights.get(index)
-							if (!word && review?.exitTop === undefined && improvement?.index === index) {
+							const word = showReview && review?.highlights.get(index)
+							if (!word && showReview && improvement?.index === index) {
 								return <mark key={index} className="improved-word">{part}</mark>
 							}
 							if (!word) return part
@@ -227,13 +231,13 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 							)
 						})}
 					</p>
-					{review && review.exitTop === undefined && review.highlights.size > 1 && (
+					{showReview && review && review.highlights.size > 1 && (
 						<p className="word-hint">Select a highlighted word for feedback.</p>
 					)}
 				</section>
 				<PassageRecorder
 					key={passageIndex}
-					hasFeedback={!!review}
+					hasFeedback={showReview && !!review}
 					passage={passage.text}
 					uploadsEnabled={uploadsEnabled}
 					status={status}
@@ -252,12 +256,12 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 				</PassageRecorder>
 			</div>
 
-			{review && (
+			{review && (showReview || (status === "recording" && exitTop !== undefined)) && (
 				<section ref={feedbackCard} id="coach-feedback" className="focus-word-card" aria-labelledby="feedback-title"
-					inert={review.exitTop !== undefined}
-					style={{ top: review.exitTop }}
+					inert={!showReview}
+					style={{ top: showReview ? undefined : exitTop }}
 					onAnimationEnd={event => {
-						if (review.exitTop !== undefined && event.target === event.currentTarget) handleWordScores([])
+						if (event.target === event.currentTarget) setExitTop(undefined)
 					}}
 				>
 					<div className="feedback-intro">
@@ -320,6 +324,8 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 							take={review.take}
 							takeTiming={comparison}
 							example={passage.audio}
+							slow={slowExamples}
+							onSlowChange={setSlowExamples}
 							exampleTiming={exampleTiming(parts, comparisonIndex, passage.exampleWords)}
 							disabled={status !== "idle"}
 							selectAudio={selectAudio}

@@ -29,7 +29,7 @@
 .coach-fox[data-pose="listening"] :is(.fox-earpaw, .fox-listeninglines),
 .coach-fox[data-pose="thinking"] .fox-thought,
 .coach-fox[data-pose="coaching"] .fox-point,
-.main-content:has([data-playing="true"]) .fox-notes {
+.main-content:has(:is(.listen-example, audio)[data-playing="true"]) .fox-notes {
     opacity: 1;
 }
 
@@ -58,8 +58,8 @@
 
     .coach-fox[data-pose="ready"] .fox-rightpaw { animation: fox-wave 1.2s ease-out; }
     .coach-fox[data-pose="ready"] .fox-face { animation: fox-tilt 5s ease-in-out infinite; }
-    .main-content:has([data-playing="true"]) .fox-notes { animation: fox-notes 1.1s ease-in-out infinite; }
-    .main-content:has([data-playing="true"]) .fox-face { animation: fox-nod .8s ease-in-out infinite; }
+    .main-content:has(:is(.listen-example, audio)[data-playing="true"]) .fox-notes { animation: fox-notes 1.1s ease-in-out infinite; }
+    .main-content:has(:is(.listen-example, audio)[data-playing="true"]) .fox-face { animation: fox-nod .8s ease-in-out infinite; }
 
     /* The existing meter supplies one smoothed level from 0 to 1. */
     .coach-fox[data-pose="listening"] .fox-face {

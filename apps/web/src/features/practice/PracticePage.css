@@ -47,6 +47,7 @@
 
 .main-content .back-to-lessons:focus-visible,
 .main-content .listen-example:focus-visible,
+.main-content .example-speed:focus-visible,
 .main-content .record-pill:focus-visible,
 .main-content .start-recording:focus-visible,
 .main-content .play-word:focus-visible,
@@ -196,10 +197,38 @@ html:has(.discard-dialog[open]) {
     margin-block: -10px;
 }
 
+.example-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 6px;
+    margin-left: auto;
+}
+
+.main-content .example-speed {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: #155e67;
+    font: 700 .8125rem/1.3 var(--sans);
+    cursor: pointer;
+}
+
+.example-speed span {
+    display: block;
+    padding: 3px 7px;
+    border-radius: 999px;
+    border: 1px solid #b6dadd;
+    background: #eaf6f6;
+}
+
+.example-speed:enabled:hover span { border-color: #1e7b86; }
+.example-speed[aria-pressed="true"] span { background: #155e67; color: white; }
+.main-content .example-speed:disabled { cursor: default; }
+
 .main-content .listen-example {
     display: inline-flex;
-    /* Keep the speaker in place when the label changes to Pause example. */
-    min-inline-size: 10em;
+    min-inline-size: 6.1em;
     align-items: center;
     gap: 6px;
     margin: 0;
@@ -653,24 +682,33 @@ html:has(.discard-dialog[open]) {
     flex: 1 1 100%;
     min-width: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
     border-top: 1px solid #d6d3ce;
     padding-top: 12px;
 }
 
 .word-comparison h3 {
+    grid-column: 1 / -1;
     margin: 0;
     font-size: 1.0625rem;
 }
 
 .word-player {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    gap: 0 8px;
     min-width: 0;
 }
 
 .main-content .play-word {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto 4.5em minmax(0, 1fr);
+    text-align: left;
     align-items: center;
-    width: 100%;
+    min-width: 0;
     gap: 10px;
     margin: 0;
     padding: 0;
@@ -685,15 +723,8 @@ html:has(.discard-dialog[open]) {
     cursor: default;
 }
 
-.word-play-icon {
-    flex: none;
-}
-
 .word-waveform {
-    flex: 1;
-    min-width: 0;
-    max-width: 58%;
-    margin-left: auto;
+    width: 100%;
     height: 36px;
     fill: #f34708;
 }
@@ -706,16 +737,24 @@ html:has(.discard-dialog[open]) {
     color: #c73b06;
 }
 
+.word-waveform use { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .play-word[data-playing="true"] .word-waveform > g { opacity: .3; }
+    .play-word[data-playing="true"] .word-waveform use {
+        display: block;
+        clip-path: inset(0 100% 0 0);
+    }
+}
+
 .word-player p {
+    grid-column: 1 / -1;
     font-size: 0.875rem;
     line-height: 1.35;
 }
 
 @media (width < 800px) {
-    .word-comparison {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-        gap: 14px;
-    }
+    .word-comparison { gap: 2px; }
 
     .word-comparison h3 {
         display: none;
@@ -728,13 +767,6 @@ html:has(.discard-dialog[open]) {
 
     .word-waveform {
         height: 28px;
-    }
-}
-
-@media (width < 360px) {
-    .word-comparison {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 2px;
     }
 }
 
@@ -828,6 +860,8 @@ html:has(.discard-dialog[open]) {
     .passage-heading .practice-card-title { font-size: .875rem; }
     .main-content .listen-example { font-size: .8125rem; min-inline-size: 0; gap: 3px; }
     .main-content .listen-example svg { width: 17px; }
+    .main-content .example-speed { font-size: .75rem; }
+    .example-speed span { padding-inline: 5px; }
     .practice-card { padding-inline: 12px; }
 }
 
@@ -837,9 +871,35 @@ html:has(.discard-dialog[open]) {
     gap: 12px;
 }
 
-.playback-row > svg {
+.recording-waveform {
+    position: relative;
+    display: grid;
+    align-items: center;
+    height: 44px;
     flex: 1;
     min-width: 0;
+}
+
+.recording-waveform input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.recording-waveform:has(:focus-visible) {
+    outline: 3px solid #0b132b;
+    outline-offset: 2px;
+    border-radius: 6px;
+}
+
+.playback-row > span {
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
 .recorder-section audio {
