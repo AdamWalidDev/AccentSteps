@@ -93,7 +93,59 @@ test("desktop content grows with the window and stays centred at 1440px", async 
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
     await button(page, "Back to lessons").click();
-    expect(await page.locator(".lesson-card").boundingBox()).toMatchObject({x: 560, width: 1440});
+    expect(await page.locator(".passages").boundingBox()).toMatchObject({x: 560, width: 1440});
+});
+
+test("the desktop lesson grid fits a laptop and keeps the selected level on return", async ({page}) => {
+    await page.setViewportSize({width: 1366, height: 768});
+    await page.route("**/auth/me", route => route.fulfill({json: beta}));
+    await page.goto("/");
+    const cards = page.getByRole("article");
+    await expect(cards).toHaveCount(3);
+    await expect(cards.first()).toContainText("Featured");
+    await page.locator(".lesson-card-image").evaluateAll(images => Promise.all(images.map(image => image.decode())));
+    const first = await cards.first().boundingBox();
+    for (const [index, title] of ["A rainy day", "The mountain hike", "The city at night"].entries()) {
+        const box = await cards.nth(index).boundingBox();
+        expect(box.y).toBe(first.y);
+        expect(box.width).toBeCloseTo(first.width, 1);
+        expect(box.x).toBeGreaterThanOrEqual(first.x + index * first.width);
+        await expect(button(page, `Practise passage: ${title}`)).toBeInViewport({ratio: 1});
+    }
+    await page.setViewportSize({width: 1280, height: 640});
+    for (const action of await cards.getByRole("button").all()) {
+        await expect(action).toBeInViewport({ratio: 1});
+    }
+
+    await button(page, "Advanced").click();
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText("21 words");
+    expect((await cards.boundingBox()).width).toBe((await page.locator(".passages").boundingBox()).width);
+    await button(page, "Practise passage: The city at night").click();
+    await expect(page.getByRole("heading", {name: "The city at night"})).toBeVisible();
+    await button(page, "Back to lessons").click();
+    await expect(button(page, "Advanced")).toHaveAttribute("aria-pressed", "true");
+    await expect(cards).toHaveCount(1);
+    await button(page, "All levels").click();
+    await expect(cards).toHaveCount(3);
+});
+
+test("lessons switch between the compact list and the desktop grid at 800px", async ({page}) => {
+    await page.setViewportSize({width: 799, height: 844});
+    await page.route("**/auth/me", route => route.fulfill({json: beta}));
+    await page.goto("/");
+    const more = page.getByRole("region", {name: "More lessons"});
+    await expect(page.getByRole("heading", {name: "Featured lesson"})).toBeVisible();
+    await expect(more.getByRole("button")).toHaveCount(2);
+    await page.setViewportSize({width: 800, height: 844});
+    await expect(more).toBeHidden();
+    await expect(page.getByRole("article")).toHaveCount(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(800);
+    await page.setViewportSize({width: 390, height: 844});
+    await expect(page.getByRole("article")).toHaveCount(1);
+    await expect(more.getByRole("button")).toHaveCount(2);
+    await button(page, "Practise passage: The mountain hike").click();
+    await expect(page.getByRole("heading", {name: "The mountain hike"})).toBeVisible();
 });
 
 test("desktop keeps the passage in place as the recording panel becomes feedback", async ({page}) => {

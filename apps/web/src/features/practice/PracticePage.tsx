@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useRef, useState } from "react"
 import ExampleAudio from "./ExampleAudio"
 import CoachFox from "./CoachFox"
 import LessonArtwork from "./LessonArtwork"
@@ -8,15 +8,9 @@ import { reviewTake, reviewThreshold, splitPassage, type AssessedTake, type Prac
 import { comparisonClips } from "./comparisonClips"
 import { listeningCue } from "./listeningCue"
 import { passages } from "./passage"
+import { useDesktopLayout } from "./useDesktopLayout"
 import PassageRecorder, { type RecorderStatus, type WordScore } from "./PassageRecorder"
 import "./DesktopPractice.css"
-
-const desktop = window.matchMedia("(min-width: 800px)")
-
-function subscribeToLayout(update: () => void) {
-	desktop.addEventListener("change", update)
-	return () => desktop.removeEventListener("change", update)
-}
 
 type PracticePageProps = {
 	uploadsEnabled: boolean
@@ -39,7 +33,7 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 	const [review, setReview] = useState<Review>()
 	const [exitTop, setExitTop] = useState<number>()
 	const showReview = status !== "recording" && status !== "analysing"
-	const wide = useSyncExternalStore(subscribeToLayout, () => desktop.matches)
+	const wide = useDesktopLayout()
 	const hasFeedback = showReview && !!review
 	const [focusIndex, setFocusIndex] = useState(-1)
 	const [feedbackByIndex, setFeedbackByIndex] = useState<Partial<Record<number, FeedbackResult>>>({})

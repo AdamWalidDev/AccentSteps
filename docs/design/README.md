@@ -68,9 +68,11 @@ orange accents across these screens.
 
 Place the difficulty filters below **Choose your lesson**. Feature the first
 matching passage on a peach card with an illustration, difficulty level, word
-count, short preview and an orange **Practise passage** button. Show any
-remaining matches under **More lessons**.
+count, short preview and an orange **Practise passage** button.
 
-On mobile, stack the featured passage above the other lessons and keep
-navigation at the bottom. On desktop, use a three-column lesson grid with
-navigation across the top.
+On mobile, stack the featured passage above the compact **More lessons**
+list and keep navigation at the bottom.
+
+From 800px wide, show three illustrated cards per row with navigation across
+the top. Keep the practice buttons aligned and the grid centred up to 1440px.
+When only one passage matches, show its illustration beside the full text.

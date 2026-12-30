@@ -209,7 +209,7 @@ test("guest choice survives delayed account restoration and refresh until explic
     await expect(resume).toBeVisible();
     await page.reload();
     await expect(resume).toBeVisible();
-    await page.locator(".practise-passage").click();
+    await page.getByRole("button", {name: "Practise passage: A rainy day"}).click();
     await expect(page.locator(".assessment-note")).toContainText("Your audio stays in this browser");
     await page.getByRole("button", {name: "Start recording"}).click();
     await expect(page.getByRole("timer")).toContainText(/^0:0[1-9]/);
