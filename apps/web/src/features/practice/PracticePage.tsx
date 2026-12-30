@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import ExampleAudio from "./ExampleAudio"
 import CoachFox from "./CoachFox"
+import LessonArtwork from "./LessonArtwork"
 import { FeedbackLimitError, fetchFeedback, type CoachingTip } from "./feedback"
 import WordComparison from "./WordComparison"
 import { exampleTiming, getWordHighlights, reviewThreshold, splitPassage, type PracticeTarget } from "./focusWord"
@@ -126,6 +127,7 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 		previousTarget.current = undefined
 		handleWordScores([])
 		setPassageIndex(i => (i + 1) % passages.length)
+		window.scrollTo(0, 0)
 	}
 
 	function handleBackToLessons() {
@@ -156,10 +158,8 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 					Lessons
 				</button>
 			</header>
-			<header
-				className="lesson-banner"
-				style={{ backgroundImage: `var(--banner-fade), url(/images/${passage.image})` }}
-			>
+			<header className="lesson-banner" data-image={passage.image}>
+				<LessonArtwork key={passage.image} image={passage.image} />
 				<p className="practice-eyebrow">Daily practice</p>
 				<div aria-live="polite" aria-atomic="true">
 					<h1>{passage.title}</h1>
