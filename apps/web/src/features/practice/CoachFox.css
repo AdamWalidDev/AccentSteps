@@ -154,3 +154,5 @@
     }
     .coach-fox[data-pocket] .fox-open { transition: transform 280ms ease-in-out, opacity 150ms; }
 }
+.coach-fox[data-pocket][data-pose="concerned"] .fox-face { transform: rotate(-7deg); }
+.coach-fox[data-pocket][data-pose="concerned"] .fox-mouth { transform: scaleY(.1); }

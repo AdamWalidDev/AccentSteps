@@ -32,6 +32,13 @@ export default function LoginForm({ initialEmail, checkingSession, sessionError,
         }
     }, [])
 
+    function clearFailure() {
+        if (phase === "error") {
+            setPhase("idle")
+            setError("")
+        }
+    }
+
     function track(input: HTMLInputElement) {
         setFocus("email")
         // Email inputs do not expose selectionStart on every browser.
@@ -64,7 +71,7 @@ export default function LoginForm({ initialEmail, checkingSession, sessionError,
 
     const pose = phase === "success" ? "celebrating" : phase === "pending" ? "thinking"
         : focus === "password" ? "privacy" : focus === "email" ? "tracking"
-        : phase === "error" ? "thinking" : "resting"
+        : phase === "error" ? "concerned" : "resting"
 
     return (
         <main className="pocket-login">
@@ -78,7 +85,7 @@ export default function LoginForm({ initialEmail, checkingSession, sessionError,
                 </div>
                 <h1 id="pocket-title" ref={heading} tabIndex={-1}>Welcome back</h1>
                 <p className="pocket-intro">Sign in to get pronunciation feedback.</p>
-                <form onSubmit={signIn} aria-label="Sign in" aria-busy={busy || checkingSession}>
+                <form onSubmit={signIn} onInput={clearFailure} aria-label="Sign in" aria-busy={busy || checkingSession}>
                     <label htmlFor="pocket-email">Email</label>
                     <input id="pocket-email" name="email" type="email" autoComplete="username"
                         defaultValue={initialEmail} placeholder="you@example.com" required disabled={busy || checkingSession}
@@ -86,11 +93,21 @@ export default function LoginForm({ initialEmail, checkingSession, sessionError,
                         onBlur={() => setFocus(null)} />
                     <label htmlFor="pocket-password">Password</label>
                     <div className="pocket-password" onFocus={() => setFocus("password")}
-                        onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocus(null) }}>
+                        onBlur={e => {
+                            if (e.currentTarget.contains(e.relatedTarget)) return
+                            setRevealed(false)
+                            setFocus(null)
+                        }}>
                         <input id="pocket-password" name="password" type={revealed ? "text" : "password"}
                             autoComplete="current-password" placeholder="Your password" required disabled={busy || checkingSession} />
                         <button type="button" className="pocket-eye" aria-label={revealed ? "Hide password" : "Show password"}
-                            disabled={busy || checkingSession} onClick={() => setRevealed(value => !value)}>
+                            disabled={busy || checkingSession}
+                            onMouseDown={event => {
+                                // Safari does not always focus a clicked button.
+                                event.preventDefault()
+                                event.currentTarget.focus()
+                            }}
+                            onClick={() => setRevealed(value => !value)}>
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                                 <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" /><circle cx="12" cy="12" r="3" />
                                 {revealed && <path d="M3 3L21 21" />}
