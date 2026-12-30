@@ -10,6 +10,8 @@ import LessonSelectionPage from './features/practice/Lessons/LessonSelectionPage
 import PracticePage from './features/practice/PracticePage'
 import { PracticeActivity, createPracticeCounter } from './features/practice/practiceActivity'
 import PracticeSummary from './features/practice/PracticeSummary'
+import { useDesktopLayout } from './features/practice/useDesktopLayout'
+import type { AccountAction } from './features/practice/MobileMenu'
 import type { Passage } from './features/practice/passage'
 
 const uploadsConfigured = import.meta.env.DEV || import.meta.env.VITE_ENABLE_UPLOAD === 'true'
@@ -33,6 +35,7 @@ export default function App() {
 	const [invitation, setInvitation] = useState(() => readInvitation(window.location.hash))
 	const [signInEmail, setSignInEmail] = useState('')
 	const [guestMode, setGuest] = useState(readGuestMode)
+	const wide = useDesktopLayout()
 	const lessonsScrollY = useRef(0)
 
 	const uploadsEnabled = uploadsConfigured && !guestMode && !signingOut &&
@@ -150,12 +153,27 @@ export default function App() {
 		/>
 	}
 
+	function leaveGuestMode() {
+		setSelectedPassageId(null)
+		setGuestMode(false)
+		lessonsScrollY.current = 0
+		window.scrollTo(0, 0)
+	}
+
+	const guestLabel = user ? "Continue to account" : "Sign in"
+	const account: AccountAction | undefined = uploadsConfigured && guestMode
+		? { label: guestLabel, run: leaveGuestMode }
+		: user && !signingOut
+			? { label: "Sign out", run: () => { setSelectedPassageId(null); void signOut() } }
+			: undefined
+
 	return selectedPassageId !== null
 		? (
 			<PracticeActivity.Provider value={countPractice}>
 				<PracticePage
 					key={selectedPassageId}
 					initialPassageId={selectedPassageId}
+					account={account}
 					uploadsEnabled={uploadsEnabled}
 					onBack={() => setSelectedPassageId(null)}
 				/>
@@ -163,6 +181,7 @@ export default function App() {
 		)
 		: (
 			<LessonSelectionPage
+				account={account}
 				selectedDifficulty={selectedDifficulty}
 				onDifficultyChange={setSelectedDifficulty}
 				onStartPractice={handleStartPractice}
@@ -171,18 +190,15 @@ export default function App() {
 				{uploadsConfigured && guestMode && (
 					<div className="account-bar guest-account">
 						<p>Guest practice: recordings stay in your browser.</p>
-						<button type="button" onClick={() => {
-							setGuestMode(false)
-							window.scrollTo(0, 0)
-						}}>{user ? "Continue to account" : "Sign in"}</button>
+						{wide && <button type="button" onClick={leaveGuestMode}>{guestLabel}</button>}
 					</div>
 				)}
 				{user && !guestMode && (
 					<div className="account-bar">
 						<span role="status">{user.email ? `Signed in as ${user.email}` : 'Signed in'}</span>{' '}
-						<button type="button" onClick={signOut} disabled={signingOut}>
+						{wide && <button type="button" onClick={signOut} disabled={signingOut}>
 							{signingOut ? 'Signing out…' : 'Sign out'}
-						</button>
+						</button>}
 						{user.isAdmin && !signingOut && <PracticeSummary />}
 						{user.isAdmin && !signingOut && <InviteBetaTester />}
 						{countPractice && (

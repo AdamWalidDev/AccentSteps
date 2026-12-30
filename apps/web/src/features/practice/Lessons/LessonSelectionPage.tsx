@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import "./LessonSelectionPage.css";
 import "./DesktopLessons.css";
+import MobileMenu, { type AccountAction } from "../MobileMenu";
 import CoachFox from "../CoachFox";
 import { passages, type Passage } from "../passage";
 import { useDesktopLayout } from "../useDesktopLayout";
 
 type LessonSelectionPageProps = {
+  account?: AccountAction;
   children?: ReactNode;
   selectedDifficulty: Passage["difficulty"] | null;
   onDifficultyChange: (difficulty: Passage["difficulty"] | null) => void;
@@ -13,6 +15,7 @@ type LessonSelectionPageProps = {
 };
 
 export default function LessonSelectionPage({
+  account,
   children,
   selectedDifficulty,
   onDifficultyChange,
@@ -42,7 +45,9 @@ export default function LessonSelectionPage({
           width="30"
           height="20"
         />
-        {wide && <span>American English</span>}
+        {wide ? <span>American English</span> : (
+          <MobileMenu account={account} onPassage={onStartPractice} />
+        )}
       </header>
       <main className="lesson-selection">
         <header className="lesson-intro">

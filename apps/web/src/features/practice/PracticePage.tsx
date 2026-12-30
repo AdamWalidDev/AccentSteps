@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import ExampleAudio from "./ExampleAudio"
+import MobileMenu, { type AccountAction } from "./MobileMenu"
 import CoachFox from "./CoachFox"
 import LessonArtwork from "./LessonArtwork"
 import { FeedbackLimitError, fetchFeedback, type CoachingTip } from "./feedback"
@@ -14,6 +15,7 @@ import PassageRecorder, { type RecorderStatus, type WordScore } from "./PassageR
 import "./DesktopPractice.css"
 
 type PracticePageProps = {
+	account?: AccountAction
 	uploadsEnabled: boolean
 	initialPassageId: number
 	onBack: () => void
@@ -28,7 +30,7 @@ type FeedbackResult =
 
 type WordFeedback = FeedbackResult & { source: WordScore }
 
-export default function PracticePage({ initialPassageId, onBack, uploadsEnabled }: PracticePageProps) {
+export default function PracticePage({ account, initialPassageId, onBack, uploadsEnabled }: PracticePageProps) {
 	const [status, setStatus] = useState<RecorderStatus>("idle")
 	const [slowExamples, setSlowExamples] = useState(false)
 	const activeAudio = useRef<HTMLAudioElement | null>(null)
@@ -159,14 +161,16 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 		})
 	}
 
-	function handleNextPassage() {
+	function changePassage(index: number) {
+		if (index === passageIndex) return
+		selectAudio(null)
 		feedbackController.current?.abort()
 		feedbackController.current = null
 		setFeedbackByIndex({})
 		firstTake.current = undefined
 		previousTarget.current = undefined
 		handleWordScores([])
-		setPassageIndex(i => (i + 1) % passages.length)
+		setPassageIndex(index)
 		window.scrollTo(0, 0)
 	}
 
@@ -198,6 +202,11 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 					</svg>
 					Lessons
 				</button>
+				{!wide && (
+					<MobileMenu account={account} currentId={passage.id} onLessons={handleBackToLessons}
+						disabled={status !== "idle"}
+						onPassage={id => changePassage(passages.findIndex(item => item.id === id))} />
+				)}
 			</header>
 			<header className="lesson-banner" data-image={passage.image}>
 				<LessonArtwork key={passage.image} image={passage.image} />
@@ -296,7 +305,7 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 					<button
 						className="next-passage"
 						disabled={status !== "idle"}
-						onClick={handleNextPassage}
+						onClick={() => changePassage((passageIndex + 1) % passages.length)}
 					>
 						Next passage <span aria-hidden="true">→</span>
 					</button>

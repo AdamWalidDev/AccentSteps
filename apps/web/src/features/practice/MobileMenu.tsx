@@ -1,0 +1,97 @@
+import { useId, useRef } from "react"
+import { createPortal } from "react-dom"
+import CoachFox from "./CoachFox"
+import { passages } from "./passage"
+import "./MobileMenu.css"
+
+export type AccountAction = {
+    label: string
+    run: () => void
+}
+
+type MobileMenuProps = {
+    account?: AccountAction
+    currentId?: number
+    disabled?: boolean
+    onLessons?: () => void
+    onPassage: (id: number) => void
+}
+
+const icons = {
+    menu: "M3 5h18M3 12h18M3 19h18",
+    close: "M5 5l14 14M19 5 5 19",
+    book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+    mic: "M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 10v2a7 7 0 0 0 14 0v-2m-7 7v3m-3 0h6",
+    account: "M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5",
+}
+
+function Icon({ name }: { name: keyof typeof icons }) {
+    return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={icons[name]} />
+        </svg>
+    )
+}
+
+export default function MobileMenu({ account, currentId, disabled, onLessons, onPassage }: MobileMenuProps) {
+    const dialog = useRef<HTMLDialogElement>(null)
+    const id = useId()
+
+    function dismiss(action?: () => void) {
+        dialog.current?.close()
+        action?.()
+    }
+
+    return (
+        <>
+            <button type="button" className="menu-trigger" aria-label="Open menu" aria-haspopup="dialog"
+                aria-controls={id} disabled={disabled} onClick={() => dialog.current?.showModal()}>
+                <Icon name="menu" />
+            </button>
+            {createPortal(
+                <dialog ref={dialog} id={id} className="mobile-menu" aria-label="Navigation"
+                    onClick={event => {
+                        if (event.target === event.currentTarget) dismiss()
+                    }}>
+                    <div className="menu-panel">
+                        <div className="menu-brand">
+                            <img src="/images/accentsteps-wordmark.svg" width="142" alt="AccentSteps" />
+                            <button type="button" aria-label="Close menu" onClick={() => dismiss()}>
+                                <Icon name="close" />
+                            </button>
+                        </div>
+                        <div className="menu-greeting">
+                            <div>
+                                <h2>Hi there!</h2>
+                                <p>Ready to practise?</p>
+                            </div>
+                            <CoachFox pose="ready" />
+                        </div>
+                        <nav aria-label="Practice">
+                            <button type="button" aria-current={currentId === undefined ? "page" : undefined}
+                                onClick={() => dismiss(onLessons)}>
+                                <Icon name="book" /> Lessons
+                            </button>
+                            {passages.map(passage => (
+                                <button key={passage.id} type="button"
+                                    aria-current={passage.id === currentId ? "page" : undefined}
+                                    onClick={() => dismiss(() => onPassage(passage.id))}>
+                                    <Icon name="mic" /> {passage.title}
+                                </button>
+                            ))}
+                        </nav>
+                        {account && (
+                            <footer>
+                                <button type="button" onClick={() => dismiss(account.run)}>
+                                    <Icon name="account" /> {account.label}
+                                </button>
+                            </footer>
+                        )}
+                    </div>
+                </dialog>,
+                document.body
+            )}
+        </>
+    )
+}
