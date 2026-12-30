@@ -68,7 +68,6 @@
 .invite-panel [role="alert"] { color: #ab2516; }
 .invite-panel #password-hint { color: #514840; font-size: .84rem; }
 
-.beta-login input, .beta-login button,
 .invite-panel input, .invite-panel textarea, .account-bar button, .invitation-page button {
     box-sizing: border-box;
     min-width: 0;
@@ -91,36 +90,6 @@
 .invite-panel button:disabled { opacity: .65; cursor: wait; }
 .account-bar button:hover, .invite-panel button:hover { filter: brightness(.94); }
 
-.beta-login > summary {
-    width: fit-content;
-    cursor: pointer;
-    font-weight: 650;
-}
-
-.beta-login form {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: 12px;
-    margin-top: 12px;
-    padding: 18px;
-    background: white;
-    border: 1px solid #e6d9cd;
-    border-radius: 16px;
-}
-
-.beta-login label {
-    display: grid;
-    min-width: 0;
-    flex: 1 1 240px;
-    gap: 6px;
-    font-weight: 650;
-}
-
-.beta-login input { width: 100%; font-weight: 400; }
-.beta-login button { background: #09152b; color: white; font-weight: 650; cursor: pointer; }
-.beta-login [role="alert"] { flex-basis: 100%; order: 1; color: #ab2516; }
-
 @media (max-width: 560px) {
-    .beta-login button, .invite-fields > * { width: 100%; }
+    .invite-fields > * { width: 100%; }
 }

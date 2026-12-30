@@ -130,3 +130,27 @@
     20%, 48% { opacity: 1; }
     to { transform: scale(1.3) translateY(20px) rotate(20deg); opacity: 0; }
 }
+
+
+/* Pocket Coach reuses the practice mascot; only the sign-in instance is cropped. */
+.coach-fox[data-pocket] :is(.fox-tail, .fox-shadow, .fox-foot-l, .fox-foot-r, .fox-leftpaw, .fox-rightpaw) {
+    opacity: 0;
+}
+.coach-fox[data-pocket][data-pose="tracking"] .fox-open {
+    transform: translate(var(--fox-gaze, 0px), 5px);
+}
+.coach-fox[data-pocket][data-pose="privacy"] .fox-pocket-left {
+    transform: translate(15px, -51px);
+}
+.coach-fox[data-pocket][data-pose="privacy"] .fox-pocket-right {
+    transform: translate(-15px, -51px);
+}
+.coach-fox[data-pocket][data-pose="privacy"] .fox-mouth { transform: scaleY(.18); }
+.coach-fox[data-pocket][data-pose="celebrating"] .fox-happy { opacity: 1; }
+.coach-fox[data-pocket][data-pose="celebrating"] .fox-open { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+    .coach-fox[data-pocket] :is(.fox-pocket-left, .fox-pocket-right) {
+        transition: transform 280ms ease-in-out;
+    }
+    .coach-fox[data-pocket] .fox-open { transition: transform 280ms ease-in-out, opacity 150ms; }
+}
