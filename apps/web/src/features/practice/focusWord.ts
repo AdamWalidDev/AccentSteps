@@ -160,6 +160,17 @@ export function reviewTake(parts: string[], scores: WordScore[], audio: Blob, fi
 	return { latest, first, highlights, improved, focus, allPassed, celebrate }
 }
 
+// Offer a single next step without switching away from the learner's comparison.
+export function nextPracticeWord(review: ReturnType<typeof reviewTake>, current: number) {
+	if (!review.improved.has(current)) return
+	let next: { index: number; word: WordScore } | undefined
+	for (const [index, word] of review.latest.matched) {
+		if (index === current || word.accuracy >= reviewThreshold || !validTiming(word)) continue
+		if (!next || word.accuracy < next.word.accuracy) next = { index, word }
+	}
+	return next
+}
+
 export type TimedWord = WordScore & { startMs: number; durationMs: number }
 
 export function validTiming(score: WordScore): score is TimedWord {

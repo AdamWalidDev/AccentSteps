@@ -636,12 +636,25 @@ html:has(.discard-dialog[open]) {
     border-color: #b3dfcf;
 }
 
-.focus-word-card[data-improved] :is(.feedback-summary h2, .feedback-summary h2 svg, .focus-word-accuracy) {
+.focus-word-card[data-improved] :is(.feedback-summary h2, .feedback-summary h2 svg) {
     color: #076949;
 }
 
-.focus-word-accuracy:has(span) { color: #115c66; }
-.focus-word-accuracy span { font-weight: 500; color: #52596b; }
+.main-content .next-practice-word {
+    width: 100%;
+    margin: 0;
+    padding: 8px 4px;
+    background: transparent;
+    color: #105861;
+    font: 500 .9375rem/1.4 var(--sans);
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.next-practice-word strong { text-decoration: underline; text-underline-offset: 3px; }
+.main-content .next-practice-word:enabled:hover { background: #e4f6f1; }
+.main-content .next-practice-word:focus-visible,
+.focus-word-card:focus-visible { outline: 3px solid #0b132b; outline-offset: 2px; }
 
 .listening-cue {
     flex-basis: 100%;
@@ -662,7 +675,6 @@ html:has(.discard-dialog[open]) {
     .feedback-intro .coach-fox { width: 72px; }
     .focus-word-card .feedback-summary h2 { font-size: .9rem; }
     .feedback-summary .feedback-word { font-size: 1.75rem; }
-    .focus-word-accuracy { font-size: .875rem; }
 }
 
 .focus-word-card h2 svg {
@@ -676,8 +688,10 @@ html:has(.discard-dialog[open]) {
 }
 
 .focus-word-accuracy {
-    color: #c73b06;
-    font-weight: 700;
+    color: #52596b;
+    font-size: .875rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
 }
 
 .coaching-tip {

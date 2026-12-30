@@ -26,7 +26,8 @@ banner and passage in place so the learner can find the word they just read.
   the passage back into view at the same pace. Skip the initial microphone and
   Start recording label. With reduced motion, switch directly to the live pill.
 - **When feedback arrives**, highlight the relevant word in the passage and
-  reveal **Coach feedback** on the same page. For “three”, show a tip about the
+  show **Worth another try** above the word and keep the numerical score secondary.
+  For “three”, show a tip about the
   “th” sound. Let learners compare their pronunciation of that word (**You**)
   with the model pronunciation (**Example**). The **0.75×** toggle slows both the
   passage and word examples, keeping the learner’s own audio at normal speed.
@@ -41,6 +42,10 @@ banner and passage in place so the learner can find the word they just read.
   example. Shorten the phrase at punctuation, gaps and uncertain matches.
   If only the word matches, play the word alone. Skip pairing when the
   target is missing, ambiguous or untimed.
+- Keep the original coaching sound and tip for that occurrence until the learner
+  leaves the passage. Use familiar sound names. If sound scores are missing,
+  suggest copying the example. If another sound scores lower on a retake,
+  keep the comparison focused on the sound the learner practised.
 - Give one listening cue and highlight the target in the phrase. **Play both**
   plays the first and latest clips with 400 ms of silence between them.
   Example speed affects only the model voice. Starting another player or a
@@ -49,7 +54,9 @@ banner and passage in place so the learner can find the word they just read.
   80 on the first take to 80 or above. The fox celebrates a retake only when
   the selected word also crosses 80 with at least a 10-point gain over the
   preceding assessment. These are adjustable feedback rules. Describe score
-  changes without claiming the learner is easier to understand.
+  changes without claiming the learner is easier to understand. After a qualifying
+  gain, show **Your score improved** and offer one other matched, timed word
+  below 80 if available. Wait for the learner to choose it before loading a tip.
 
 ## Mobile and desktop after recording
 

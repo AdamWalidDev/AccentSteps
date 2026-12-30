@@ -1,3 +1,4 @@
+import { soundName, weakestSound } from "./coachingSound.ts"
 import type { WordScore } from "./PassageRecorder"
 
 // Listening prompts for the current American English passages. These describe
@@ -53,10 +54,23 @@ const cues: Record<string, string> = {
 	life: "Listen for the soft airflow of the “f” at the end of “life”.",
 }
 
-export function listeningCue(word: string, original: WordScore) {
+export function listeningCue(word: string, original: WordScore, phoneme = weakestSound(original)) {
+	// A word can contain several practice targets. Prefer the one the learner worked on.
+	if (phoneme === "θ") return `Listen for the soft airflow of “th” in “${word}”. Do you hear a difference?`
+	if (phoneme === "ð") return `Listen for the gentle buzz of “th” in “${word}”.`
+	const name = soundName(phoneme)
+	if (name) {
+		const sounds = original.phonemes ?? []
+		const index = sounds.findIndex(sound => sound?.phoneme === phoneme)
+		const unique = sounds.length > 1 && index >= 0 && index === sounds.findLastIndex(sound => sound?.phoneme === phoneme)
+		const place = unique && index === 0 ? "at the start of" : unique && index === sounds.length - 1 ? "at the end of" : "in"
+		return `Listen for the ${name} sound ${place} “${word}”. Do you hear a difference?`
+	}
+	if (phoneme) return `Listen to “${word}” in both takes. What sounds different?`
+
 	const key = word.toLowerCase()
 	if (Object.hasOwn(cues, key)) return cues[key]
-	const sounds = original.phonemes?.filter(p => Number.isFinite(p.accuracy) && p.accuracy >= 0 && p.accuracy <= 100)
+	const sounds = original.phonemes?.filter(p => Number.isFinite(p?.accuracy) && p.accuracy >= 0 && p.accuracy <= 100)
 	if (sounds?.length > 1) {
 		const weakest = sounds.reduce((a, b) => a.accuracy <= b.accuracy ? a : b)
 		const place = weakest === sounds[0] ? "start" : weakest === sounds.at(-1) ? "end" : "middle"
