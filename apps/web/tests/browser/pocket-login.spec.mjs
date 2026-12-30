@@ -76,6 +76,36 @@ for (const viewport of [{width: 320, height: 640}, {width: 390, height: 844}, {w
     });
 }
 
+test("the login fox stays beside Password when the phone keyboard takes up space", async ({page}) => {
+    await page.setViewportSize({width: 320, height: 640});
+    await mockApi(page);
+    await page.goto("/");
+    const email = page.getByLabel("Email", {exact: true});
+    const password = page.getByLabel("Password", {exact: true});
+    const fox = page.locator(".pocket-stage .coach-fox");
+    await email.fill(beta.email);
+    await expect(fox).toHaveAttribute("data-pose", "tracking");
+
+    // Simulate the space above the keyboard and the browser centring the active field.
+    await page.setViewportSize({width: 320, height: 300});
+    await page.keyboard.press("Tab");
+    await expect(password).toBeFocused();
+    await password.evaluate(field => field.scrollIntoView({block: "center"}));
+    await expect(fox).toHaveAttribute("data-pose", "privacy");
+    await expect(fox).toBeInViewport({ratio: 1});
+    await expect(password).toBeInViewport({ratio: 1});
+    const stage = await page.locator(".pocket-stage").boundingBox();
+    const label = await page.locator('label[for="pocket-password"]').boundingBox();
+    expect(stage.x).toBeGreaterThanOrEqual(label.x + label.width);
+    expect(stage.y + stage.height).toBeLessThanOrEqual((await password.boundingBox()).y);
+
+    await page.setViewportSize({width: 501, height: 800});
+    const desktopStage = await page.locator(".pocket-stage").boundingBox();
+    const title = await page.getByRole("heading", {name: "Welcome back"}).boundingBox();
+    expect(desktopStage.y + desktopStage.height).toBeLessThanOrEqual(title.y);
+    await expect(password).toBeFocused();
+});
+
 test("guest can record and replay locally, with no paid requests", async ({page, context}) => {
     await context.grantPermissions(["microphone"]);
     const calls = await mockApi(page);

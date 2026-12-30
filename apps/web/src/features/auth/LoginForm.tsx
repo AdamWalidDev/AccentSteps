@@ -59,7 +59,7 @@ export default function LoginForm({ initialEmail, checkingSession, sessionError,
     return (
         <PocketCard title="Welcome back" phase={phase}>
             <p className="pocket-intro">Sign in to get pronunciation feedback.</p>
-            <form onSubmit={signIn} onInput={clearFailure} aria-label="Sign in" aria-busy={busy || checkingSession}>
+            <form className="pocket-signin" onSubmit={signIn} onInput={clearFailure} aria-label="Sign in" aria-busy={busy || checkingSession}>
                 <label htmlFor="pocket-email">Email</label>
                 <input id="pocket-email" name="email" type="email" autoComplete="username"
                     defaultValue={initialEmail} placeholder="you@example.com" required disabled={busy || checkingSession} />

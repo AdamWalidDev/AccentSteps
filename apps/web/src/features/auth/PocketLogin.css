@@ -80,6 +80,59 @@
 @media (max-width: 500px) {
     .pocket-login { padding: 0; align-content: start; background: white; }
     .pocket-card { padding: clamp(20px, 5vw, 30px); border-radius: 0; box-shadow: none; }
+
+    /* Share the password label row with the card's fox, keeping the form intact. */
+    @supports (grid-template-rows: subgrid) and selector(:has(*)) {
+        .pocket-card:has(.pocket-signin) {
+            --fox-width: 94px;
+            --fox-inset: 9%;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-areas:
+                "brand" "title" "intro"
+                "email-label" "email"
+                "password-label" "password"
+                "submit" "message";
+            padding-top: 12px;
+        }
+        .pocket-card:has(.pocket-signin) .pocket-header img { width: min(54%, 157px); }
+        .pocket-card:has(.pocket-signin) h1 { margin: 19px 0 4px; font-size: 1.85rem; }
+        .pocket-card:has(.pocket-signin) .pocket-intro { font-size: .85rem; }
+        .pocket-card:has(.pocket-signin) .pocket-stage {
+            grid-area: password-label;
+            place-self: end;
+            width: var(--fox-width);
+            height: auto;
+            margin: 9px var(--fox-inset) 1px 0;
+            border: 0;
+            pointer-events: none;
+        }
+        .pocket-card:has(.pocket-signin) .pocket-stage .coach-fox { position: static; width: 100%; height: auto; }
+        .pocket-card:has(.pocket-signin) [data-pose="tracking"] .fox-open {
+            transform: translate(var(--fox-gaze), -4px);
+        }
+        .pocket-signin {
+            grid-column: 1;
+            grid-row: email-label-start / message-end;
+            grid-template-rows: subgrid;
+        }
+        .pocket-signin .pocket-password input { scroll-margin-block: 80px; }
+        .pocket-signin label { font-size: 1rem; }
+        .pocket-signin label[for="pocket-password"] {
+            align-self: end;
+            margin: 0 calc(var(--fox-width) + var(--fox-inset)) 7px 0;
+            overflow-wrap: anywhere;
+        }
+        .pocket-signin input { min-height: 48px; }
+        .pocket-signin input:focus {
+            outline: 2px solid transparent;
+            border-color: var(--pocket-teal);
+            box-shadow: 0 0 0 1px var(--pocket-teal), 0 0 0 4px #0069641c;
+        }
+        .pocket-signin .pocket-submit { min-height: 49px; margin-top: 19px; font-size: 1.125rem !important; }
+        .pocket-signin .pocket-message { order: 1; min-height: 0; padding: 0; }
+        .pocket-signin .pocket-message p:not(:empty) { margin-top: 8px; }
+    }
 }
 @media (max-width: 350px) {
     .pocket-message { min-height: 72px; }
