@@ -73,3 +73,26 @@ export default defineConfig([
 ])
 
 ```
+
+## Pocket Coach browser regression tests
+
+From `apps/web`:
+
+```sh
+npm ci
+npx playwright install chromium
+npm run test:browser
+```
+
+The tests launch a local Vite server and mock all authentication and paid API
+routes. They exercise keyboard navigation, the 320px, 390px and desktop layouts,
+password concealment, pending/error/success states, reduced motion, admin access,
+invitation setup and guest recording/playback with a simulated microphone.
+No live beta credentials, Azure, OpenAI or backend services are required.
+Set `CHROMIUM_PATH` to an installed Chromium executable if needed.
+
+Pocket Coach is the entry screen for signed-out visitors when authentication
+is configured (development or `VITE_ENABLE_UPLOAD=true`). Local-only builds
+continue directly to the lessons. Browser guest mode never enables paid
+assessment or coaching, including if session restoration finishes after the
+visitor chooses Browse lessons.

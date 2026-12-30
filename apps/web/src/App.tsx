@@ -20,9 +20,10 @@ export default function App() {
 	const [signingOut, setSigningOut] = useState(false)
 	const [invitation, setInvitation] = useState(() => readInvitation(window.location.hash))
 	const [signInEmail, setSignInEmail] = useState('')
+	const [guestMode, setGuestMode] = useState(false)
 	const lessonsScrollY = useRef(0)
 
-	const uploadsEnabled = uploadsConfigured && !signingOut &&
+	const uploadsEnabled = uploadsConfigured && !guestMode && !signingOut &&
 		(user?.isAdmin === true || user?.isBetaTester === true)
 
 	useEffect(() => {
@@ -58,6 +59,7 @@ export default function App() {
 		try {
 			await logout()
 			setUser(null)
+			setGuestMode(false)
 		} catch {
 			setAuthError('Couldn’t sign out. Please try again.')
 		} finally {
@@ -84,9 +86,29 @@ export default function App() {
 					setInvitation(null)
 					setSelectedPassageId(null)
 					setSignInEmail(email)
+					setGuestMode(!email && !user)
 				}}
 			/>
 		)
+	}
+
+	if (uploadsConfigured && !guestMode && !user) {
+		return <LoginForm
+			initialEmail={signInEmail}
+			checkingSession={user === undefined && !authError}
+			sessionError={authError}
+			onLogin={current => {
+				setSignInEmail('')
+				setAuthError('')
+				setGuestMode(false)
+				setUser(current)
+				window.scrollTo(0, 0)
+			}}
+			onBrowse={() => {
+				setGuestMode(true)
+				window.scrollTo(0, 0)
+			}}
+		/>
 	}
 
 	return selectedPassageId !== null
@@ -105,16 +127,16 @@ export default function App() {
 				onStartPractice={handleStartPractice}
 			>
 				{authError && <p role="alert">{authError}</p>}
-				{user === null && (
-					<details className="beta-login" open={!!signInEmail}>
-						<summary>Beta tester sign in</summary>
-						<LoginForm initialEmail={signInEmail} onLogin={current => {
-							setSignInEmail('')
-							setUser(current)
-						}} />
-					</details>
+				{uploadsConfigured && guestMode && (
+					<div className="account-bar guest-account">
+						<p>Guest practice: recordings stay in your browser.</p>
+						<button type="button" onClick={() => {
+							setGuestMode(false)
+							window.scrollTo(0, 0)
+						}}>{user ? "Continue to account" : "Sign in"}</button>
+					</div>
 				)}
-				{user && (
+				{user && !guestMode && (
 					<div className="account-bar">
 						<span role="status">{user.email ? `Signed in as ${user.email}` : 'Signed in'}</span>{' '}
 						<button type="button" onClick={signOut} disabled={signingOut}>
@@ -126,3 +148,4 @@ export default function App() {
 			</LessonSelectionPage>
 		)
 }
+

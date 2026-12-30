@@ -1,16 +1,19 @@
-import { useId, type Ref } from "react"
+import { useId, type Ref, type CSSProperties } from "react"
 import "./CoachFox.css"
 
 type FoxProps = {
-    pose: "ready" | "listening" | "thinking" | "coaching" | "celebrating" | "resting"
+    pose: "ready" | "listening" | "thinking" | "coaching" | "celebrating" | "resting" | "tracking" | "privacy"
     ref?: Ref<SVGSVGElement>
+    pocket?: boolean
+    gaze?: number
 }
 
-export default function CoachFox({ pose, ref }: FoxProps) {
+export default function CoachFox({ pose, ref, pocket = false, gaze = 0 }: FoxProps) {
     // The outgoing feedback and the live recorder can overlap during a retake.
     const id = useId()
     return (
-        <svg ref={ref} className="coach-fox" data-pose={pose} viewBox="0 0 216 218" aria-hidden="true">
+        <svg ref={ref} className="coach-fox" data-pose={pose} data-pocket={pocket || undefined} viewBox={pocket ? "0 0 216 160" : "0 0 216 218"}
+            style={pocket ? { "--fox-gaze": `${gaze}px` } as CSSProperties : undefined} aria-hidden="true">
             <defs>
                 <linearGradient id={`${id}-fur`} x1="0.3" x2="0.65" y1="0" y2="1">
                     <stop stopColor="#ffa420" /><stop offset=".46" stopColor="#ff7614" /><stop offset="1" stopColor="#ec470a" />
@@ -113,6 +116,20 @@ export default function CoachFox({ pose, ref }: FoxProps) {
                         <path d="M177 139Q182 131 203 132Q213 138 201 143L196 144Q198 155 183 155Q174 151 177 139Z" fill="#652838" />
                         <path d="M186 137L200 136" fill="none" stroke="#a75448" strokeWidth="3" strokeLinecap="round" />
                     </g>
+                    {pocket && (
+                        <g className="fox-pocket-paws">
+                            <g className="fox-pocket-left">
+                                <path d="M62 145Q59 164 83 180" stroke={`url(#${id}-paw)`} strokeWidth="17" strokeLinecap="round" fill="none" />
+                                <ellipse cx="62" cy="144" rx="17" ry="15" fill="#652838" />
+                                <path d="M56 151l1-5m8 6 1-6" stroke="#391424" strokeWidth="2.4" strokeLinecap="round" />
+                            </g>
+                            <g className="fox-pocket-right">
+                                <path d="M150 145Q153 164 129 180" stroke={`url(#${id}-paw)`} strokeWidth="17" strokeLinecap="round" fill="none" />
+                                <ellipse cx="150" cy="144" rx="17" ry="15" fill="#652838" />
+                                <path d="M144 151l1-5m8 6 1-6" stroke="#391424" strokeWidth="2.4" strokeLinecap="round" />
+                            </g>
+                        </g>
+                    )}
                     <g className="fox-thought">
                         <path d="M136 152Q148 172 114 142" stroke={`url(#${id}-paw)`} strokeWidth="18" strokeLinecap="round" fill="none" />
                         <path d="M105 132C99 129 97 120 107 121L121 129C136 139 121 158 110 149Q95 143 105 132Z" fill="#652838" />
@@ -123,3 +140,4 @@ export default function CoachFox({ pose, ref }: FoxProps) {
         </svg>
     )
 }
+
