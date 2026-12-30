@@ -1,0 +1,255 @@
+@media (min-width: 800px) {
+  .lesson-selection-page {
+    --lesson-inset: max(clamp(20px, 2.5vw, 36px), var(--page-gutter));
+    --lesson-gap: clamp(14px, 1.8vw, 26px);
+  }
+
+  .lesson-selection-header {
+    gap: 10px;
+    font-size: .875rem;
+    font-weight: 600;
+  }
+
+  .lesson-selection-header .lesson-accent-indicator {
+    width: 24px;
+    height: 16px;
+    margin-left: auto;
+  }
+
+  .lesson-selection {
+    row-gap: 16px;
+    padding-block: 14px 28px;
+  }
+
+  .lesson-selection > .account-bar {
+    grid-row: 1;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #ebe2d9;
+    font-size: .875rem;
+    color: #475569;
+  }
+
+  .lesson-selection .account-bar:has(.practice-notice) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 16px;
+  }
+
+  .lesson-selection .account-bar:has(.practice-notice) > button {
+    grid-area: 1 / 2 / 3;
+  }
+
+  .lesson-selection .practice-notice {
+    font-size: .8125rem;
+  }
+
+  .lesson-selection .lesson-intro {
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 4px 16px;
+    margin: 0;
+  }
+
+  .lesson-selection .lesson-eyebrow {
+    align-self: end;
+    letter-spacing: .065em;
+  }
+
+  .lesson-selection .lesson-intro > h1 {
+    grid-column: 1;
+    align-self: start;
+    font-size: clamp(32px, 4.1vw, 49px);
+    letter-spacing: -.043em;
+  }
+
+  .lesson-intro .coach-fox {
+    grid-area: 1 / 3 / 3;
+    width: clamp(76px, 9.3vw, 96px);
+  }
+
+  .lesson-intro .lesson-greeting {
+    grid-area: 1 / 2 / 3;
+    position: relative;
+    padding: .75em 1.25em;
+    border: 1px solid #e2dacf;
+    border-radius: 16px;
+    background: white;
+    box-shadow: 0 2px 0 #ebd5be;
+    font-size: .875rem;
+    font-weight: 600;
+  }
+
+  .lesson-greeting::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 6px);
+    right: -7px;
+    width: 12px;
+    height: 12px;
+    transform: rotate(45deg);
+    background: white;
+    border: solid #e2dacf;
+    border-width: 1px 1px 0 0;
+  }
+
+  .lesson-selection .difficulty-filters {
+    gap: clamp(8px, 1.2vw, 16px);
+    margin-bottom: 6px;
+  }
+
+  .difficulty-filters > button[aria-pressed="false"]:hover {
+    background: #fff0df;
+    border-color: #c73b06;
+  }
+
+  .lesson-selection > .passages {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--lesson-gap);
+  }
+
+  .lesson-selection .lesson-card {
+    --card-padding: var(--lesson-gap);
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr auto;
+    overflow: clip;
+    padding: 0;
+    background: white;
+    border: 1px solid #e2dacf;
+    border-radius: 20px;
+    box-shadow: 0 4px 11px #27180409;
+  }
+
+  .lesson-selection .lesson-card:first-child {
+    background: #fff0df;
+    border-color: #f2c99e;
+  }
+
+  .lesson-selection .lesson-card-image {
+    aspect-ratio: 1.86;
+    object-position: right center;
+    border-radius: 0;
+  }
+
+  .lesson-featured {
+    position: absolute;
+    inset: 14px auto auto 14px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: white;
+    border-radius: 99px;
+    box-shadow: 0 1px 7px #27180418;
+    font-size: .75rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .lesson-featured svg { color: #e64b04; }
+
+  .lesson-card-meta {
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+    gap: .5em;
+    margin: var(--card-padding) var(--card-padding) 0;
+    font-size: clamp(.75rem, 1.35vw, .875rem);
+    font-weight: 500;
+    line-height: 1.4;
+    color: #475569;
+  }
+
+  .lesson-level {
+    font-weight: 700;
+    color: #09152b;
+  }
+
+  .lesson-card h2 {
+    margin: .42em var(--card-padding) .34em;
+    font-size: clamp(20px, 2.37vw, 29px);
+    font-weight: 720;
+    letter-spacing: -.032em;
+    line-height: 1.22;
+    color: inherit;
+  }
+
+  .lesson-card .lesson-preview {
+    align-self: start;
+    margin: 0 var(--card-padding) 1.2em;
+    color: #354054;
+    font-size: clamp(.875rem, 1.5vw, 1rem);
+  }
+
+  .lesson-selection .practise-passage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .7em;
+    margin: 0 var(--card-padding) var(--card-padding);
+    width: auto;
+    padding: 10px;
+    font-size: clamp(.875rem, 1.56vw, 1rem);
+    border: 1px solid #09152b;
+    background: white;
+  }
+
+  .lesson-card .practise-passage:hover {
+    background: #09152b;
+    color: white;
+  }
+
+  .lesson-card:first-child .practise-passage {
+    background: linear-gradient(105deg, #ff6905, #f24704);
+    border-color: transparent;
+    color: white;
+  }
+
+  .lesson-card:first-child .practise-passage:hover {
+    background: #c73b06;
+  }
+
+  /* Give a single match the full row and show the whole passage. */
+  .lesson-card:only-child {
+    --card-padding: clamp(24px, 3.2vw, 43px);
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto;
+  }
+
+  .lesson-card:only-child .lesson-card-image {
+    grid-area: 1 / 1 / -1 / 2;
+    height: 100%;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+
+  .lesson-card:only-child .lesson-card-meta { grid-row: 1; }
+  .lesson-card:only-child h2 { font-size: clamp(24px, 3.1vw, 39px); }
+  .lesson-card:only-child .lesson-preview { display: block; }
+}
+
+@media (min-width: 800px) and (height < 860px) {
+  .lesson-selection {
+    row-gap: 10px;
+    padding-block: 8px 16px;
+  }
+
+  .lesson-intro .coach-fox { width: 76px; }
+  .lesson-card:not(:only-child) { --card-padding: 16px; }
+  .lesson-card:not(:only-child) .lesson-card-image { max-height: 25vh; }
+}
+
+@media (min-width: 800px) and (height < 710px) {
+  .lesson-selection-header { padding-block: 8px; }
+  .lesson-selection { padding-bottom: 8px; }
+  .lesson-selection .lesson-intro > h1 { font-size: 34px; }
+  .lesson-intro .coach-fox { width: 62px; }
+  .lesson-selection .difficulty-filters { margin: 0; }
+  .lesson-card:not(:only-child) h2 { font-size: clamp(20px, 2.37vw, 24px); }
+  .lesson-card:not(:only-child) .lesson-preview {
+    font-size: .875rem;
+    margin-bottom: .75em;
+  }
+}
