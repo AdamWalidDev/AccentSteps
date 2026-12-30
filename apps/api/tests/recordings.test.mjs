@@ -4,9 +4,8 @@ import { once } from "node:events"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { createServer, request } from "node:http"
 import { join, resolve } from "node:path"
-import { randomUUID } from "node:crypto"
 import test from "node:test"
-import { browser, startApi } from "./testApi.mjs"
+import { browser, signInTester, startApi } from "./testApi.mjs"
 
 const api = resolve(import.meta.dirname, "../src/AccentSteps.Api")
 const executable = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg"
@@ -25,15 +24,6 @@ function recordingBody(bytes, passage, type = "audio/webm;codecs=opus") {
     body.append("audio", new Blob([bytes], { type }), "recording")
     body.append("passage", passage)
     return body
-}
-
-async function signInTester(url, owner, email, cookies) {
-    const account = browser(url, cookies)
-    const password = "Beta!2" + randomUUID()
-    const invite = await (await owner("/admin/beta-testers", { email })).json()
-    assert.equal((await account("/auth/invitations/accept", { invite, password })).status, 204)
-    assert.equal((await account("/auth/login", { email, password })).status, 200)
-    return account
 }
 
 test("POST /recordings enforces size and duration before charging quota and cleans up audio", { timeout: 120000 }, async t => {

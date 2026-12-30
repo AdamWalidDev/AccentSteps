@@ -230,6 +230,7 @@ app.MapAuthEndpoints();
 app.MapAdminEndpoints();
 app.MapRecordingsEndpoints();
 app.MapFeedbackEndpoints();
+app.MapPracticeActivityEndpoints();
 
 app.MapHealthChecks("/health");
 

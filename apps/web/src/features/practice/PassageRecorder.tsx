@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import "./PracticePage.css"
 import CoachFox from "./CoachFox"
 import RecorderControl, { MicrophoneIcon } from "./RecorderControl"
 import Waveform from "./Waveform"
 import { maxRecordingSeconds, prefetchToken, requestAssessment, startRecording } from "./recording"
+import { PracticeActivity } from "./practiceActivity"
 import type { RetakeOrigin } from "./retake"
 import type { WordTiming } from "./wordAudio"
 
@@ -41,6 +42,7 @@ function formatTime(seconds: number, showTenths: boolean): string {
 export default function PassageRecorder({
     passage, status, uploadsEnabled, hasFeedback, selectAudio, onTakeStart, onStatusChange, onWordScores, children,
 }: PassageRecorderProps) {
+    const count = useContext(PracticeActivity)
     const recorderRef = useRef<ReturnType<typeof startRecording> | null>(null)
     const captureRef = useRef<AbortController | null>(null)
     const assessmentRef = useRef<AbortController | null>(null)
@@ -111,6 +113,7 @@ export default function PassageRecorder({
                 onStatusChange("idle")
             })
             if (uploadsEnabled) pendingToken = prefetchToken(capture.signal)
+            void count?.(audioBlob ? "retake" : "record", pendingToken)
             // Measure only after permission succeeds, before removing playback and feedback.
             const button = againRef.current?.getBoundingClientRect()
             setRetake(button ? { button, scrollY: window.scrollY } : null)
@@ -319,6 +322,9 @@ export default function PassageRecorder({
                                         pronunciation. For coaching tips, OpenAI receives a word and its target sound.</p>
                                     <p>Our server deletes temporary audio after processing. Your playback copy stays in this
                                         browser. We keep daily usage counts with your account.</p>
+                                    {count && <p>We use daily counts of recording starts (including cancelled takes),
+                                        example plays and comparisons to see how often people return. Admins see
+                                        group totals for the last 30 days.</p>}
                                     <p>To practise without uploading, sign out on the lessons page. If the timer stops your
                                         recording, it stays local. For data questions or deletion, reply to your invitation email.</p>
                                 </details>

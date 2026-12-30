@@ -84,3 +84,12 @@ export function browser(url, cookies = new Map(), defaults = {}) {
     }
     return request
 }
+
+export async function signInTester(url, owner, email, cookies) {
+    const account = browser(url, cookies)
+    const password = "Beta!2" + randomUUID()
+    const invite = await (await owner("/admin/beta-testers", { email })).json()
+    assert.equal((await account("/auth/invitations/accept", { invite, password })).status, 204)
+    assert.equal((await account("/auth/login", { email, password })).status, 200)
+    return account
+}

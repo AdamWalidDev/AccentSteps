@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { getCurrentUser, logout, type CurrentUser } from './features/auth/auth'
 import LoginForm from './features/auth/LoginForm'
 import InviteBetaTester from './features/auth/InviteBetaTester'
@@ -8,6 +8,8 @@ import './features/auth/Invitations.css'
 import './App.css'
 import LessonSelectionPage from './features/practice/Lessons/LessonSelectionPage'
 import PracticePage from './features/practice/PracticePage'
+import { PracticeActivity, createPracticeCounter } from './features/practice/practiceActivity'
+import PracticeSummary from './features/practice/PracticeSummary'
 import type { Passage } from './features/practice/passage'
 
 const uploadsConfigured = import.meta.env.DEV || import.meta.env.VITE_ENABLE_UPLOAD === 'true'
@@ -35,6 +37,9 @@ export default function App() {
 
 	const uploadsEnabled = uploadsConfigured && !guestMode && !signingOut &&
 		(user?.isAdmin === true || user?.isBetaTester === true)
+	const countPractice = useMemo(() =>
+		uploadsEnabled && user?.isBetaTester && !user.isAdmin ? createPracticeCounter() : null,
+		[uploadsEnabled, user])
 
 	useEffect(() => {
 		function openInvitation() {
@@ -147,12 +152,14 @@ export default function App() {
 
 	return selectedPassageId !== null
 		? (
-			<PracticePage
-				key={selectedPassageId}
-				initialPassageId={selectedPassageId}
-				uploadsEnabled={uploadsEnabled}
-				onBack={() => setSelectedPassageId(null)}
-			/>
+			<PracticeActivity.Provider value={countPractice}>
+				<PracticePage
+					key={selectedPassageId}
+					initialPassageId={selectedPassageId}
+					uploadsEnabled={uploadsEnabled}
+					onBack={() => setSelectedPassageId(null)}
+				/>
+			</PracticeActivity.Provider>
 		)
 		: (
 			<LessonSelectionPage
@@ -176,7 +183,14 @@ export default function App() {
 						<button type="button" onClick={signOut} disabled={signingOut}>
 							{signingOut ? 'Signing out…' : 'Sign out'}
 						</button>
+						{user.isAdmin && !signingOut && <PracticeSummary />}
 						{user.isAdmin && !signingOut && <InviteBetaTester />}
+						{countPractice && (
+							<p className="practice-notice">
+								We keep daily counts of recording starts, example plays and comparisons
+								on your beta account. These counts contain no audio.
+							</p>
+						)}
 					</div>
 				)}
 			</LessonSelectionPage>

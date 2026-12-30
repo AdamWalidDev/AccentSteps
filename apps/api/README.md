@@ -149,14 +149,41 @@ invalid scores or no phonemes use none. Once the allowance runs out,
 `POST /feedback` returns HTTP 429 before calling OpenAI. Playback and existing
 tips remain available.
 
-## Offline upload and feedback tests
+## Beta practice analytics
+
+Open **Practice analytics** on the lesson page as an admin. The summary shows
+totals and distinct testers for today and the previous 29 UTC days. Only
+signed-in beta testers with uploads enabled contribute. Admin and guest
+practice, page views, sign-ins and reloading lessons contribute nothing.
+
+- A recording start counts once the microphone starts, including takes later
+  cancelled or timed out. **Record again** is also counted as a retake.
+- **Play both** counts once when playback starts. Listening to individual
+  takes adds nothing. Examples include passage, word and phrase playback.
+  Resuming a paused passage continues the same play.
+- Each active UTC day per account is one session. Every active day after
+  that tester's first day in this window counts as a return session.
+
+`POST /practice-activity` accepts a single action name in a JSON object,
+such as `{"action":"comparison"}`, with the existing antiforgery header.
+Requests are best effort. A failure can cause an undercount and never
+consumes an assessment or coaching allowance.
+
+The `AddDailyPracticeActivity` migration creates a separate table with the
+account ID, UTC date and four counters. The analytics path receives no
+recordings, passage text, scores or clip timings. There is no event log or
+browser identifier. A successful write removes rows older than the window,
+and deleting an account removes its counters. `GET /admin/practice-activity`
+returns only group totals, even if expired rows still await cleanup.
+
+## Offline upload, feedback and analytics tests
 
 Use Node.js 24, FFmpeg and Docker with the `postgres:17-alpine` image installed.
 Restore the project’s EF tools, then run these commands from the repository root.
 
 ```sh
 dotnet build apps/api/src/AccentSteps.Api -c Release
-node --test apps/api/tests/recordings.test.mjs apps/api/tests/proxies.test.mjs
+node --test apps/api/tests/recordings.test.mjs apps/api/tests/proxies.test.mjs apps/api/tests/practiceActivity.test.mjs
 ```
 
 The test uses a generated WebM tone, a temporary folder and disabled speech
@@ -177,7 +204,7 @@ and choose **Replace link**. This invalidates the first link.
 The link uses the website’s current origin. A localhost link works only on
 your computer. For remote testers, open the deployed HTTPS website with
 `VITE_ENABLE_UPLOAD=true` set at build time. Route `/admin`, `/auth`,
-`/antiforgery-token`, `/recordings` and `/feedback` to the same API.
+`/antiforgery-token`, `/recordings`, `/feedback` and `/practice-activity` to the same API.
 Keep the API’s ASP.NET Core Data Protection keys across restarts.
 
 `POST /admin/beta-testers` creates the invited account. It requires the Admin
