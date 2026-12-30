@@ -4,7 +4,7 @@ import { decodeAudio, wordSamples, wordWav, type WordTiming } from "./wordAudio"
 import { waveformBars } from "./waveformBars"
 
 // Keep each recording decoded as the learner moves between highlighted words.
-function useDecodedAudio(source?: Blob | string) {
+export function useDecodedAudio(source?: Blob | string) {
     const [audio, setAudio] = useState<AudioBuffer | null>()
 
     useEffect(() => {

@@ -1,12 +1,13 @@
 .main-content {
     --practice-gap: 24px;
+    --practice-inset: max(16px, var(--page-gutter));
     --practice-paper: #fcf7f0;
     isolation: isolate;
     display: flex;
     flex-direction: column;
     flex: 1;
     gap: var(--practice-gap);
-    padding: 0 16px 24px;
+    padding: 0 var(--practice-inset) 24px;
     background: var(--practice-paper);
     color: #0b132b;
 }
@@ -414,8 +415,8 @@ html:has(.discard-dialog[open]) {
     position: relative;
     box-sizing: border-box;
     min-height: calc(var(--scene-height) - 6px);
-    margin: 0 -16px calc(-1 * var(--practice-gap));
-    padding: clamp(12px, 4vw, 38px) clamp(20px, 3vw, 36px) 16px;
+    margin: 0 calc(-1 * var(--practice-inset)) calc(-1 * var(--practice-gap));
+    padding: clamp(12px, 4vw, 38px) max(clamp(20px, 3vw, 36px), var(--page-gutter)) 16px;
     color: #0b132b;
     text-align: left;
 }
@@ -584,8 +585,8 @@ html:has(.discard-dialog[open]) {
     align-items: center;
     gap: 14px;
     background: white;
-    padding: 4px 16px;
-    margin: 0 -16px calc(-1 * var(--practice-gap));
+    padding: 4px var(--practice-inset);
+    margin: 0 calc(-1 * var(--practice-inset)) calc(-1 * var(--practice-gap));
 }
 
 .practice-header img:first-child {
@@ -846,20 +847,6 @@ html:has(.discard-dialog[open]) {
 
     .word-waveform {
         height: 28px;
-    }
-}
-
-@media (min-width: 800px) {
-    .main-content:has(.focus-word-card:not([inert])) {
-        display: grid;
-        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-        align-content: start;
-        align-items: start;
-    }
-
-    .practice-header,
-    .lesson-banner {
-        grid-column: 1 / -1;
     }
 }
 

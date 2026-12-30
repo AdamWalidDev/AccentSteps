@@ -51,15 +51,22 @@
 }
 
 #root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
+  --page-gutter: 0px;
   text-align: center;
   border-inline: 1px solid var(--border);
   min-height: 100svh;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+}
+
+/* Keep the header and background full width. Centre up to 1440px of content. */
+@media (width > 1126px) {
+  #root {
+    container-type: inline-size;
+    border-inline: none;
+    --page-gutter: max(0px, (100cqi - 1440px) / 2);
+  }
 }
 
 body {

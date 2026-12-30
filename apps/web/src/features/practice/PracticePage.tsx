@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import ExampleAudio from "./ExampleAudio"
 import CoachFox from "./CoachFox"
 import LessonArtwork from "./LessonArtwork"
@@ -9,6 +9,14 @@ import { comparisonClips } from "./comparisonClips"
 import { listeningCue } from "./listeningCue"
 import { passages } from "./passage"
 import PassageRecorder, { type RecorderStatus, type WordScore } from "./PassageRecorder"
+import "./DesktopPractice.css"
+
+const desktop = window.matchMedia("(min-width: 800px)")
+
+function subscribeToLayout(update: () => void) {
+	desktop.addEventListener("change", update)
+	return () => desktop.removeEventListener("change", update)
+}
 
 type PracticePageProps = {
 	uploadsEnabled: boolean
@@ -31,6 +39,8 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 	const [review, setReview] = useState<Review>()
 	const [exitTop, setExitTop] = useState<number>()
 	const showReview = status !== "recording" && status !== "analysing"
+	const wide = useSyncExternalStore(subscribeToLayout, () => desktop.matches)
+	const hasFeedback = showReview && !!review
 	const [focusIndex, setFocusIndex] = useState(-1)
 	const [feedbackByIndex, setFeedbackByIndex] = useState<Partial<Record<number, FeedbackResult>>>({})
 	const feedbackController = useRef<AbortController | null>(null)
@@ -164,7 +174,8 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 		<main className="main-content">
 			<header className="practice-header">
 				<img src="/images/accentsteps-wordmark.svg" alt="AccentSteps" />
-				<img src="/images/us-flag.svg" width="24" height="16" alt="American English" />
+				<img src="/images/us-flag.svg" width="24" height="16" alt={wide ? "" : "American English"} />
+				{wide && <span className="accent-name">American English</span>}
 				<button
 					type="button"
 					className="back-to-lessons"
@@ -216,13 +227,22 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 				</dialog>
 			)}
 
-			<div className="practice-column">
+			<div className={wide && !hasFeedback ? "practice-pair" : "practice-column"}>
 				<section className="practice-card">
 					<header className="passage-heading">
-						<h2 className="practice-card-title">Reading passage</h2>
+						<h2 className="practice-card-title">
+							{wide && (
+								<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+									strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+									<path d="M12 6C9 4 5 4 2 4.7v15C5 19 9 19 12 21c3-2 7-2 10-1.3v-15C19 4 15 4 12 6v15" />
+								</svg>
+							)}
+							Reading passage
+						</h2>
 						<ExampleAudio
 							key={passage.id}
 							src={passage.audio}
+							expanded={wide && !hasFeedback}
 							slow={slowExamples}
 							onSlowChange={setSlowExamples}
 							disabled={status === "starting" || status === "recording"}
@@ -256,7 +276,7 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 				</section>
 				<PassageRecorder
 					key={passageIndex}
-					hasFeedback={showReview && !!review}
+					hasFeedback={hasFeedback}
 					passage={passage.text}
 					uploadsEnabled={uploadsEnabled}
 					status={status}

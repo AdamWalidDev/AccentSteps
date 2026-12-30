@@ -1,18 +1,32 @@
-import { useRef, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import ExampleSpeed, { type ExampleSpeedProps } from "./ExampleSpeed"
+import { useDecodedAudio } from "./useClip"
 import { usePlaybackRate } from "./usePlaybackRate"
+import { WaveformGraphic } from "./Waveform"
+import { waveformBars } from "./waveformBars"
 
 type ExampleAudioProps = ExampleSpeedProps & {
     src: string
+    expanded: boolean
     disabled: boolean
     selectAudio: (audio: HTMLAudioElement) => void
 }
 
-export default function ExampleAudio({ src, disabled, selectAudio, slow, onSlowChange }: ExampleAudioProps) {
+function clock(seconds: number) {
+    return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`
+}
+
+export default function ExampleAudio({ src, expanded, disabled, selectAudio, slow, onSlowChange }: ExampleAudioProps) {
     const audioRef = useRef<HTMLAudioElement>(null)
     usePlaybackRate(audioRef, slow)
     const [playing, setPlaying] = useState(false)
     const [failed, setFailed] = useState(false)
+    const [elapsed, setElapsed] = useState(0)
+    const [mediaDuration, setMediaDuration] = useState(0)
+    // Keep mobile playback on demand. Only the large desktop player needs samples.
+    const decoded = useDecodedAudio(expanded ? src : undefined)
+    const bars = useMemo(() => decoded ? waveformBars(decoded.getChannelData(0), 60) : [], [decoded])
+    const duration = mediaDuration || decoded?.duration || 0
 
     async function toggleExample() {
         const audio = audioRef.current
@@ -37,24 +51,47 @@ export default function ExampleAudio({ src, disabled, selectAudio, slow, onSlowC
     }
 
     return (
-        <div className="example-controls">
+        <div className={expanded ? "example-controls expanded" : "example-controls"}>
+            {expanded && <h3>Listen to example</h3>}
             <button type="button" className="listen-example" data-playing={playing} onClick={toggleExample}
                 disabled={disabled} aria-label={playing ? "Pause example" : "Listen to example"}>
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                     strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     {playing ? (
                         <path d="M8 5v14M16 5v14" strokeWidth="4" />
+                    ) : expanded ? (
+                        <path d="M7 4L20 12L7 20Z" fill="currentColor" stroke="none" />
                     ) : (
                         <path d="M11 4 5 9H2v6h3l6 5z M15 9a4 4 0 0 1 0 6 M18 5a9 9 0 0 1 0 14" />
                     )}
                 </svg>
-                {playing ? "Pause" : "Example"}
+                {!expanded && (playing ? "Pause" : "Example")}
             </button>
             <ExampleSpeed slow={slow} onSlowChange={onSlowChange} disabled={disabled} />
+            {expanded && (
+                <>
+                    <div className="recording-waveform">
+                        <WaveformGraphic bars={bars} progress={duration ? elapsed / duration : 0} color="#184a7b" />
+                        <input type="range" min="0" max={duration} value={elapsed} step="0.1"
+                            aria-label="Seek in the example" aria-valuetext={`${clock(elapsed)} of ${clock(duration)}`}
+                            disabled={disabled || !duration}
+                            onChange={event => {
+                                const time = event.currentTarget.valueAsNumber
+                                if (audioRef.current) audioRef.current.currentTime = time
+                                setElapsed(time)
+                            }} />
+                    </div>
+                    <span className="example-time">{clock(elapsed)} / {duration ? clock(duration) : "--:--"}</span>
+                </>
+            )}
             <audio
                 ref={audioRef}
                 src={src}
                 preload="none"
+                onTimeUpdate={expanded ? event => setElapsed(event.currentTarget.currentTime) : undefined}
+                onDurationChange={expanded ? event => {
+                    if (Number.isFinite(event.currentTarget.duration)) setMediaDuration(event.currentTarget.duration)
+                } : undefined}
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
                 onEnded={() => setPlaying(false)}

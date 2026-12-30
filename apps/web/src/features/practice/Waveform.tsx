@@ -33,6 +33,14 @@ export default function Waveform({ audioBlob, progress, onDuration }: WaveformPr
         }
     }, [audioBlob, onDuration])
 
+    return <WaveformGraphic bars={bars} progress={progress} />
+}
+
+export function WaveformGraphic({ bars, progress, color = "#c8c8d0" }: {
+    bars: number[]
+    progress: number
+    color?: string
+}) {
     return (
         <svg aria-hidden="true" width="100%" height="40" viewBox="0 0 600 40" preserveAspectRatio="none">
             {bars.map((height, index) => (
@@ -42,7 +50,7 @@ export default function Waveform({ audioBlob, progress, onDuration }: WaveformPr
                     y={(40 - height) / 2}
                     width="4"
                     height={height}
-                    fill={index < progress * bars.length ? "#f34708" : "#c8c8d0"}
+                    fill={index < progress * bars.length ? "#f34708" : color}
                     rx={2}
                 />
             ))}
