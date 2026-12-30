@@ -48,7 +48,7 @@ export async function startApi(t, { root = api, ffmpeg, openAIEndpoint } = {}) {
     return { ...await launch(), admin, launch, scalar }
 }
 
-async function launchServer(t, root, env) {
+export async function launchServer(t, root, env) {
     const server = spawn("dotnet", [dll, "--urls", "http://127.0.0.1:0", "--contentRoot", root], {
         cwd: api, env, windowsHide: true, stdio: ["ignore", "pipe", "inherit"],
     })
@@ -63,9 +63,9 @@ async function launchServer(t, root, env) {
     throw new Error("The API exited before listening")
 }
 
-export function browser(url, cookies = new Map()) {
+export function browser(url, cookies = new Map(), defaults = {}) {
     async function request(path, data, csrf = true) {
-        const headers = {}
+        const headers = { ...defaults }
         if (data) {
             if (!(data instanceof FormData)) headers["Content-Type"] = "application/json"
             if (csrf) {

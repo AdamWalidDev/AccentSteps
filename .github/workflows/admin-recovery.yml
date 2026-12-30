@@ -1,0 +1,29 @@
+name: Test admin recovery
+on:
+  pull_request:
+    paths:
+      - 'apps/api/src/AccentSteps.Api/**'
+      - 'apps/api/tests/adminRecovery.test.mjs'
+      - 'apps/api/tests/testApi.mjs'
+      - '.github/workflows/admin-recovery.yml'
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: dotnet tool restore
+        working-directory: apps/api/src/AccentSteps.Api
+      - run: dotnet build apps/api/src/AccentSteps.Api -c Release
+      - run: docker pull postgres:17-alpine
+      - run: node --test apps/api/tests/adminRecovery.test.mjs

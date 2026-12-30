@@ -31,7 +31,10 @@ internal static class BetaDeployment
 
 		var users = services.GetRequiredService<UserManager<IdentityUser>>();
 		if ((await users.GetUsersInRoleAsync("Admin")).Count != 0)
+		{
+			await AdminRecovery.ApplyAsync(app, users, db);
 			return;
+		}
 
 		// First setup only. Never promote an existing user or replace a password.
 		var email = Required(app.Configuration, "Beta:AdminEmail").Trim();
