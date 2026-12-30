@@ -5,7 +5,7 @@ test.use({hasTouch: true});
 const beta = {email: "tester@example.invalid", isAdmin: false, isBetaTester: true};
 const word = {word: "rainy", accuracy: 61, startMs: 30, durationMs: 260, phonemes: [{phoneme: "r", accuracy: 56}]};
 
-async function practice(page, {guest = false, tipReady} = {}) {
+async function practice(page, {guest = false, tipReady, lesson = "A rainy day", takes = []} = {}) {
     const calls = [];
     await page.context().grantPermissions(["microphone"]);
     await page.addInitScript(() => {
@@ -20,7 +20,7 @@ async function practice(page, {guest = false, tipReady} = {}) {
     await page.route("**/antiforgery-token", route => route.fulfill({json: {token: "test-token"}}));
     await page.route("**/recordings", route => {
         calls.push("recording");
-        return route.fulfill({json: {message: "Checked", assessment: {words: [word]}}});
+        return route.fulfill({json: {message: "Checked", assessment: {words: takes.shift() ?? [word]}}});
     });
     await page.route("**/feedback", async route => {
         calls.push("tip");
@@ -29,14 +29,14 @@ async function practice(page, {guest = false, tipReady} = {}) {
     });
     await page.goto("/");
     if (guest) await page.getByRole("button", {name: "Browse lessons"}).click();
-    await page.getByRole("button", {name: /Practise passage: A rainy day/}).click();
+    await page.getByRole("button", {name: `Practise passage: ${lesson}`}).click();
     return calls;
 }
 
 const button = (page, name) => page.getByRole("button", {name, exact: true});
 
-async function submitTake(page) {
-    await button(page, "Start recording").click();
+async function submitTake(page, start = "Start recording") {
+    await button(page, start).click();
     await expect(button(page, "Stop recording")).toBeVisible();
     // Give the fake microphone enough samples for the complete word clip.
     await page.waitForTimeout(750);
@@ -152,4 +152,101 @@ test("a late mobile coaching tip does not pull the reader back down", async ({pa
     release();
     await expect(page.getByText("Start slowly, then blend the sounds together.")).toBeVisible();
     expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
+function hike(accuracy, step, other = 95) {
+    return ["challenging", "broke", "through", "the", "clouds"].map((word, i) => ({
+        word, startMs: i * step, durationMs: step - 10,
+        accuracy: word === "through" ? accuracy : word === "challenging" ? other : 92,
+        phonemes: [{phoneme: word === "through" ? "θ" : "tʃ", accuracy: 61}],
+    }));
+}
+
+test("the practised phrase plays first and latest, survives a third take and clears on navigation", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const calls = await practice(page, {
+        lesson: "The mountain hike",
+        takes: [hike(60, 90), hike(90, 110, 54), hike(88, 100, 54), [word]],
+    });
+    await submitTake(page);
+    const feedback = page.locator("#coach-feedback");
+    const fox = feedback.locator(".coach-fox");
+    await expect(feedback.locator(".feedback-word")).toHaveText("through");
+    await submitTake(page, "Record again");
+    const both = button(page, "Play both");
+    await expect(both).toBeEnabled();
+    await expect(feedback.locator(".comparison-phrase")).toHaveText("broke through the clouds");
+    await expect(feedback.locator("mark")).toHaveText("through");
+    await expect(feedback.locator(".listening-cue")).toContainText("airflow");
+    await expect(feedback.locator(".focus-word-accuracy")).toHaveText("60% → 90% accuracy");
+    await expect(fox).toHaveAttribute("data-pose", "celebrating");
+    await expect(page.locator(".improved-word")).toHaveAttribute("aria-pressed", "true");
+    const players = page.locator(".word-player audio");
+    const joined = page.locator(".play-both-row audio");
+    const duration = locator => expect.poll(() => locator.evaluate(a => a.duration));
+    await duration(players.first()).toBeCloseTo(0.35, 2);
+    await duration(players.nth(1)).toBeCloseTo(0.43, 2);
+    await duration(players.last()).toBeCloseTo(1.305, 2);
+    await duration(joined).toBeCloseTo(1.18, 2);
+    await both.click();
+    await expect(button(page, "Stop both")).toBeVisible();
+    await expect(feedback.locator(".word-player").first().locator("use")).toHaveAttribute("style", /clip-path/);
+    await expect(joined).toHaveJSProperty("ended", true);
+    await both.click();
+    await button(page, "Stop both").click();
+    await expect(joined).toHaveJSProperty("paused", true);
+    await both.click();
+    await button(page, "Play the example of “broke through the clouds”").click();
+    await expect(joined).toHaveJSProperty("paused", true);
+    await expect(players.last()).toHaveJSProperty("paused", false);
+    expect(calls).toEqual(["recording", "tip", "recording"]);
+
+    await page.locator(".focus-word", {hasText: "challenging"}).click();
+    await expect(feedback.locator(".feedback-word")).toHaveText("challenging");
+    await expect(fox).toHaveAttribute("data-pose", "coaching");
+    await page.locator(".improved-word").click();
+    await expect(both).toBeEnabled();
+    await expect(feedback.locator(".feedback-word")).toHaveText("through");
+    await page.setViewportSize({width: 1280, height: 900});
+    await submitTake(page, "Record again");
+    await expect(both).toBeEnabled();
+    await expect(fox).toHaveAttribute("data-pose", "coaching");
+    await expect(feedback.locator(".focus-word-accuracy")).toHaveText("60% → 88% accuracy");
+    await duration(players.first()).toBeCloseTo(0.35, 2);
+    await duration(players.nth(1)).toBeCloseTo(0.39, 2);
+    await both.click();
+    await button(page, "Record again").click();
+    await page.getByRole("button", {name: /Cancel take/}).click();
+    await expect(both).toBeEnabled();
+    await expect(joined).toHaveJSProperty("paused", true);
+    await duration(players.first()).toBeCloseTo(0.35, 2);
+    expect(calls).toEqual(["recording", "tip", "recording", "tip", "recording"]);
+
+    await page.getByRole("button", {name: /Back to lessons/}).click();
+    await button(page, "Practise passage: A rainy day").click();
+    await submitTake(page);
+    await expect(both).toHaveCount(0);
+    await expect(page.locator(".word-player")).toHaveCount(2);
+});
+
+test("a one-point crossing stays neutral with reduced motion and a missing timing disables pairing", async ({page}) => {
+    await page.setViewportSize({width: 320, height: 640});
+    await page.emulateMedia({reducedMotion: "reduce"});
+    const missing = hike(95, 100);
+    missing[2].durationMs = null;
+    await practice(page, {lesson: "The mountain hike", takes: [hike(79, 90), hike(80, 100), missing]});
+    await submitTake(page);
+    await submitTake(page, "Record again");
+    await expect(page.locator(".feedback-word")).toHaveText("through");
+    await expect(page.locator(".improved-word")).toHaveCount(0);
+    await expect(page.locator("#coach-feedback .coach-fox")).toHaveAttribute("data-pose", "coaching");
+    await expect(button(page, "Play both")).toBeEnabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await button(page, "Play both").click();
+    await expect(page.locator(".word-player").first().locator("use")).not.toHaveAttribute("style", /clip-path/);
+    await button(page, "Stop both").click();
+    await submitTake(page, "Record again");
+    await expect(button(page, "Play both")).toHaveCount(0);
+    await expect(page.locator(".improved-word")).toHaveCount(0);
+    await expect(page.getByText(/Couldn’t isolate/)).toBeVisible();
 });

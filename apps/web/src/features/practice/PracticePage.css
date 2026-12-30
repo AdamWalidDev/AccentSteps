@@ -295,12 +295,24 @@ html:has(.discard-dialog[open]) {
     text-decoration: underline solid 0.1em #c73b06;
 }
 
-.improved-word {
-    background: #d3f5e9;
-    color: inherit;
-    border-radius: .15em;
-    text-decoration: underline solid .1em #00786f;
-    text-underline-offset: .14em;
+.main-content .focus-word.reviewed-word {
+    background: #e8f4f6;
+    text-decoration: underline dotted .08em #206674;
+}
+
+.main-content .focus-word.improved-word {
+    background: #dcf7ec;
+    text-decoration: underline solid .09em #087259;
+}
+
+.main-content .focus-word.improved-word:is([aria-pressed="true"], :hover) {
+    background: #b7efd9;
+    text-decoration-thickness: .13em;
+}
+
+.main-content .focus-word.reviewed-word:is([aria-pressed="true"], :hover) {
+    background: #c9e8ec;
+    text-decoration-style: solid;
 }
 
 .main-content .focus-word:focus-visible {
@@ -618,9 +630,23 @@ html:has(.discard-dialog[open]) {
 
 .feedback-intro .coach-fox { width: clamp(78px, 25vw, 110px); }
 .feedback-summary { min-width: 0; }
-.focus-word-accuracy:has(span),
-.word-progress { color: #00756b; font-weight: 700; }
+.focus-word-card[data-improved] {
+    background: linear-gradient(130deg, #fff 25%, #ecfcf5);
+    border-color: #b3dfcf;
+}
+
+.focus-word-card[data-improved] :is(.feedback-summary h2, .feedback-summary h2 svg, .focus-word-accuracy) {
+    color: #076949;
+}
+
+.focus-word-accuracy:has(span) { color: #115c66; }
 .focus-word-accuracy span { font-weight: 500; color: #52596b; }
+
+.listening-cue {
+    flex-basis: 100%;
+    line-height: 1.4;
+    text-wrap: pretty;
+}
 
 .focus-word-card .feedback-summary h2 {
     display: flex;
@@ -694,6 +720,57 @@ html:has(.discard-dialog[open]) {
     font-size: 1.0625rem;
 }
 
+.comparison-phrase {
+    grid-column: 1 / -1;
+    margin: 0 0 4px;
+    font: 1.25rem/1.35 Georgia, serif;
+    overflow-wrap: anywhere;
+}
+
+.comparison-phrase mark {
+    font-weight: 700;
+    color: #115c66;
+    background: #e8f4f6;
+    border-radius: .15em;
+}
+
+[data-improved] .comparison-phrase mark {
+    background: #cff5e6;
+    color: #076949;
+}
+
+.word-comparison:has(.play-both) .word-player:first-of-type .word-waveform { fill: #6986a2; }
+[data-improved] .word-player:nth-of-type(2) .word-waveform { fill: #087652; }
+
+.play-both-row {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+}
+
+.main-content .play-both {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 12px;
+    margin: 0;
+    background: #dff3f3;
+    color: #104f57;
+    border-radius: 12px;
+    font: 700 1rem/1.25 var(--sans);
+    cursor: pointer;
+}
+
+[data-improved] .play-both {
+    color: #075139;
+    background: #cff5e6;
+}
+
+.main-content .play-both:enabled:hover { filter: brightness(.95); }
+.main-content .play-both:disabled { cursor: default; }
+.main-content .play-both:focus-visible { outline: 3px solid #0b132b; outline-offset: 2px; }
+
 .word-player {
     display: grid;
     grid-column: 1 / -1;
@@ -705,7 +782,7 @@ html:has(.discard-dialog[open]) {
 
 .main-content .play-word {
     display: grid;
-    grid-template-columns: auto 4.5em minmax(0, 1fr);
+    grid-template-columns: auto 5.6em minmax(0, 1fr);
     text-align: left;
     align-items: center;
     min-width: 0;
@@ -729,7 +806,7 @@ html:has(.discard-dialog[open]) {
     fill: #f34708;
 }
 
-.word-player:last-child .word-waveform {
+.word-player:has(.example-speed) .word-waveform {
     fill: #164b8e;
 }
 
@@ -755,6 +832,8 @@ html:has(.discard-dialog[open]) {
 
 @media (width < 800px) {
     .word-comparison { gap: 2px; }
+    .comparison-phrase { font-size: 1.15rem; }
+    .listening-cue { font-size: .9375rem; }
 
     .word-comparison h3 {
         display: none;

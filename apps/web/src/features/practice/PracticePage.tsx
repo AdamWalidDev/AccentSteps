@@ -4,7 +4,9 @@ import CoachFox from "./CoachFox"
 import LessonArtwork from "./LessonArtwork"
 import { FeedbackLimitError, fetchFeedback, type CoachingTip } from "./feedback"
 import WordComparison from "./WordComparison"
-import { exampleTiming, getWordHighlights, reviewThreshold, splitPassage, type PracticeTarget } from "./focusWord"
+import { reviewTake, reviewThreshold, splitPassage, type AssessedTake, type PracticeTarget } from "./focusWord"
+import { comparisonClips } from "./comparisonClips"
+import { listeningCue } from "./listeningCue"
 import { passages } from "./passage"
 import PassageRecorder, { type RecorderStatus, type WordScore } from "./PassageRecorder"
 
@@ -14,7 +16,7 @@ type PracticePageProps = {
 	onBack: () => void
 }
 
-type Review = ReturnType<typeof getWordHighlights> & { take?: Blob }
+type Review = ReturnType<typeof reviewTake>
 type FeedbackResult =
 	| { status: "loading" }
 	| { status: "ready"; tip: CoachingTip | null }
@@ -33,6 +35,7 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 	const [feedbackByIndex, setFeedbackByIndex] = useState<Partial<Record<number, FeedbackResult>>>({})
 	const feedbackController = useRef<AbortController | null>(null)
 	const feedbackCard = useRef<HTMLElement>(null)
+	const firstTake = useRef<AssessedTake | undefined>(undefined)
 	const previousTarget = useRef<PracticeTarget | undefined>(undefined)
 	const [passageIndex, setPassageIndex] = useState(() =>
 		Math.max(0, passages.findIndex(passage => passage.id === initialPassageId))
@@ -42,11 +45,16 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 	const parts = splitPassage(passage.text)
 	const focusWord = review?.highlights.get(focusIndex)
 	const feedback = feedbackByIndex[focusIndex]
-	const improvement = review?.improvement
-	const comparison = focusWord ?? (review?.allPassed ? improvement?.score : undefined)
-	const comparisonIndex = focusWord ? focusIndex : improvement?.index ?? -1
-	const improvedFocus = improvement && comparison === improvement.score
-	const feedbackPose = review?.allPassed || improvement ? "celebrating"
+	const clips = review && focusWord && comparisonClips(parts, focusIndex, focusWord, passage.exampleWords,
+		review.latest, review.first)
+	const original = clips?.first && review?.first?.matched.get(focusIndex)
+	const paired = !!original
+	const improved = review?.improved.has(focusIndex)
+	const needsTip = focusWord && focusWord.accuracy < reviewThreshold
+	const heading = improved ? "Higher score" : paired ? "Compare your takes"
+		: review?.allPassed ? "Nice work!" : "Coach feedback"
+	const celebrate = review?.celebrate === focusIndex || (review?.allPassed && !review.first)
+	const feedbackPose = celebrate ? "celebrating"
 		: feedback?.status === "loading" ? "thinking"
 		: focusWord ? "coaching" : "resting"
 
@@ -95,16 +103,27 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 		feedbackController.current = null
 		setFeedbackByIndex({})
 
-		const result = getWordHighlights(parts, scores, previousTarget.current)
-		setReview(scores.length ? { ...result, take } : undefined)
-		setFocusIndex(result.weakestIndex)
-		const weakest = result.highlights.get(result.weakestIndex)
-		if (weakest) void loadFeedback(result.weakestIndex, weakest)
+		if (!scores.length || !take) {
+			setReview(undefined)
+			setFocusIndex(-1)
+			return
+		}
+
+		const result = reviewTake(parts, scores, take, firstTake.current, previousTarget.current)
+		// Keep just the first matched assessment and the current take for this passage.
+		if (!firstTake.current && result.latest.matched.size) firstTake.current = result.latest
+		setReview(result)
+		setFocusIndex(result.focus)
+		const selected = result.highlights.get(result.focus)
+		if (selected && selected.accuracy < reviewThreshold) void loadFeedback(result.focus, selected)
 	}
 
 	function handleTakeStart() {
-		// Keep the review intact until a replacement take is ready, in case the learner cancels.
-		previousTarget.current = comparison ? { index: comparisonIndex, accuracy: comparison.accuracy } : undefined
+		// A cancelled retake or an assessment retry must not replace the target.
+		if (review) {
+			const selected = review.latest.matched.get(focusIndex)
+			previousTarget.current = selected ? { index: focusIndex, accuracy: selected.accuracy } : undefined
+		}
 		const card = feedbackCard.current
 		// Let the old feedback recede with the page on a scrolled phone.
 		if (review && card && window.scrollY > 0 &&
@@ -119,13 +138,14 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 		if (index !== focusIndex) {
 			selectAudio(null)
 			setFocusIndex(index)
-			if (!feedbackByIndex[index]) void loadFeedback(index, word)
+			if (word.accuracy < reviewThreshold && !feedbackByIndex[index]) void loadFeedback(index, word)
 		}
 		// Scroll after React has laid out the newly selected word and tip.
 		requestAnimationFrame(() => feedbackCard.current?.scrollIntoView({ block: "nearest" }))
 	}
 
 	function handleNextPassage() {
+		firstTake.current = undefined
 		previousTarget.current = undefined
 		handleWordScores([])
 		setPassageIndex(i => (i + 1) % passages.length)
@@ -212,17 +232,16 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 					<p className="practice-text">
 						{parts.map((part, index) => {
 							const word = showReview && review?.highlights.get(index)
-							if (!word && showReview && improvement?.index === index) {
-								return <mark key={index} className="improved-word">{part}</mark>
-							}
 							if (!word) return part
+							const progress = review?.improved.has(index)
+							const style = progress ? " improved-word" : word.accuracy >= reviewThreshold ? " reviewed-word" : ""
 							return (
 								<button
 									key={index}
 									type="button"
-									className="focus-word"
+									className={"focus-word" + style}
 									aria-pressed={index === focusIndex}
-									aria-label={`${part}, ${word.accuracy}% accuracy`}
+									aria-label={`${part}, ${progress ? "improved, " : ""}${word.accuracy}% accuracy`}
 									aria-controls="coach-feedback"
 									onClick={() => selectWord(index, word)}
 								>
@@ -257,7 +276,7 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 			</div>
 
 			{review && (showReview || (status === "recording" && exitTop !== undefined)) && (
-				<section ref={feedbackCard} id="coach-feedback" className="focus-word-card" aria-labelledby="feedback-title"
+				<section ref={feedbackCard} id="coach-feedback" className="focus-word-card" data-improved={improved || undefined} aria-labelledby="feedback-title"
 					inert={!showReview}
 					style={{ top: showReview ? undefined : exitTop }}
 					onAnimationEnd={event => {
@@ -270,32 +289,36 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 							<h2 id="feedback-title">
 								<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 									strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-									<path d="M5 3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9l-5 4v-4a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z" />
-									<path d="M8 9v3m4-5v7m4-5v3" />
+									{improved ? <path d="M22 11a10 10 0 1 1-5-8M7 11l5 5L22 4" /> : (
+										<>
+											<path d="M5 3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9l-5 4v-4a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z" />
+											<path d="M8 9v3m4-5v7m4-5v3" />
+										</>
+									)}
 								</svg>
-								{review.allPassed ? "Nice work!" : "Coach feedback"}
+								{heading}
 							</h2>
-							{comparison && (
+							{focusWord && (
 								<>
-									<p className="feedback-word">{parts[comparisonIndex]}</p>
-									<p className="focus-word-accuracy">
-										{improvedFocus && <span>{improvement.accuracy}% → </span>}
-										{comparison.accuracy}% accuracy
+									<p className="feedback-word">{parts[focusIndex]}</p>
+									<p className="focus-word-accuracy" role="status" aria-label={original
+										? `First take ${original.accuracy}%, latest take ${focusWord.accuracy}% accuracy`
+										: undefined}>
+										{original && <span>{original.accuracy}% → </span>}
+										{focusWord.accuracy}% accuracy
 									</p>
 								</>
 							)}
 						</div>
 					</div>
-					{improvement && !improvedFocus && (
-						<p className="word-progress" role="status">
-							“{parts[improvement.index]}” improved from {improvement.accuracy}% to {improvement.score.accuracy}%.
-						</p>
+					{original && (
+						<p className="listening-cue">{listeningCue(parts[focusIndex], original)}</p>
 					)}
 					{!focusWord ? (
 						<p role="status">{review.allPassed
 							? `Every scored word reached ${reviewThreshold}% or higher.`
 							: "We couldn’t match the scores to the passage. Try reading it again."}</p>
-					) : (
+					) : needsTip && (
 						<div className="coaching-tip" role="status" aria-atomic="true" aria-busy={feedback?.status === "loading"}>
 							{feedback?.status === "loading" && <p>Getting your pronunciation tip…</p>}
 							{feedback?.status === "ready" && (feedback.tip ? (
@@ -317,16 +340,16 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 							)}
 						</div>
 					)}
-					{review.take && comparison && (
+					{clips && (
 						<WordComparison
-							word={parts[comparisonIndex]}
-							wordIndex={comparisonIndex}
-							take={review.take}
-							takeTiming={comparison}
+							word={parts[focusIndex]}
+							wordIndex={focusIndex}
+							take={review.latest.audio}
+							first={review.first?.audio}
+							clips={clips}
 							example={passage.audio}
 							slow={slowExamples}
 							onSlowChange={setSlowExamples}
-							exampleTiming={exampleTiming(parts, comparisonIndex, passage.exampleWords)}
 							disabled={status !== "idle"}
 							selectAudio={selectAudio}
 						/>

@@ -67,6 +67,7 @@ export function findFocusIndex(parts: string[], scores: WordScore[], focusWord?:
 }
 
 export const reviewThreshold = 80
+const minimumGain = 10
 
 export type PracticeTarget = { index: number; accuracy: number }
 
@@ -75,39 +76,94 @@ function isScored(word: WordScore) {
 		&& word.errorType !== "Omission" && word.errorType !== "Insertion"
 }
 
+// Match each spoken word once. Keep the weakest reading for coaching, but
+// never compare two takes when the same position was read more than once.
 export function getWordHighlights(parts: string[], scores: WordScore[], previous?: PracticeTarget) {
 	const highlights = new Map<number, WordScore>()
+	const matched = new Map<number, WordScore>()
+	const repeated = new Set<number>()
 	let weakestIndex = -1
 	let lowestAccuracy = reviewThreshold
-	let retried: WordScore | undefined
-	const target = previous && parts[previous.index] ? normalize(parts[previous.index]) : undefined
 
 	for (const score of scores) {
 		if (!isScored(score)) continue
-		const inReview = score.accuracy < reviewThreshold
-		// A word that now passes would otherwise disappear from the feedback.
-		if (!inReview && target !== normalize(score.word)) continue
-
-		// Use the entire take for context, including correctly pronounced words.
 		const index = findFocusIndex(parts, scores, score)
 		if (index === -1) continue
-		if (index === previous?.index && (!retried || score.accuracy < retried.accuracy)) retried = score
-		if (!inReview) continue
+		const other = matched.get(index)
+		if (other) repeated.add(index)
+		if (other && other.accuracy <= score.accuracy) continue
+		matched.set(index, score)
+		if (score.accuracy >= reviewThreshold) continue
 
-		// A learner may say the same passage word more than once.
-		const existing = highlights.get(index)
-		if (existing && existing.accuracy <= score.accuracy) continue
 		highlights.set(index, score)
 		if (score.accuracy < lowestAccuracy) {
 			lowestAccuracy = score.accuracy
 			weakestIndex = index
 		}
 	}
+	const retried = previous && matched.get(previous.index)
+	for (const index of repeated) matched.delete(index)
 
-	const improvement = previous && retried && retried.accuracy > previous.accuracy
+	const improvement = previous && retried && retried.accuracy - previous.accuracy >= minimumGain
 		? { ...previous, score: retried }
 		: undefined
-	const allPassed = scores.length > 0 && scores.every(score => isScored(score) && score.accuracy >= reviewThreshold)
-		&& scores.some(score => findFocusIndex(parts, scores, score) !== -1)
-	return { highlights, weakestIndex, allPassed, improvement }
+	const allPassed = matched.size > 0 && scores.every(score => isScored(score) && score.accuracy >= reviewThreshold)
+	return { highlights, matched, weakestIndex, allPassed, improvement }
+}
+
+export type AssessedTake = {
+	audio: Blob
+	scores: WordScore[]
+	matched: Map<number, WordScore>
+}
+
+export function reviewTake(parts: string[], scores: WordScore[], audio: Blob, first?: AssessedTake, target?: PracticeTarget) {
+	const { highlights, matched, weakestIndex, allPassed, improvement } = getWordHighlights(parts, scores, target)
+	const latest: AssessedTake = { audio, scores, matched }
+	const improved = new Set<number>()
+	let focus = weakestIndex
+
+	if (first) {
+		let fallback: number | undefined
+		let lowest = Infinity
+		for (const [index, word] of matched) {
+			const original = first.matched.get(index)
+			if (!original || !validTiming(original) || !validTiming(word)) continue
+			if (original.accuracy < lowest) {
+				fallback = index
+				lowest = original.accuracy
+			}
+			if (original.accuracy < reviewThreshold && word.accuracy >= reviewThreshold &&
+				word.accuracy - original.accuracy >= minimumGain) {
+				improved.add(index)
+				highlights.set(index, word)
+				if (focus === -1) focus = index
+			}
+		}
+
+		// Finishing work on the chosen word takes priority over a new weak word.
+		const retried = target && matched.get(target.index)
+		if (target && retried) {
+			focus = target.index
+			highlights.set(focus, retried)
+		} else if (!target && allPassed && focus === -1 && fallback !== undefined) {
+			// Two strong readings can still be compared without suggesting a mistake.
+			focus = fallback
+			highlights.set(focus, matched.get(focus)!)
+		}
+	}
+
+	// Green compares with the first take. Celebrate only a fresh crossing
+	// with a substantial gain over the immediately preceding attempt as well.
+	const celebrate = improvement && improvement.accuracy < reviewThreshold && improved.has(improvement.index)
+		? improvement.index : undefined
+	return { latest, first, highlights, improved, focus, allPassed, celebrate }
+}
+
+export type TimedWord = WordScore & { startMs: number; durationMs: number }
+
+export function validTiming(score: WordScore): score is TimedWord {
+	const { startMs, durationMs } = score
+	return startMs != null && Number.isFinite(startMs) && startMs >= 0 &&
+		durationMs != null && Number.isFinite(durationMs) && durationMs > 0
 }
