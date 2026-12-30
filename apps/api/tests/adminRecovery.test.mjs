@@ -26,7 +26,7 @@ test("Render recovers only the named admin once, retaining the account", async t
     t.after(() => rmSync(dir, { recursive: true, force: true }))
     const key = join(dir, "key.pem"), cert = join(dir, "cert.pem"), pfx = join(dir, "test.pfx")
     run("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=localhost",
-        "-keyout", key, "-out", cert, "-days", "1"], { stdio: "ignore" })
+        "-keyout", key, "-out", cert, "-days", "1"], { stdio: ["ignore", "pipe", "ignore"] })
     run("openssl", ["pkcs12", "-export", "-inkey", key, "-in", cert, "-out", pfx, "-passout", "pass:test"])
     const pg = Object.fromEntries(env.ConnectionStrings__DefaultConnection.split(";").map(s => s.split("=")))
     async function deploy(value, keep = false) {
