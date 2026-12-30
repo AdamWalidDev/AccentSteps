@@ -323,6 +323,33 @@ test("a late mobile coaching tip does not pull the reader back down", async ({pa
     expect(await page.evaluate(() => scrollY)).toBe(0);
 });
 
+test("a repeated word gets coaching for the weaker reading and keeps its tip without pairing", async ({page}) => {
+    const stronger = {...word, accuracy: 69, phonemes: [{phoneme: "eɪ", accuracy: 63}]};
+    const weaker = {...word, startMs: 340, accuracy: 51};
+    const calls = await practice(page, {takes: [
+        [stronger, weaker], [word], [stronger, {...weaker, accuracy: 48, phonemes: stronger.phonemes}],
+    ]});
+    const card = page.locator("#coach-feedback");
+    const tip = card.getByText("Start slowly, then blend the sounds together.");
+    const prompt = card.getByRole("heading", {name: "Practise the “r” in “rainy”"});
+
+    await submitTake(page);
+    await expect(card.locator(".focus-word-accuracy")).toHaveText("Word score 51%");
+    await expect(prompt).toBeVisible();
+    await expect(tip).toBeVisible();
+    await expect(button(page, "Play your recording of “rainy”")).toBeEnabled();
+
+    // Establish a clean baseline, then repeat the same position again.
+    await submitTake(page, "Record again");
+    await expect(button(page, "Play both")).toHaveCount(0);
+    await submitTake(page, "Record again");
+    await expect(card.locator(".focus-word-accuracy")).toHaveText("Word score 48%");
+    await expect(prompt).toBeVisible();
+    await expect(tip).toBeVisible();
+    await expect(button(page, "Play both")).toHaveCount(0);
+    expect(calls).toEqual(["recording", "tip", "recording", "recording"]);
+});
+
 test("a pending tip stays on the original sound through a weak retake and a later win", async ({page}) => {
     await page.setViewportSize({width: 320, height: 640});
     const gate = Promise.withResolvers();

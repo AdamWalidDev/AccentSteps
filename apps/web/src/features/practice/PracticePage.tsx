@@ -51,7 +51,7 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 	const wordCount = passage.text.match(/\S+/g)?.length ?? 0
 	const parts = splitPassage(passage.text)
 	const focusWord = review?.highlights.get(focusIndex)
-	const feedback = review?.latest.matched.has(focusIndex) ? feedbackByIndex[focusIndex] : undefined
+	const feedback = focusWord ? feedbackByIndex[focusIndex] : undefined
 	const tip = feedback?.status === "ready" ? feedback.tip : null
 	const target = tip?.phoneme ?? (feedback && weakestSound(feedback.source))
 	const prompt = focusWord && practicePrompt(parts[focusIndex], target)
@@ -112,7 +112,8 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 
 	function focusOnWord(result: Review, index: number) {
 		setFocusIndex(index)
-		const word = result.latest.matched.get(index)
+		// A repeated word still has a weakest reading to coach, even when it can't be paired.
+		const word = result.highlights.get(index)
 		if (word && word.accuracy < reviewThreshold && !feedbackByIndex[index]) void loadFeedback(index, word)
 	}
 
