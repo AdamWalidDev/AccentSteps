@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useContext, useEffect, useMemo, useRef, useState } from "react"
+import { PracticeActivity } from "./practiceActivity"
 import { usePlaybackRate } from "./usePlaybackRate"
 import { decodeAudio, wordSamples, wordWav, type WordTiming } from "./wordAudio"
 import { waveformBars } from "./waveformBars"
@@ -47,7 +48,11 @@ export function useClip(source: Blob | string | undefined, timing: WordTiming | 
     }, [audio, startMs, durationMs])
 }
 
-export function useClipPlayer(wav: Blob | undefined, selectAudio: (audio: HTMLAudioElement) => void, slow = false) {
+export function useClipPlayer(
+    wav: Blob | undefined, selectAudio: (audio: HTMLAudioElement) => void,
+    action?: "comparison" | "example", slow = false,
+) {
+    const count = useContext(PracticeActivity)
     const player = useRef<HTMLAudioElement>(null)
     const [playing, setPlaying] = useState(false)
     const [failed, setFailed] = useState(false)
@@ -80,6 +85,7 @@ export function useClipPlayer(wav: Blob | undefined, selectAudio: (audio: HTMLAu
         element.currentTime = 0
         try {
             await element.play()
+            if (action) void count?.(action)
         } catch (error) {
             if (error instanceof DOMException && error.name === "AbortError") return
             fail()

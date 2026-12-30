@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from "react"
+import { useContext, useMemo, useRef, useState } from "react"
 import ExampleSpeed, { type ExampleSpeedProps } from "./ExampleSpeed"
+import { PracticeActivity } from "./practiceActivity"
 import { useDecodedAudio } from "./useClip"
 import { usePlaybackRate } from "./usePlaybackRate"
 import { WaveformGraphic } from "./Waveform"
@@ -17,6 +18,8 @@ function clock(seconds: number) {
 }
 
 export default function ExampleAudio({ src, expanded, disabled, selectAudio, slow, onSlowChange }: ExampleAudioProps) {
+    const count = useContext(PracticeActivity)
+    const countedPlay = useRef(false)
     const audioRef = useRef<HTMLAudioElement>(null)
     usePlaybackRate(audioRef, slow)
     const [playing, setPlaying] = useState(false)
@@ -43,6 +46,8 @@ export default function ExampleAudio({ src, expanded, disabled, selectAudio, slo
 
         try {
             await audio.play()
+            if (!countedPlay.current) void count?.("example")
+            countedPlay.current = true
         } catch (error) {
             // Switching to recording or another clip can interrupt a pending play().
             if (error instanceof DOMException && error.name === "AbortError") return
@@ -94,7 +99,10 @@ export default function ExampleAudio({ src, expanded, disabled, selectAudio, slo
                 } : undefined}
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
-                onEnded={() => setPlaying(false)}
+                onEnded={() => {
+                    countedPlay.current = false
+                    setPlaying(false)
+                }}
                 onError={() => {
                     setPlaying(false)
                     setFailed(true)

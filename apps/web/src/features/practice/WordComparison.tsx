@@ -29,7 +29,9 @@ type WordPlayerProps = Controls & {
 }
 
 function WordPlayer({ label, text, clip, selectAudio, disabled, speed, sequence, offset = 0 }: WordPlayerProps) {
-    const { audioProps, toggle, playing, failed } = useClipPlayer(clip?.wav, selectAudio, speed?.slow)
+    const { audioProps, toggle, playing, failed } = useClipPlayer(
+        clip?.wav, selectAudio, label === "Example" ? "example" : undefined, speed?.slow,
+    )
     const player = audioProps.ref
     const waveId = useId()
     const progress = useRef<SVGUseElement>(null)
@@ -99,7 +101,7 @@ type PlayersProps = Controls & ExampleSpeedProps & {
 
 function Players({ first, latest, example, word, prefix, suffix, paired, slow, onSlowChange, ...controls }: PlayersProps) {
     const both = useMemo(() => first && latest ? joinTakes(first, latest) : null, [first, latest])
-    const { audioProps, playing, toggle, failed } = useClipPlayer(both?.wav, controls.selectAudio)
+    const { audioProps, playing, toggle, failed } = useClipPlayer(both?.wav, controls.selectAudio, "comparison")
     const sequence = playing ? audioProps.ref : undefined
     const text = prefix + word + suffix
     const phrase = !!(prefix || suffix)

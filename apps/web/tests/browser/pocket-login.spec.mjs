@@ -6,7 +6,7 @@ const admin = {email: "admin@example.invalid", isAdmin: true, isBetaTester: fals
 async function mockApi(page, initialUser = null) {
     let user = initialUser;
     const calls = [];
-    await page.route(/^http:\/\/127\.0\.0\.1:4173\/(auth|admin|recordings|feedback|antiforgery-token)(\/|$)/, async route => {
+    await page.route(/^http:\/\/127\.0\.0\.1:4173\/(auth|admin|recordings|feedback|practice-activity|antiforgery-token)(\/|$)/, async route => {
         const path = new URL(route.request().url()).pathname;
         calls.push(path);
         if (path === "/auth/me") return route.fulfill(user ? {json: user} : {status: 401});
@@ -71,6 +71,8 @@ for (const viewport of [{width: 320, height: 640}, {width: 390, height: 844}, {w
         await expect(page.getByRole("heading", {name: "Choose your lesson"})).toBeVisible();
         await expect(page.getByRole("status")).toContainText(beta.email);
         await expect(page.getByRole("button", {name: "Invite beta tester"})).toHaveCount(0);
+        await expect(page.getByText(/These counts contain no audio/)).toBeVisible();
+        await expect(page.getByRole("button", {name: "Practice analytics"})).toHaveCount(0);
     });
 }
 
@@ -82,6 +84,8 @@ test("guest can record and replay locally, with no paid requests", async ({page,
     await expect(page.getByText("Guest practice: recordings stay in your browser.")).toBeVisible();
     await page.getByRole("button", {name: /Practise passage:/}).first().click();
     await expect(page.getByText(/Your audio stays in this browser/)).toBeVisible();
+    await page.getByRole("button", {name: "Listen to example"}).click();
+    await expect(page.getByRole("button", {name: "Pause example"})).toBeVisible();
     await page.getByRole("button", {name: "Start recording"}).click();
     await expect(page.getByRole("button", {name: "Stop recording"})).toBeVisible();
     await page.waitForTimeout(500);
@@ -94,6 +98,43 @@ test("guest can record and replay locally, with no paid requests", async ({page,
     await page.getByRole("button", {name: "Back to lessons"}).click();
     await page.getByRole("button", {name: "Sign in", exact: true}).click();
     await expect(page.getByRole("heading", {name: "Welcome back"})).toBeVisible();
+});
+
+test("admins can open practice counts on demand and are excluded from them", async ({page}) => {
+    await page.setViewportSize({width: 320, height: 740});
+    const calls = await mockApi(page, admin);
+    const summary = {
+        windowDays: 30, activeTesters: 8, recordingStarts: 31, recordingTesters: 7,
+        retakes: 14, retakingTesters: 6, comparisonPlays: 12, comparisonTesters: 4,
+        examplePlays: 37, exampleTesters: 8, returningSessions: 9, returningTesters: 5,
+    };
+    await page.goto("/");
+    const open = page.getByRole("button", {name: "Practice analytics"});
+    const close = page.getByRole("button", {name: "Close analytics"});
+    await expect(open).toBeVisible();
+    expect(calls).not.toContain("/admin/practice-activity");
+    await open.click();
+    await expect(page.getByRole("alert")).toContainText("Couldn’t load practice counts");
+    await close.click();
+    const empty = Object.fromEntries(Object.keys(summary).map(key => [key, 0]));
+    let data = {...empty, windowDays: 30};
+    await page.route("**/admin/practice-activity", route => route.fulfill({json: data}));
+    await open.click();
+    await expect(page.getByText("No beta practice yet in this period.")).toBeVisible();
+    await close.click();
+    data = summary;
+    await open.click();
+    const panel = page.getByRole("region", {name: "Practice analytics"});
+    await expect(panel).toContainText("8 active testers · 5 returned");
+    await expect(panel.getByRole("row", {name: /Play both/}).getByRole("cell")).toHaveText(["12", "4"]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await close.click();
+    await page.locator(".practise-passage").click();
+    await page.getByRole("button", {name: "Listen to example"}).click();
+    await expect(page.getByRole("button", {name: "Pause example"})).toBeVisible();
+    await page.getByRole("button", {name: "Pause example"}).click();
+    expect(calls).not.toContain("/practice-activity");
+    expect(calls).not.toContain("/antiforgery-token");
 });
 
 test("restored admin session bypasses login; sign out returns to login", async ({page}) => {

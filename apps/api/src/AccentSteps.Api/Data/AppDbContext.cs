@@ -11,6 +11,9 @@ namespace AccentSteps.Api.Data
 
 		public DbSet<BetaSignupLink> BetaSignupLinks => Set<BetaSignupLink>();
 
+		public DbSet<DailyPracticeActivity> DailyPracticeActivities =>
+			Set<DailyPracticeActivity>();
+
 		public DbSet<DailyRecordingUsage> DailyRecordingUsages =>
 			Set<DailyRecordingUsage>();
 

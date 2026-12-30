@@ -52,6 +52,33 @@ namespace AccentSteps.Api.Migrations
                     b.ToTable("DailyFeedbackUsages");
                 });
 
+            modelBuilder.Entity("AccentSteps.Api.Data.DailyPracticeActivity", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("PracticeDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("ComparisonPlays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ExamplePlays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RecordingStarts")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Retakes")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "PracticeDate");
+
+                    b.HasIndex("PracticeDate");
+
+                    b.ToTable("DailyPracticeActivities");
+                });
+
             modelBuilder.Entity("AccentSteps.Api.Data.DailyRecordingUsage", b =>
                 {
                     b.Property<string>("UserId")
@@ -281,6 +308,17 @@ namespace AccentSteps.Api.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("AccentSteps.Api.Data.DailyPracticeActivity", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

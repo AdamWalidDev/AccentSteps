@@ -9,6 +9,7 @@ export default defineConfig({
       '/admin': 'http://localhost:5071',
       '/auth': 'http://localhost:5071',
       '/antiforgery-token': 'http://localhost:5071',
+      '/practice-activity': 'http://localhost:5071',
       '/recordings': 'http://localhost:5071',
       '/feedback': 'http://localhost:5071',
     },

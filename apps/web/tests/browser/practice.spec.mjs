@@ -5,7 +5,7 @@ test.use({hasTouch: true});
 const beta = {email: "tester@example.invalid", isAdmin: false, isBetaTester: true};
 const word = {word: "rainy", accuracy: 61, startMs: 30, durationMs: 260, phonemes: [{phoneme: "r", accuracy: 56}]};
 
-async function practice(page, {guest = false, tipReady, lesson = "A rainy day", takes = []} = {}) {
+async function practice(page, {guest = false, tipReady, lesson = "A rainy day", takes = [], activity = []} = {}) {
     const calls = [];
     await page.context().grantPermissions(["microphone"]);
     await page.addInitScript(() => {
@@ -18,6 +18,15 @@ async function practice(page, {guest = false, tipReady, lesson = "A rainy day", 
     });
     await page.route("**/auth/me", route => route.fulfill(guest ? {status: 401} : {json: beta}));
     await page.route("**/antiforgery-token", route => route.fulfill({json: {token: "test-token"}}));
+    await page.route("**/practice-activity", route => {
+        const request = route.request();
+        expect(guest).toBe(false);
+        expect(request.method()).toBe("POST");
+        expect(request.headers().requestverificationtoken).toBe("test-token");
+        expect(request.headers()["content-type"]).toBe("application/json");
+        activity.push(request.postDataJSON());
+        return route.fulfill({status: 204});
+    });
     await page.route("**/recordings", route => {
         calls.push("recording");
         return route.fulfill({json: {message: "Checked", assessment: {words: takes.shift() ?? [word]}}});
@@ -43,6 +52,33 @@ async function submitTake(page, start = "Start recording") {
     await button(page, "Stop recording").click();
     await expect(page.getByRole("heading", {name: "Your recording"})).toBeVisible();
 }
+
+test("failed starts are skipped and offline analytics cannot block practice", async ({page}) => {
+    const activity = [];
+    const calls = await practice(page, {activity});
+    await page.evaluate(() => {
+        const getStream = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        navigator.mediaDevices.getUserMedia = () => {
+            navigator.mediaDevices.getUserMedia = getStream;
+            return Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
+        };
+        document.querySelector(".example-controls audio").play = () => Promise.reject(new Error("Unavailable"));
+    });
+    await button(page, "Listen to example").click();
+    await expect(page.getByText(/Couldn’t play the example/)).toBeVisible();
+    await button(page, "Start recording").click();
+    await expect(page.getByText(/Could not start recording/)).toBeVisible();
+    expect(activity).toEqual([]);
+    await page.route("**/practice-activity", route => {
+        activity.push(route.request().postDataJSON());
+        return route.abort();
+    });
+    await submitTake(page);
+    await button(page, "Play the example of “rainy”").click();
+    await expect(page.locator(".word-player audio").last()).toHaveJSProperty("ended", true);
+    expect(activity).toEqual([{action: "record"}, {action: "example"}]);
+    expect(calls).toEqual(["recording", "tip"]);
+});
 
 test("desktop content grows with the window and stays centred at 1440px", async ({page}) => {
     await practice(page, {guest: true});
@@ -119,7 +155,8 @@ test("a guest can compare both players on desktop and return to the compact mobi
 
 test("cancel releases the mic without a check and a cancelled retake restores the original review", async ({page}) => {
     await page.setViewportSize({width: 390, height: 844});
-    const calls = await practice(page);
+    const activity = [];
+    const calls = await practice(page, {activity});
     const cancel = page.getByRole("button", {name: /Cancel take.*won’t use a check/});
     await button(page, "Start recording").click();
     await expect(button(page, "Listen to example")).toBeDisabled();
@@ -148,11 +185,13 @@ test("cancel releases the mic without a check and a cancelled retake restores th
     await expect(button(page, "Play your recording of “rainy”")).toBeEnabled();
     expect(await page.evaluate(() => window.lastTrack.readyState)).toBe("ended");
     expect(calls).toEqual(["recording", "tip"]);
+    await expect.poll(() => activity).toEqual([{action: "record"}, {action: "record"}, {action: "retake"}]);
 });
 
 test("slow examples share a pitch-preserving speed and never slow the learner's take", async ({page}) => {
     await page.setViewportSize({width: 1280, height: 900});
-    const calls = await practice(page);
+    const activity = [];
+    const calls = await practice(page, {activity});
     const passage = page.locator(".example-controls audio");
     const toggle = page.locator(".example-controls .example-speed");
     await toggle.click();
@@ -160,6 +199,10 @@ test("slow examples share a pitch-preserving speed and never slow the learner's 
     await expect(passage).toHaveJSProperty("paused", false);
     await expect(passage).toHaveJSProperty("playbackRate", 0.75);
     await expect(passage).toHaveJSProperty("preservesPitch", true);
+    await expect.poll(() => activity).toEqual([{action: "example"}]);
+    await button(page, "Pause example").click();
+    await button(page, "Listen to example").click();
+    await expect(passage).toHaveJSProperty("paused", false);
     await submitTake(page);
     await expect(passage).toHaveJSProperty("paused", true);
     const players = page.locator(".word-player audio");
@@ -186,6 +229,7 @@ test("slow examples share a pitch-preserving speed and never slow the learner's 
     await wordToggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await expect(passage).toHaveJSProperty("playbackRate", 1);
+    expect(activity).toEqual([{action: "example"}, {action: "record"}, {action: "example"}]);
     await expect(players.last()).toHaveJSProperty("playbackRate", 1);
     expect(calls).toEqual(["recording", "tip"]);
 });
@@ -237,8 +281,9 @@ function hike(accuracy, step, other = 95) {
 
 test("the practised phrase plays first and latest, survives a third take and clears on navigation", async ({page}) => {
     await page.setViewportSize({width: 390, height: 844});
+    const activity = [];
     const calls = await practice(page, {
-        lesson: "The mountain hike",
+        activity, lesson: "The mountain hike",
         takes: [hike(60, 90), hike(90, 110, 54), hike(88, 100, 54), [word]],
     });
     await submitTake(page);
@@ -265,6 +310,7 @@ test("the practised phrase plays first and latest, survives a third take and cle
     await expect(button(page, "Stop both")).toBeVisible();
     await expect(feedback.locator(".word-player").first().locator("use")).toHaveAttribute("style", /clip-path/);
     await expect(joined).toHaveJSProperty("ended", true);
+    expect(activity).toEqual([{action: "record"}, {action: "retake"}, {action: "comparison"}]);
     await both.click();
     await button(page, "Stop both").click();
     await expect(joined).toHaveJSProperty("paused", true);
