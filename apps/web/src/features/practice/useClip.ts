@@ -1,0 +1,96 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import { usePlaybackRate } from "./usePlaybackRate"
+import { decodeAudio, wordSamples, wordWav, type WordTiming } from "./wordAudio"
+import { waveformBars } from "./waveformBars"
+
+// Keep each recording decoded as the learner moves between highlighted words.
+function useDecodedAudio(source?: Blob | string) {
+    const [audio, setAudio] = useState<AudioBuffer | null>()
+
+    useEffect(() => {
+        if (!source) return
+        const controller = new AbortController()
+        const { signal } = controller
+        async function prepare(input: Blob | string) {
+            let context: AudioContext | undefined
+            try {
+                context = new AudioContext()
+                const buffer = await decodeAudio(context, input, signal)
+                if (!signal.aborted) setAudio(buffer)
+            } catch {
+                if (!signal.aborted) setAudio(null)
+            } finally {
+                void context?.close()
+            }
+        }
+
+        void prepare(source)
+        return () => controller.abort()
+    }, [source])
+
+    return audio
+}
+
+export function useClip(source: Blob | string | undefined, timing: WordTiming | null) {
+    const audio = useDecodedAudio(source)
+    const startMs = timing?.startMs
+    const durationMs = timing?.durationMs
+    return useMemo(() => {
+        if (startMs == null || durationMs == null) return null
+        if (!audio) return audio // undefined while loading, null if decoding failed
+        const samples = wordSamples(audio.getChannelData(0), audio.sampleRate, { startMs, durationMs })
+        if (!samples) return null
+        return {
+            samples, sampleRate: audio.sampleRate, duration: samples.length / audio.sampleRate,
+            wav: wordWav(samples, audio.sampleRate), bars: waveformBars(samples, 30),
+        }
+    }, [audio, startMs, durationMs])
+}
+
+export function useClipPlayer(wav: Blob | undefined, selectAudio: (audio: HTMLAudioElement) => void, slow = false) {
+    const player = useRef<HTMLAudioElement>(null)
+    const [playing, setPlaying] = useState(false)
+    const [failed, setFailed] = useState(false)
+    usePlaybackRate(player, slow)
+
+    useEffect(() => {
+        const element = player.current
+        if (!element || !wav) return
+        const url = URL.createObjectURL(wav)
+        element.src = url
+        return () => {
+            element.pause()
+            URL.revokeObjectURL(url)
+        }
+    }, [wav])
+
+    function fail() {
+        setPlaying(false)
+        setFailed(true)
+    }
+
+    async function toggle() {
+        const element = player.current
+        if (!element || !wav || failed) return
+        if (!element.paused) {
+            element.pause()
+            return
+        }
+        selectAudio(element)
+        element.currentTime = 0
+        try {
+            await element.play()
+        } catch (error) {
+            if (error instanceof DOMException && error.name === "AbortError") return
+            fail()
+        }
+    }
+
+    return {
+        playing, failed, toggle,
+        audioProps: {
+            ref: player, onPlay: () => setPlaying(true), onPause: () => setPlaying(false),
+            onEnded: () => setPlaying(false), onError: fail,
+        },
+    }
+}

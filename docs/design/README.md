@@ -31,6 +31,26 @@ banner and passage in place so the learner can find the word they just read.
   with the model pronunciation (**Example**). The **0.75×** toggle slows both the
   passage and word examples, keeping the learner’s own audio at normal speed.
 
+## Comparing retakes
+
+- Keep the first matched, assessed recording and the latest one in memory for
+  the current passage. Cancel restores the review. Moving to a different
+  passage or leaving practice clears the comparison. Guest audio stays local.
+- Keep the practised word selected when the same occurrence can be matched.
+  Compare up to four contiguous words in the first take, latest take and
+  example. Shorten the phrase at punctuation, gaps and uncertain matches.
+  If only the word matches, play the word alone. Skip pairing when the
+  target is missing, ambiguous or untimed.
+- Give one listening cue and highlight the target in the phrase. **Play both**
+  plays the first and latest clips with 400 ms of silence between them.
+  Example speed affects only the model voice. Starting another player or a
+  recording interrupts playback, including during the pause.
+- Mark a word in green when its score rises by at least 10 points from below
+  80 on the first take to 80 or above. The fox celebrates a retake only when
+  the selected word also crosses 80 with at least a 10-point gain over the
+  preceding assessment. These are adjustable feedback rules. Describe score
+  changes without claiming the learner is easier to understand.
+
 ## Mobile and desktop after recording
 
 On mobile, place **Record again** and **Next passage** together in the bottom

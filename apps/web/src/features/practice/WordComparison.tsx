@@ -1,92 +1,48 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, type RefObject } from "react"
 import ExampleSpeed, { type ExampleSpeedProps } from "./ExampleSpeed"
-import { usePlaybackRate } from "./usePlaybackRate"
-import { decodeAudio, wordSamples, wordWav, type WordTiming } from "./wordAudio"
-import { waveformBars } from "./waveformBars"
+import { useClip, useClipPlayer } from "./useClip"
+import { joinTakes } from "./wordAudio"
+import type { comparisonClips } from "./comparisonClips"
 
-type PlayerProps = {
-    word: string
+type Controls = {
     disabled: boolean
     selectAudio: (player: HTMLAudioElement) => void
 }
 
-type WordComparisonProps = PlayerProps & ExampleSpeedProps & {
+type WordComparisonProps = Controls & ExampleSpeedProps & {
+    word: string
     wordIndex: number
+    first?: Blob
     take: Blob
-    takeTiming: WordTiming
     example: string
-    exampleTiming: WordTiming | null
+    clips: ReturnType<typeof comparisonClips>
 }
 
-type WordPlayerProps = PlayerProps & {
-    audio: AudioBuffer | null | undefined
-    timing: WordTiming | null
+type Clip = ReturnType<typeof useClip>
+type WordPlayerProps = Controls & {
+    label: "You" | "First take" | "Latest take" | "Example"
+    text: string
+    clip: Clip
     speed?: ExampleSpeedProps
+    sequence?: RefObject<HTMLAudioElement | null>
+    offset?: number
 }
 
-// Keep each full recording decoded while the learner moves between words.
-function useDecodedAudio(source: Blob | string) {
-    const [audio, setAudio] = useState<AudioBuffer | null>()
-
-    useEffect(() => {
-        const controller = new AbortController()
-        const { signal } = controller
-        let context: AudioContext | undefined
-
-        async function prepare() {
-            try {
-                context = new AudioContext()
-                const buffer = await decodeAudio(context, source, signal)
-                if (!signal.aborted) setAudio(buffer)
-            } catch {
-                if (!signal.aborted) setAudio(null)
-            } finally {
-                void context?.close()
-            }
-        }
-
-        void prepare()
-        return () => controller.abort()
-    }, [source])
-
-    return audio
-}
-
-function WordPlayer({ word, audio, timing, selectAudio, disabled, speed }: WordPlayerProps) {
-    const [failed, setFailed] = useState(false)
-    const [playing, setPlaying] = useState(false)
-    const player = useRef<HTMLAudioElement>(null)
-    usePlaybackRate(player, speed?.slow ?? false)
+function WordPlayer({ label, text, clip, selectAudio, disabled, speed, sequence, offset = 0 }: WordPlayerProps) {
+    const { audioProps, toggle, playing, failed } = useClipPlayer(clip?.wav, selectAudio, speed?.slow)
+    const player = audioProps.ref
     const waveId = useId()
     const progress = useRef<SVGUseElement>(null)
-    const startMs = timing?.startMs
-    const durationMs = timing?.durationMs
-    const clip = useMemo(() => {
-        if (startMs == null || durationMs == null) return null
-        if (!audio) return audio // undefined while loading, null if decoding failed
-        const samples = wordSamples(audio.getChannelData(0), audio.sampleRate, { startMs, durationMs })
-        if (!samples) return null
-        return { wav: wordWav(samples, audio.sampleRate), bars: waveformBars(samples, 30) }
-    }, [audio, startMs, durationMs])
+    const description = label === "You" ? "your recording" : label === "Example" ? "the example" : label.toLowerCase()
 
     useEffect(() => {
-        const element = player.current
-        if (!element || !clip) return
-        const url = URL.createObjectURL(clip.wav)
-        element.src = url
-        return () => {
-            element.pause()
-            URL.revokeObjectURL(url)
-        }
-    }, [clip])
-
-    useEffect(() => {
-        const element = player.current
+        const element = sequence ? sequence.current : player.current
         const wave = progress.current
-        if (!playing || !element || !wave || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+        if ((!playing && !sequence) || !element || !wave || !clip ||
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
         let frame: number
         const draw = () => {
-            const position = element.duration > 0 ? element.currentTime / element.duration : 0
+            const position = Math.max(0, Math.min(1, (element.currentTime - offset) / clip.duration))
             wave.style.clipPath = `inset(0 ${100 * (1 - position)}% 0 0)`
             frame = requestAnimationFrame(draw)
         }
@@ -95,43 +51,21 @@ function WordPlayer({ word, audio, timing, selectAudio, disabled, speed }: WordP
             cancelAnimationFrame(frame)
             wave.style.clipPath = ""
         }
-    }, [playing])
-
-    async function toggleWord() {
-        const element = player.current
-        if (!element || !clip || disabled || failed) return
-        if (!element.paused) {
-            element.pause()
-            return
-        }
-
-        selectAudio(element)
-        element.currentTime = 0
-        try {
-            await element.play()
-        } catch (error) {
-            if (error instanceof DOMException && error.name === "AbortError") return
-            setFailed(true)
-        }
-    }
+    }, [playing, player, sequence, offset, clip])
 
     return (
         <div className="word-player">
-            <audio ref={player} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-                onEnded={() => setPlaying(false)} onError={() => {
-                    setPlaying(false)
-                    setFailed(true)
-                }} />
-            <button type="button" className="play-word" data-playing={playing} onClick={toggleWord}
+            <audio {...audioProps} />
+            <button type="button" className="play-word" data-playing={playing || !!sequence} onClick={toggle}
                 disabled={disabled || !clip || failed}
-                aria-label={`${playing ? "Stop" : "Play"} ${speed ? "the example" : "your recording"} of “${word}”`}>
+                aria-label={`${playing ? "Stop" : "Play"} ${description} of “${text}”`}>
                 <svg className="word-play-icon" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
                     <circle cx="16" cy="16" r="14.5" fill="none" stroke="currentColor" strokeWidth="2" />
                     {playing
                         ? <rect x="11" y="11" width="10" height="10" rx="1" fill="currentColor" />
                         : <path d="M12 9.5 23 16 12 22.5Z" fill="currentColor" />}
                 </svg>
-                {speed ? "Example" : "You"}
+                {label}
                 {clip && (
                     <svg className="word-waveform" viewBox="0 0 150 40" preserveAspectRatio="none" aria-hidden="true">
                         <g>
@@ -147,23 +81,59 @@ function WordPlayer({ word, audio, timing, selectAudio, disabled, speed }: WordP
             </button>
             {speed && <ExampleSpeed {...speed} disabled={disabled || !clip || failed} />}
             {(clip === null || failed) && (
-                <p role="status">{speed ? "Example unavailable." : "Couldn’t isolate your word."}</p>
+                <p role="status">{speed ? "Example unavailable." : `Couldn’t isolate ${description}.`}</p>
             )}
         </div>
     )
 }
 
-export default function WordComparison({
-    wordIndex, take, takeTiming, example, exampleTiming, slow, onSlowChange, ...player
-}: WordComparisonProps) {
-    const takeAudio = useDecodedAudio(take)
-    const exampleAudio = useDecodedAudio(example)
+type PlayersProps = Controls & ExampleSpeedProps & {
+    first?: Clip
+    latest: Clip
+    example: Clip
+    word: string
+    prefix: string
+    suffix: string
+    paired: boolean
+}
 
+function Players({ first, latest, example, word, prefix, suffix, paired, slow, onSlowChange, ...controls }: PlayersProps) {
+    const both = useMemo(() => first && latest ? joinTakes(first, latest) : null, [first, latest])
+    const { audioProps, playing, toggle, failed } = useClipPlayer(both?.wav, controls.selectAudio)
+    const sequence = playing ? audioProps.ref : undefined
+    const text = prefix + word + suffix
+    const phrase = !!(prefix || suffix)
     return (
-        <section key={wordIndex} className="word-comparison" aria-label="Compare the word">
-            <h3>Compare the word</h3>
-            <WordPlayer {...player} audio={takeAudio} timing={takeTiming} />
-            <WordPlayer {...player} audio={exampleAudio} timing={exampleTiming} speed={{ slow, onSlowChange }} />
+        <section className="word-comparison" aria-label={phrase ? "Compare the phrase" : "Compare the word"}>
+            {paired
+                ? <p className="comparison-phrase">{prefix}<mark>{word}</mark>{suffix}</p>
+                : <h3>Compare the word</h3>}
+            {paired && <WordPlayer {...controls} label="First take" text={text} clip={first} sequence={sequence} />}
+            <WordPlayer {...controls} label={paired ? "Latest take" : "You"} text={text} clip={latest}
+                sequence={sequence} offset={both?.latestStart} />
+            <WordPlayer {...controls} label="Example" text={text} clip={example} speed={{ slow, onSlowChange }} />
+            {paired && (
+                <div className="play-both-row">
+                    <audio {...audioProps} />
+                    <button type="button" className="play-both" disabled={controls.disabled || !both || failed}
+                        onClick={toggle}>
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            {playing ? <rect x="4" y="4" width="12" height="12" rx="2" /> : <path d="M5 3 17 10 5 17Z" />}
+                        </svg>
+                        {playing ? "Stop both" : "Play both"}
+                    </button>
+                    {failed && <p role="status">Play each take separately.</p>}
+                </div>
+            )}
         </section>
     )
+}
+
+export default function WordComparison({ wordIndex, first, take, example, clips, ...props }: WordComparisonProps) {
+    const original = useClip(first, clips.first)
+    const latest = useClip(take, clips.latest)
+    const model = useClip(example, clips.example)
+
+    return <Players key={wordIndex} {...props} prefix={clips.prefix} suffix={clips.suffix}
+        first={original} latest={latest} example={model} paired={!!clips.first} />
 }

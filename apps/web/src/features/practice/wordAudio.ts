@@ -68,3 +68,17 @@ export function wordWav(samples: Float32Array, sampleRate: number) {
     }
     return new Blob([bytes], { type: "audio/wav" })
 }
+
+type ClipSamples = { samples: Float32Array; sampleRate: number }
+
+// A single local clip keeps both takes on the same playback clock. Stopping
+// during the gap also stops the second take, even on mobile browsers.
+export function joinTakes(first: ClipSamples, latest: ClipSamples) {
+    if (first.sampleRate !== latest.sampleRate) return null
+    const rate = first.sampleRate
+    const offset = first.samples.length + Math.round(0.4 * rate)
+    const samples = new Float32Array(offset + latest.samples.length)
+    samples.set(first.samples)
+    samples.set(latest.samples, offset)
+    return { wav: wordWav(samples, rate), latestStart: offset / rate }
+}
