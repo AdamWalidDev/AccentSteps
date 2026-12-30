@@ -1,3 +1,4 @@
+import { weakestSound } from "./coachingSound.ts"
 import type { WordScore } from "./PassageRecorder"
 
 export class FeedbackLimitError extends Error {}
@@ -8,7 +9,7 @@ export type CoachingTip = {
 }
 
 export async function fetchFeedback(focusWord: WordScore, signal: AbortSignal): Promise<CoachingTip | null> {
-	if (!focusWord.phonemes?.length) return null
+	if (!weakestSound(focusWord)) return null
 
 	const response = await fetch("/feedback", {
 		method: "POST",

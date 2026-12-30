@@ -323,6 +323,70 @@ test("a late mobile coaching tip does not pull the reader back down", async ({pa
     expect(await page.evaluate(() => scrollY)).toBe(0);
 });
 
+test("a pending tip stays on the original sound through a weak retake and a later win", async ({page}) => {
+    await page.setViewportSize({width: 320, height: 640});
+    const gate = Promise.withResolvers();
+    const rainy = (accuracy, r, ay) => ({...word, accuracy,
+        phonemes: [{phoneme: "ɹ", accuracy: r}, {phoneme: "eɪ", accuracy: ay}]});
+    const calls = await practice(page, {tipReady: gate.promise, takes: [
+        [rainy(60, 42, 91)], [rainy(71, 85, 52)], [rainy(90, 92, 83)],
+    ]});
+    await submitTake(page);
+    const card = page.locator("#coach-feedback");
+    await expect(card.getByRole("heading", {name: "Practise the “r” in “rainy”"})).toBeVisible();
+    await submitTake(page, "Record again");
+    const cue = card.locator(".listening-cue");
+    await expect(cue).toContainText("“r” sound");
+    gate.resolve();
+    await expect(card.getByText("Start slowly, then blend the sounds together.")).toBeVisible();
+    await expect(card).not.toContainText("“ay”");
+    await submitTake(page, "Record again");
+    await expect(card.locator("#feedback-title")).toHaveText("Your score improved");
+    await expect(cue).toContainText("“r” sound");
+    await expect(card.locator(".next-practice-word")).toHaveCount(0);
+    await expect(card.locator(".coaching-tip")).toHaveCount(0);
+    expect(calls).toEqual(["recording", "tip", "recording", "recording"]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("retry keeps the original sound and a quota limit leaves the example available", async ({page}) => {
+    await practice(page, {takes: [[word], [{...word, phonemes: [{phoneme: "eɪ", accuracy: 47}]}]]});
+    const requests = [];
+    await page.route("**/feedback", route => {
+        requests.push(route.request().postDataJSON().focusWord);
+        return route.fulfill({status: requests.length === 1 ? 503 : 429});
+    });
+    await submitTake(page);
+    const retry = button(page, "Try again");
+    await expect(retry).toBeVisible();
+    await submitTake(page, "Record again");
+    await expect(retry).toBeVisible();
+    expect(requests).toEqual([word]);
+    await retry.click();
+    await expect(page.getByText(/You’ve used today’s 30 feedback requests/)).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    await expect(button(page, "Play the example of “rainy”")).toBeEnabled();
+    expect(requests).toEqual([word, word]);
+});
+
+test("no sound data gives a playable fallback and a new passage gets its own target", async ({page}) => {
+    const calls = await practice(page, {takes: [[{...word, phonemes: []}], [word], [
+        { ...word, word: "the", accuracy: 97 }, { ...word, word: "trail", accuracy: 92 },
+        { ...word, word: "was", accuracy: 91 },
+        { ...word, word: "challenging", phonemes: [{phoneme: "tʃ", accuracy: 51}] },
+    ]]});
+    await submitTake(page);
+    await expect(page.getByText("Listen to the example and try matching it.")).toBeVisible();
+    await expect(button(page, "Play the example of “rainy”")).toBeEnabled();
+    expect(calls).toEqual(["recording"]);
+    await submitTake(page, "Record again");
+    await expect(page.locator(".listening-cue")).toContainText("“r” sound");
+    await page.getByRole("button", {name: /Next passage/}).click();
+    await submitTake(page);
+    await expect(page.getByRole("heading", {name: "Practise the “ch” in “challenging”"})).toBeVisible();
+    expect(calls).toEqual(["recording", "recording", "tip", "recording", "tip"]);
+});
+
 function hike(accuracy, step, other = 95) {
     return ["challenging", "broke", "through", "the", "clouds"].map((word, i) => ({
         word, startMs: i * step, durationMs: step - 10,
@@ -342,13 +406,16 @@ test("the practised phrase plays first and latest, survives a third take and cle
     const feedback = page.locator("#coach-feedback");
     const fox = feedback.locator(".coach-fox");
     await expect(feedback.locator(".feedback-word")).toHaveText("through");
+    await expect(feedback.getByRole("heading", {name: "Worth another try"})).toBeVisible();
+    await expect(feedback.getByRole("heading", {name: "Practise the “th” in “through”"})).toBeVisible();
     await submitTake(page, "Record again");
     const both = button(page, "Play both");
     await expect(both).toBeEnabled();
     await expect(feedback.locator(".comparison-phrase")).toHaveText("broke through the clouds");
     await expect(feedback.locator("mark")).toHaveText("through");
     await expect(feedback.locator(".listening-cue")).toContainText("airflow");
-    await expect(feedback.locator(".focus-word-accuracy")).toHaveText("60% → 90% accuracy");
+    await expect(feedback.getByRole("heading", {name: "Your score improved"})).toBeVisible();
+    await expect(feedback.locator(".focus-word-accuracy")).toHaveText("Word score 60% → 90%");
     await expect(fox).toHaveAttribute("data-pose", "celebrating");
     await expect(page.locator(".improved-word")).toHaveAttribute("aria-pressed", "true");
     const players = page.locator(".word-player audio");
@@ -372,9 +439,16 @@ test("the practised phrase plays first and latest, survives a third take and cle
     await expect(players.last()).toHaveJSProperty("paused", false);
     expect(calls).toEqual(["recording", "tip", "recording"]);
 
-    await page.locator(".focus-word", {hasText: "challenging"}).click();
+    const next = feedback.getByRole("button", {name: /Ready to practise.*challenging/});
+    await expect(next).toBeVisible();
+    await next.focus();
+    await page.keyboard.press("Enter");
+    await expect(feedback).toBeFocused();
+    await expect(next).toHaveCount(0);
+    await expect(page.locator(".focus-word[aria-pressed=true]")).toHaveText("challenging");
     await expect(feedback.locator(".feedback-word")).toHaveText("challenging");
     await expect(fox).toHaveAttribute("data-pose", "coaching");
+    await expect(feedback.locator(".listening-cue")).toContainText("“ch”");
     await page.locator(".improved-word").click();
     await expect(both).toBeEnabled();
     await expect(feedback.locator(".feedback-word")).toHaveText("through");
@@ -382,7 +456,7 @@ test("the practised phrase plays first and latest, survives a third take and cle
     await submitTake(page, "Record again");
     await expect(both).toBeEnabled();
     await expect(fox).toHaveAttribute("data-pose", "coaching");
-    await expect(feedback.locator(".focus-word-accuracy")).toHaveText("60% → 88% accuracy");
+    await expect(feedback.locator(".focus-word-accuracy")).toHaveText("Word score 60% → 88%");
     await duration(players.first()).toBeCloseTo(0.35, 2);
     await duration(players.nth(1)).toBeCloseTo(0.39, 2);
     await both.click();

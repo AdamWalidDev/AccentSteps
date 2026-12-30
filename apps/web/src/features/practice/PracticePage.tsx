@@ -4,9 +4,10 @@ import CoachFox from "./CoachFox"
 import LessonArtwork from "./LessonArtwork"
 import { FeedbackLimitError, fetchFeedback, type CoachingTip } from "./feedback"
 import WordComparison from "./WordComparison"
-import { reviewTake, reviewThreshold, splitPassage, type AssessedTake, type PracticeTarget } from "./focusWord"
+import { nextPracticeWord, reviewTake, reviewThreshold, splitPassage, type AssessedTake, type PracticeTarget } from "./focusWord"
 import { comparisonClips } from "./comparisonClips"
 import { listeningCue } from "./listeningCue"
+import { practicePrompt, tipText, weakestSound } from "./coachingSound"
 import { passages } from "./passage"
 import { useDesktopLayout } from "./useDesktopLayout"
 import PassageRecorder, { type RecorderStatus, type WordScore } from "./PassageRecorder"
@@ -25,6 +26,8 @@ type FeedbackResult =
 	| { status: "limited" }
 	| { status: "error" }
 
+type WordFeedback = FeedbackResult & { source: WordScore }
+
 export default function PracticePage({ initialPassageId, onBack, uploadsEnabled }: PracticePageProps) {
 	const [status, setStatus] = useState<RecorderStatus>("idle")
 	const [slowExamples, setSlowExamples] = useState(false)
@@ -36,7 +39,7 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 	const wide = useDesktopLayout()
 	const hasFeedback = showReview && !!review
 	const [focusIndex, setFocusIndex] = useState(-1)
-	const [feedbackByIndex, setFeedbackByIndex] = useState<Partial<Record<number, FeedbackResult>>>({})
+	const [feedbackByIndex, setFeedbackByIndex] = useState<Partial<Record<number, WordFeedback>>>({})
 	const feedbackController = useRef<AbortController | null>(null)
 	const feedbackCard = useRef<HTMLElement>(null)
 	const firstTake = useRef<AssessedTake | undefined>(undefined)
@@ -48,18 +51,22 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 	const wordCount = passage.text.match(/\S+/g)?.length ?? 0
 	const parts = splitPassage(passage.text)
 	const focusWord = review?.highlights.get(focusIndex)
-	const feedback = feedbackByIndex[focusIndex]
+	const feedback = review?.latest.matched.has(focusIndex) ? feedbackByIndex[focusIndex] : undefined
+	const tip = feedback?.status === "ready" ? feedback.tip : null
+	const target = tip?.phoneme ?? (feedback && weakestSound(feedback.source))
+	const prompt = focusWord && practicePrompt(parts[focusIndex], target)
 	const clips = review && focusWord && comparisonClips(parts, focusIndex, focusWord, passage.exampleWords,
 		review.latest, review.first)
 	const original = clips?.first && review?.first?.matched.get(focusIndex)
 	const paired = !!original
 	const improved = review?.improved.has(focusIndex)
 	const needsTip = focusWord && focusWord.accuracy < reviewThreshold
-	const heading = improved ? "Higher score" : paired ? "Compare your takes"
-		: review?.allPassed ? "Nice work!" : "Coach feedback"
+	const nextWord = review && paired && nextPracticeWord(review, focusIndex)
+	const heading = improved ? "Your score improved" : paired ? "Compare your takes"
+		: needsTip ? "Worth another try" : review?.allPassed ? "Nice work!" : "Coach feedback"
 	const celebrate = review?.celebrate === focusIndex || (review?.allPassed && !review.first)
 	const feedbackPose = celebrate ? "celebrating"
-		: feedback?.status === "loading" ? "thinking"
+		: needsTip && feedback?.status === "loading" ? "thinking"
 		: focusWord ? "coaching" : "resting"
 
 	// The full recordings and word clips share one playback control.
@@ -83,14 +90,15 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 		card.scrollIntoView({ block: "nearest", behavior: reduced ? "instant" : "smooth" })
 	}, [review])
 
-	// Each take owns its requests. Switching words keeps pending and completed tips.
+	// The API coaches a word and sound. Keep that target and its tip for this
+	// passage position across retakes, even if a different sound scores lower.
 	async function loadFeedback(index: number, word: WordScore) {
-		if (!uploadsEnabled) return
+		if (!uploadsEnabled || !weakestSound(word)) return
 
 		feedbackController.current ??= new AbortController()
 		const { signal } = feedbackController.current
 		function update(result: FeedbackResult) {
-			if (!signal.aborted) setFeedbackByIndex(previous => ({ ...previous, [index]: result }))
+			if (!signal.aborted) setFeedbackByIndex(previous => ({ ...previous, [index]: { ...result, source: word } }))
 		}
 
 		update({ status: "loading" })
@@ -102,11 +110,13 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 		}
 	}
 
-	function handleWordScores(scores: WordScore[], take?: Blob) {
-		feedbackController.current?.abort()
-		feedbackController.current = null
-		setFeedbackByIndex({})
+	function focusOnWord(result: Review, index: number) {
+		setFocusIndex(index)
+		const word = result.latest.matched.get(index)
+		if (word && word.accuracy < reviewThreshold && !feedbackByIndex[index]) void loadFeedback(index, word)
+	}
 
+	function handleWordScores(scores: WordScore[], take?: Blob) {
 		if (!scores.length || !take) {
 			setReview(undefined)
 			setFocusIndex(-1)
@@ -117,9 +127,7 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 		// Keep just the first matched assessment and the current take for this passage.
 		if (!firstTake.current && result.latest.matched.size) firstTake.current = result.latest
 		setReview(result)
-		setFocusIndex(result.focus)
-		const selected = result.highlights.get(result.focus)
-		if (selected && selected.accuracy < reviewThreshold) void loadFeedback(result.focus, selected)
+		focusOnWord(result, result.focus)
 	}
 
 	function handleTakeStart() {
@@ -138,17 +146,22 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 		}
 	}
 
-	function selectWord(index: number, word: WordScore) {
-		if (index !== focusIndex) {
+	function selectWord(index: number, moveFocus = false) {
+		if (review && index !== focusIndex) {
 			selectAudio(null)
-			setFocusIndex(index)
-			if (word.accuracy < reviewThreshold && !feedbackByIndex[index]) void loadFeedback(index, word)
+			focusOnWord(review, index)
 		}
 		// Scroll after React has laid out the newly selected word and tip.
-		requestAnimationFrame(() => feedbackCard.current?.scrollIntoView({ block: "nearest" }))
+		requestAnimationFrame(() => {
+			if (moveFocus) feedbackCard.current?.focus({ preventScroll: true })
+			feedbackCard.current?.scrollIntoView({ block: "nearest" })
+		})
 	}
 
 	function handleNextPassage() {
+		feedbackController.current?.abort()
+		feedbackController.current = null
+		setFeedbackByIndex({})
 		firstTake.current = undefined
 		previousTarget.current = undefined
 		handleWordScores([])
@@ -257,7 +270,7 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 									aria-pressed={index === focusIndex}
 									aria-label={`${part}, ${progress ? "improved, " : ""}${word.accuracy}% accuracy`}
 									aria-controls="coach-feedback"
-									onClick={() => selectWord(index, word)}
+									onClick={() => selectWord(index)}
 								>
 									{part}
 								</button>
@@ -291,7 +304,7 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 
 			{review && (showReview || (status === "recording" && exitTop !== undefined)) && (
 				<section ref={feedbackCard} id="coach-feedback" className="focus-word-card" data-improved={improved || undefined} aria-labelledby="feedback-title"
-					inert={!showReview}
+					tabIndex={-1} inert={!showReview}
 					style={{ top: showReview ? undefined : exitTop }}
 					onAnimationEnd={event => {
 						if (event.target === event.currentTarget) setExitTop(undefined)
@@ -316,17 +329,17 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 								<>
 									<p className="feedback-word">{parts[focusIndex]}</p>
 									<p className="focus-word-accuracy" role="status" aria-label={original
-										? `First take ${original.accuracy}%, latest take ${focusWord.accuracy}% accuracy`
+										? `Word score, first take ${original.accuracy}%, latest take ${focusWord.accuracy}%`
 										: undefined}>
-										{original && <span>{original.accuracy}% → </span>}
-										{focusWord.accuracy}% accuracy
+										Word score {original && <span>{original.accuracy}% → </span>}
+										{focusWord.accuracy}%
 									</p>
 								</>
 							)}
 						</div>
 					</div>
 					{original && (
-						<p className="listening-cue">{listeningCue(parts[focusIndex], original)}</p>
+						<p className="listening-cue">{listeningCue(parts[focusIndex], feedback?.source ?? original, target)}</p>
 					)}
 					{!focusWord ? (
 						<p role="status">{review.allPassed
@@ -334,20 +347,19 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 							: "We couldn’t match the scores to the passage. Try reading it again."}</p>
 					) : needsTip && (
 						<div className="coaching-tip" role="status" aria-atomic="true" aria-busy={feedback?.status === "loading"}>
+							{!paired && prompt && <h3>{prompt}</h3>}
 							{feedback?.status === "loading" && <p>Getting your pronunciation tip…</p>}
-							{feedback?.status === "ready" && (feedback.tip ? (
-								<>
-									{feedback.tip.phoneme && <h3>Practise the /{feedback.tip.phoneme}/ sound</h3>}
-									<p>{feedback.tip.text}</p>
-								</>
-							) : <p>No pronunciation tip is available for this word.</p>)}
+							{tip && <p>{tipText(tip.text)}</p>}
+							{!tip && feedback?.status !== "loading" && (
+								<p>Listen to the example and try matching it.</p>
+							)}
 							{feedback?.status === "limited" && (
 								<p>You’ve used today’s 30 feedback requests. You can still replay your recording. New tips are available after midnight UTC.</p>
 							)}
 							{uploadsEnabled && feedback?.status === "error" && (
 								<>
 									<p>We couldn’t load your pronunciation tip.</p>
-									<button type="button" className="retry-feedback" onClick={() => loadFeedback(focusIndex, focusWord)}>
+									<button type="button" className="retry-feedback" onClick={() => loadFeedback(focusIndex, feedback.source)}>
 										Try again
 									</button>
 								</>
@@ -367,6 +379,12 @@ export default function PracticePage({ initialPassageId, onBack, uploadsEnabled 
 							disabled={status !== "idle"}
 							selectAudio={selectAudio}
 						/>
+					)}
+					{nextWord && (
+						<button type="button" className="next-practice-word" disabled={status !== "idle"}
+							onClick={() => selectWord(nextWord.index, true)}>
+							Ready to practise <strong>“{parts[nextWord.index]}”</strong>? <span aria-hidden="true">→</span>
+						</button>
 					)}
 				</section>
 			)}

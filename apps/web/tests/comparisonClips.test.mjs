@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { comparisonClips } from "../src/features/practice/comparisonClips.ts"
 import { listeningCue } from "../src/features/practice/listeningCue.ts"
-import { reviewTake, splitPassage } from "../src/features/practice/focusWord.ts"
+import { nextPracticeWord, reviewTake, splitPassage } from "../src/features/practice/focusWord.ts"
 import { passages } from "../src/features/practice/passage.ts"
 import { joinTakes } from "../src/features/practice/wordAudio.ts"
 
@@ -107,6 +107,21 @@ test("a partial reading shortens both clips equally without crossing punctuation
     const phrase = clips(compare(first, paused))
     assert.equal(phrase.prefix, "")
     assert.equal(phrase.suffix, " the clouds")
+})
+
+test("only a qualifying comparison offers the next low, matched and timed word", () => {
+    const first = reviewTake(parts, reading(60), new Blob()).latest
+    const latest = reading(91, 62)
+    const score = word => latest.find(entry => entry.word === word)
+    score("trail").accuracy = 67
+    score("broke").accuracy = 50
+    score("broke").startMs = null
+    latest.push({...score("sun"), accuracy: 45})
+    const review = compare(first, latest)
+    assert.equal(nextPracticeWord(review, through).index, challenging)
+    assert.equal(nextPracticeWord(review, challenging), undefined)
+    assert.equal(nextPracticeWord(compare(first, reading(91)), through), undefined)
+    assert.equal(nextPracticeWord(compare(first, reading(69, 50)), through), undefined)
 })
 
 test("every word in the current lessons has a dedicated listening cue", () => {
