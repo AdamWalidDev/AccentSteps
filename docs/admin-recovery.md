@@ -36,9 +36,10 @@ The service does not expose a public reset route.
 
 ## Integration test
 
-With .NET 10, dotnet-ef 10, Node 22+, OpenSSL and Docker installed, run
+With .NET 10, Node 22+, OpenSSL and Docker installed, run
 
 ```sh
+(cd apps/api/src/AccentSteps.Api && dotnet tool restore)
 docker pull postgres:17-alpine
 dotnet build apps/api/src/AccentSteps.Api -c Release
 node --test apps/api/tests/adminRecovery.test.mjs
