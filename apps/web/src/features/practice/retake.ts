@@ -7,9 +7,9 @@ export function animateRetake(pill: HTMLButtonElement, origin: RetakeOrigin) {
 
     const from = origin.button
     const to = pill.getBoundingClientRect()
-    // Return to the top when possible, but keep Stop reachable on short screens.
+    // Return to the passage while keeping Stop and Cancel reachable on short screens.
     const currentScroll = window.scrollY
-    const bottom = to.bottom + currentScroll
+    const bottom = (pill.parentElement?.getBoundingClientRect().bottom ?? to.bottom) + currentScroll
     const target = Math.max(0, bottom + 16 - window.innerHeight)
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         window.scrollTo({ top: target, behavior: "instant" })
@@ -33,18 +33,21 @@ export function animateRetake(pill: HTMLButtonElement, origin: RetakeOrigin) {
         cancelAnimationFrame(frame)
         if (scrolling) pageStyle.minHeight = previousHeight
         pill.style.transform = ""
+        pill.style.width = ""
+        pill.style.height = ""
         pill.style.borderRadius = ""
     }
 
     function draw(now: number) {
-        const t = Math.max(0, Math.min(1, (now - start) / 480))
+        const t = Math.max(0, Math.min(1, (now - start) / 300))
         const remaining = 1 - t * t * (3 - 2 * t)
         if (scrolling) {
             window.scrollTo({ top: target + (origin.scrollY - target) * remaining, behavior: "instant" })
         }
-        const sx = 1 + (from.width / to.width - 1) * remaining
-        const sy = 1 + (from.height / to.height - 1) * remaining
-        pill.style.transform = `translate(${dx * remaining}px, ${dy * remaining}px) scale(${sx}, ${sy})`
+        // Resize inside the fixed grid row so the Stop label keeps its natural proportions.
+        pill.style.width = `${to.width + (from.width - to.width) * remaining}px`
+        pill.style.height = `${to.height + (from.height - to.height) * remaining}px`
+        pill.style.transform = `translate(${dx * remaining}px, ${dy * remaining}px)`
         pill.style.borderRadius = `${50 - 40 * remaining}px`
         if (t < 1) frame = requestAnimationFrame(draw)
         else finish()

@@ -29,8 +29,9 @@ type PassageRecorderProps = {
     children?: ReactNode
 }
 
-function formatTime(seconds: number): string {
+function formatTime(seconds: number, showTenths: boolean): string {
     if (!Number.isFinite(seconds)) return "--:--"
+    if (showTenths) return `0:${seconds.toFixed(1).padStart(4, "0")}`
 
     const minutes = Math.floor(seconds / 60)
     const remainingSeconds = Math.floor(seconds % 60)
@@ -53,11 +54,13 @@ export default function PassageRecorder({
     const [currentTime, setCurrentTime] = useState(0)
     const [duration, setDuration] = useState(0)
 
-    const isAnalysing = status === "analysing"
     const audioUrl = recording?.url
     const audioBlob = recording?.passage === passage ? recording.audio : null
-    const showReview = audioBlob !== null && !isAnalysing
+    const showReview = audioBlob !== null && status !== "analysing" && status !== "recording"
     const progress = duration > 0 ? currentTime / duration : 0
+    const showTenths = duration > 0 && duration < 1
+    const elapsedLabel = formatTime(currentTime, showTenths)
+    const durationLabel = formatTime(duration, showTenths)
 
     useEffect(() => {
         return () => {
@@ -93,6 +96,9 @@ export default function PassageRecorder({
                     return
                 }
 
+                // Only a completed take replaces the last recording and its feedback.
+                onWordScores([])
+                setNotice(undefined)
                 setRecording({ audio, passage, url: URL.createObjectURL(audio) })
                 if (timedOut) {
                     capture.abort()
@@ -108,9 +114,9 @@ export default function PassageRecorder({
             // Measure only after permission succeeds, before removing playback and feedback.
             const button = againRef.current?.getBoundingClientRect()
             setRetake(button ? { button, scrollY: window.scrollY } : null)
-            setNotice(undefined)
+            setCurrentTime(0)
+            setDuration(0)
             setMicrophoneStream(stream)
-            setRecording(null)
             onTakeStart()
             onStatusChange("recording")
         } catch (error) {
@@ -122,6 +128,21 @@ export default function PassageRecorder({
             setNotice({ message: "Could not start recording. Check your microphone permissions.", canRetry: notice?.canRetry })
             console.error("Could not start recording:", error)
         }
+    }
+
+    function handleCancelRecording() {
+        if (!recorderRef.current) return
+        captureRef.current?.abort()
+        captureRef.current = null
+        recorderRef.current.discard()
+        recorderRef.current = null
+        setMicrophoneStream(null)
+        setRetake(null)
+        onStatusChange("idle")
+        requestAnimationFrame(() => {
+            if (retake && againRef.current) window.scrollTo({ top: retake.scrollY, behavior: "instant" })
+            againRef.current?.focus({ preventScroll: true })
+        })
     }
 
     function handleStopRecording() {
@@ -228,19 +249,29 @@ export default function PassageRecorder({
                                 )}
                             </svg>
                         </button>
-                        <Waveform audioBlob={audioBlob} progress={progress} />
-                        <span>{formatTime(currentTime)} / {formatTime(duration)}</span>
+                        <div className="recording-waveform">
+                            <Waveform audioBlob={audioBlob} progress={progress} onDuration={setDuration} />
+                            <input type="range" min="0" max={duration} step="0.1" value={currentTime}
+                                disabled={duration <= 0 || status !== "idle"}
+                                aria-label="Seek in your recording" title="Tap to jump"
+                                aria-valuetext={`${elapsedLabel} of ${durationLabel}`}
+                                onChange={event => {
+                                    const time = event.currentTarget.valueAsNumber
+                                    if (audioRef.current) audioRef.current.currentTime = time
+                                    setCurrentTime(time)
+                                }} />
+                        </div>
+                        <span>{elapsedLabel} / {durationLabel}</span>
                     </div>
                     <audio
                         onTimeUpdate={(event) => setCurrentTime(event.currentTarget?.currentTime)}
-                        onDurationChange={(event) => setDuration(event.currentTarget?.duration)}
+                        onDurationChange={event => {
+                            const seconds = event.currentTarget.duration
+                            if (Number.isFinite(seconds)) setDuration(seconds)
+                        }}
                         ref={audioRef}
                         src={audioUrl}
-                        onLoadStart={() => {
-                            setIsPlaying(false)
-                            setCurrentTime(0)
-                            setDuration(0)
-                        }}
+                        onLoadStart={() => setIsPlaying(false)}
                         onPlay={() => setIsPlaying(true)}
                         data-playing={isPlaying}
                         onPause={() => setIsPlaying(false)}
@@ -251,10 +282,10 @@ export default function PassageRecorder({
             )}
             {!hasFeedback && (
                 <div className="assessment-status" role="status" aria-atomic="true">
-                    {notice?.message}
+                    {status === "idle" && notice?.message}
                 </div>
             )}
-            {uploadsEnabled && audioBlob && notice?.canRetry && (
+            {uploadsEnabled && showReview && notice?.canRetry && (
                 <button type="button" className="retry-assessment" disabled={status !== "idle"}
                     onClick={() => analyseRecording(audioBlob)}>
                     Retry assessment
@@ -275,7 +306,8 @@ export default function PassageRecorder({
             ) : (
                 <>
                     <RecorderControl retake={retake} status={status} stream={microphoneStream}
-                        onStart={handleStartRecording} onStop={handleStopRecording} />
+                        onStart={handleStartRecording} onStop={handleStopRecording} onCancel={handleCancelRecording}
+                        uploadsEnabled={uploadsEnabled} />
                     <div className="recorder-navigation" aria-hidden={status !== "idle"} inert={status !== "idle"}>
                         {children}
                         {uploadsEnabled ? (

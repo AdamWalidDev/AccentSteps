@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react"
 import { waveformBars } from "./waveformBars"
 
-export default function Waveform({ audioBlob, progress }: { audioBlob: Blob; progress: number }) {
+type WaveformProps = {
+    audioBlob: Blob
+    progress: number
+    onDuration: (duration: number) => void
+}
+
+export default function Waveform({ audioBlob, progress, onDuration }: WaveformProps) {
     const [bars, setBars] = useState<number[]>([])
 
     useEffect(() => {
@@ -13,6 +19,8 @@ export default function Waveform({ audioBlob, progress }: { audioBlob: Blob; pro
             .then(audio => {
                 if (!active || !audio) return
 
+                // Some MediaRecorder blobs report an infinite media duration until playback ends.
+                onDuration(audio.duration)
                 setBars(waveformBars(audio.getChannelData(0), 60))
             })
             .catch(error => {
@@ -23,10 +31,10 @@ export default function Waveform({ audioBlob, progress }: { audioBlob: Blob; pro
             active = false
             void audioContext.close()
         }
-    }, [audioBlob])
+    }, [audioBlob, onDuration])
 
     return (
-        <svg width="100%" height="40" viewBox="0 0 600 40" preserveAspectRatio="none">
+        <svg aria-hidden="true" width="100%" height="40" viewBox="0 0 600 40" preserveAspectRatio="none">
             {bars.map((height, index) => (
                 <rect
                     key={index}

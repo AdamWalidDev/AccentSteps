@@ -12,6 +12,8 @@ type ControlProps = {
     stream: MediaStream | null
     onStart: () => void
     onStop: () => void
+    onCancel: () => void
+    uploadsEnabled: boolean
 }
 
 export function MicrophoneIcon() {
@@ -97,7 +99,7 @@ function LiveWaveform({ stream, fox }: { stream: MediaStream | null; fox: RefObj
     )
 }
 
-export default function RecorderControl({ retake, status, stream, onStart, onStop }: ControlProps) {
+export default function RecorderControl({ retake, status, stream, onStart, onStop, onCancel, uploadsEnabled }: ControlProps) {
     const pill = useRef<HTMLButtonElement>(null)
     const fox = useRef<SVGSVGElement>(null)
     const starting = status === "starting"
@@ -154,6 +156,17 @@ export default function RecorderControl({ retake, status, stream, onStart, onSto
                     </svg>
                 )}
             </button>
+            {recording && (
+                <button type="button" className="cancel-take" onClick={() => {
+                    pill.current?.focus({ preventScroll: true })
+                    onCancel()
+                }}>
+                    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                    </svg>
+                    Cancel take{uploadsEnabled && " (won’t use a check)"}
+                </button>
+            )}
         </div>
     )
 }
