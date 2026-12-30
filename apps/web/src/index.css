@@ -60,13 +60,12 @@
   box-sizing: border-box;
 }
 
-/* Let page backgrounds reach the edges while keeping the original 1126px
-   layout (including its two 1px borders) centred on wide screens. */
+/* Keep the header and background full width. Centre up to 1440px of content. */
 @media (width > 1126px) {
   #root {
     container-type: inline-size;
     border-inline: none;
-    --page-gutter: max(0px, (100cqi - 1124px) / 2);
+    --page-gutter: max(0px, (100cqi - 1440px) / 2);
   }
 }
 

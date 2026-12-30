@@ -44,6 +44,22 @@ async function submitTake(page, start = "Start recording") {
     await expect(page.getByRole("heading", {name: "Your recording"})).toBeVisible();
 }
 
+test("desktop content grows with the window and stays centred at 1440px", async ({page}) => {
+    await practice(page, {guest: true});
+    for (const width of [1280, 1536, 2560]) {
+        await page.setViewportSize({width, height: 900});
+        const left = await page.locator(".practice-card").boundingBox();
+        const right = await page.locator(".recorder-section").boundingBox();
+        const contentWidth = Math.min(width - 32, 1440);
+        expect(left.x).toBe((width - contentWidth) / 2);
+        expect(right.x + right.width - left.x).toBeCloseTo(contentWidth, 1);
+        await expect(page.locator(".practice-header")).toHaveJSProperty("offsetWidth", width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+    await button(page, "Back to lessons").click();
+    expect(await page.locator(".lesson-card").boundingBox()).toMatchObject({x: 560, width: 1440});
+});
+
 test("desktop keeps the passage in place as the recording panel becomes feedback", async ({page}) => {
     await page.setViewportSize({width: 1536, height: 864});
     await page.emulateMedia({colorScheme: "dark", reducedMotion: "reduce"});
@@ -76,7 +92,9 @@ test("desktop keeps the passage in place as the recording panel becomes feedback
         expect(action.x + action.width).toBeLessThan(feedback.x);
     }
     for (const selector of [".main-content", ".practice-header", ".lesson-banner"]) {
-        expect(await page.locator(selector).boundingBox()).toMatchObject({x: 0, width: 1536});
+        const bounds = await page.locator(selector).boundingBox();
+        expect(bounds.x).toBe(0);
+        expect(bounds.width).toBeCloseTo(1536, 1);
     }
     await page.setViewportSize({width: 390, height: 844});
     await expect(page.locator(".recorder-actions")).toHaveCSS("position", "fixed");

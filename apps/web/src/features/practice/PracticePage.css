@@ -1,6 +1,6 @@
 .main-content {
     --practice-gap: 24px;
-    --practice-inset: calc(16px + var(--page-gutter));
+    --practice-inset: max(16px, var(--page-gutter));
     --practice-paper: #fcf7f0;
     isolation: isolate;
     display: flex;
@@ -416,7 +416,7 @@ html:has(.discard-dialog[open]) {
     box-sizing: border-box;
     min-height: calc(var(--scene-height) - 6px);
     margin: 0 calc(-1 * var(--practice-inset)) calc(-1 * var(--practice-gap));
-    padding: clamp(12px, 4vw, 38px) calc(clamp(20px, 3vw, 36px) + var(--page-gutter)) 16px;
+    padding: clamp(12px, 4vw, 38px) max(clamp(20px, 3vw, 36px), var(--page-gutter)) 16px;
     color: #0b132b;
     text-align: left;
 }

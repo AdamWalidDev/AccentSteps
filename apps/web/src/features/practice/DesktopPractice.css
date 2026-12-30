@@ -1,7 +1,7 @@
 @media (min-width: 800px) {
     .main-content {
-        --panel-padding: clamp(16px, 2vw, 26px);
-        --practice-gap: clamp(16px, 1.8vw, 22px);
+        --panel-padding: clamp(16px, 2vw, 32px);
+        --practice-gap: clamp(16px, 1.8vw, 28px);
         display: grid;
         grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
         align-content: start;
@@ -65,7 +65,7 @@
     .practice-card-title svg { color: #e64b04; }
 
     .practice-text {
-        font-size: clamp(23px, 2.85vw, 32px);
+        font-size: clamp(23px, 2.85vw, 38px);
         letter-spacing: -.017em;
         padding-top: 16px;
         text-wrap: pretty;

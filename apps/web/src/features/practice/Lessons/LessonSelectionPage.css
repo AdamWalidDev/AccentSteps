@@ -1,5 +1,5 @@
 .lesson-selection-page {
-  --lesson-inset: calc(20px + var(--page-gutter));
+  --lesson-inset: max(20px, var(--page-gutter));
   display: flex;
   flex-direction: column;
   min-height: 100svh;
