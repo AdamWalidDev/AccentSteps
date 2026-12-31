@@ -266,7 +266,6 @@ export default function PassageRecorder({
                         onStart={handleStartRecording} onStop={() => recorderRef.current?.stop()}
                         onCancel={handleCancelRecording} uploadsEnabled={canCheck} maxSeconds={maxSeconds}
                         preparingCheck={preparingCheck}
-                        onRepeatTap={() => setNotice("Nothing sent. Tap Check pronunciation once when you’re ready.")}
                         preview={preview ? playback : null} action={action} onCheck={analyseRecording}>
                         {preview && (
                             <div className="preview-actions">

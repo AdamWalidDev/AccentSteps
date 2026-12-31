@@ -152,6 +152,10 @@
     background: var(--record-gradient);
 }
 
+.recorder-control[data-state="preview"] .record-pill:disabled::before {
+    filter: saturate(.35);
+}
+
 .record-pill:active:enabled::before {
     filter: brightness(.92);
 }
@@ -354,6 +358,10 @@
 
     .recorder-control[data-retake][data-state="recording"] .recording-timer {
         animation-delay: 140ms;
+    }
+
+    .recorder-control[data-state="preview"] .record-pill::before {
+        transition: filter 120ms ease;
     }
 
     .recorder-control[data-state="analysing"] .pill-check {
