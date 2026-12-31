@@ -48,6 +48,7 @@ type AssessmentResult = {
     message: string
     assessment: { words: WordScore[] } | null
     canRetry?: boolean
+    exhausted?: boolean
 }
 
 async function fetchToken(signal: AbortSignal): Promise<string> {
@@ -102,6 +103,7 @@ export async function requestAssessment(
             message: "You’ve used all 10 pronunciation checks for today. You can still listen to your recording. Checks reset at midnight UTC.",
             assessment: null,
             canRetry: false,
+            exhausted: true,
         }
     }
     if (!response.ok) throw new Error(`Assessment failed (HTTP ${response.status})`)

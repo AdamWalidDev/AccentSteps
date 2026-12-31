@@ -7,6 +7,16 @@ public sealed class RecordingLimitService(AppDbContext db)
 {
 	private const int DailyLimit = 10;
 
+	public async Task<int> RemainingAsync(string userId, CancellationToken cancellationToken)
+	{
+		var today = DateOnly.FromDateTime(DateTime.UtcNow);
+		var used = await db.DailyRecordingUsages
+			.Where(d => d.UserId == userId && d.UsageDate == today)
+			.Select(d => d.RecordingCount)
+			.SingleOrDefaultAsync(cancellationToken);
+		return Math.Max(0, DailyLimit - used);
+	}
+
 	public async Task<bool> TryConsumeAsync(
 		string userId,
 		CancellationToken cancellationToken)

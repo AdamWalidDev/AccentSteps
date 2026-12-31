@@ -128,6 +128,7 @@ test("a 429 response explains the daily limit without offering a retry", async t
     })
 
     const result = await requestAssessment(new Blob(["take"]), "Rain falls.", new AbortController().signal)
+    assert.equal(result.exhausted, true)
     assert.match(result.message, /10 pronunciation checks/)
     assert.match(result.message, /midnight UTC/)
     assert.equal(result.assessment, null)
@@ -140,7 +141,7 @@ test("a failed token request never sends audio", async t => {
     assert.equal(request.mock.callCount(), 1)
 })
 
-test("stopping while the token is pending reuses the request and uploads only once", async t => {
+test("checking while the token is pending reuses the request and uploads only once", async t => {
     const { signal } = new AbortController()
     const token = Promise.withResolvers()
     const request = t.mock.method(globalThis, "fetch", async url =>
@@ -154,7 +155,7 @@ test("stopping while the token is pending reuses the request and uploads only on
     assert.equal(request.mock.calls[1].arguments[1].headers.RequestVerificationToken, "prepared")
 })
 
-test("a failed prefetch retries the token on stop without duplicating assessment", async t => {
+test("a failed prefetch retries the token on check without duplicating assessment", async t => {
     const { signal } = new AbortController()
     const urls = []
     t.mock.method(globalThis, "fetch", async url => {

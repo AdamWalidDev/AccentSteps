@@ -14,13 +14,19 @@ banner and passage in place so the learner can find the word they just read.
   microphone waveform and **■ Stop** share the pill. Tapping anywhere on it
   stops the take. **Cancel take** releases the microphone without submitting audio
   and returns to the previous review if there was one.
-- **During assessment**, keep the passage and button centre fixed. Collapse
-  the waveform into a white spinner as the pill narrows to a circle over
-  620 ms. Keep the caption and navigation space reserved to prevent jumps.
+- **Stop** releases the microphone and keeps the recording in browser memory.
+  For an eligible take, lift the waveform into the coach bubble for optional
+  playback and seeking. Change the pill to **Check pronunciation** in place.
+  Show the cost and remaining daily checks below it. **Record again** and
+  **Next passage** use no checks and require no confirmation.
+- **Check pronunciation** submits the take. Keep the passage and button centre
+  fixed. Fade the label as the pill narrows to a circle over 300 ms and draws
+  the white spinner. Keep the caption and navigation space reserved.
   For reduced motion, show each state immediately with a static meter and ring.
 - **During review**, show **Your recording** below the passage with a play
   button, waveform, elapsed time and total duration. Tap the waveform or use
-  the arrow keys to seek. Local previews without uploads move directly to review.
+  the arrow keys to seek. Guests, timed-out or oversized takes and
+  learners out of checks go directly to local review with replay and retakes.
 - **Record again** keeps the review visible until the microphone is ready.
   Expand the tapped button directly into the live waveform over 300 ms, bringing
   the passage back into view at the same pace. Skip the initial microphone and
@@ -36,7 +42,8 @@ banner and passage in place so the learner can find the word they just read.
 
 - Keep the first matched, assessed recording and the latest one in memory for
   the current passage. Cancel restores the review. Moving to a different
-  passage or leaving practice clears the comparison. Guest audio stays local.
+  passage or leaving practice clears the comparison. Unchecked takes never
+  replace the first assessed recording or its target. Guest audio stays local.
 - Keep the practised word selected when the same occurrence can be matched.
   Compare up to four contiguous words in the first take, latest take and
   example. Shorten the phrase at punctuation, gaps and uncertain matches.

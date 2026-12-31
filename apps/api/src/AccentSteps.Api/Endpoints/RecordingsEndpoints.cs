@@ -15,6 +15,21 @@ public static class RecordingsEndpoints
 	{
 		var recordingsRoot = Path.Combine(app.Environment.ContentRootPath, "Recordings");
 
+		app.MapGet("/recordings/usage", async (ClaimsPrincipal user, HttpResponse response,
+			RecordingLimitService limitService, CancellationToken cancellationToken) =>
+		{
+			response.Headers.CacheControl = "private, no-store";
+			var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+			if (string.IsNullOrEmpty(userId)) return Results.Forbid();
+
+			int? remaining = user.IsInRole("Admin")
+				? null
+				: await limitService.RemainingAsync(userId, cancellationToken);
+			return Results.Ok(new { remaining });
+		})
+		.RequireAuthorization("BetaAccess")
+		.DisableCookieRedirect();
+
 		app.MapPost("/recordings", async (IFormFile? audio, [FromForm] string? passage,
 			AudioConverter converter,
 			SpeechRecognitionService speech,
