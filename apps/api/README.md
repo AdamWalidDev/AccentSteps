@@ -103,8 +103,9 @@ offline test prerequisites below.
 ## Recording limits and privacy
 
 Recording stops at 60 seconds. A timeout keeps the take in the browser for
-playback. **Stop** also keeps audio local. Only **Check pronunciation**
-sends an eligible take and its passage for assessment. Audio
+playback. **Stop** also keeps audio local. **Check pronunciation** submits
+an eligible take. Only an explicit **Retry check** after a provider failure
+resends the take for assessment. **Get result** sends no audio. Audio
 over 5 MiB stays local. The server independently checks the file size (413),
 limits the entire request to 5 MiB plus 64 KiB for the form, and checks decoded
 PCM duration (422). Failed limit checks use no daily slot and make no provider
@@ -112,13 +113,15 @@ calls. FFmpeg stops decoding after one sample past the limit.
 
 The recording notice explains local playback, submission on **Check pronunciation**,
 temporary server files, Azure Speech assessment and the word and target sound
-sent to OpenAI. Testers can record, replay, retry or move on without using a check. Direct privacy
-questions and deletion requests to the sender of the invitation.
+sent to OpenAI. Testers can record, replay, record again or move on without
+using a check. Direct privacy questions and deletion requests to the sender
+of the invitation.
 
 ## What happens on upload
 
-1. When uploads are enabled, **Check pronunciation** sends the completed take and
-   passage to `POST /recordings`. Discarded takes stay off the server.
+1. When uploads are enabled, **Check pronunciation** sends the completed take,
+   passage and browser-generated `takeId` to `POST /recordings`. Discarded
+   takes stay off the server.
 2. The API temporarily stores the original audio and a 16 kHz, mono, 16-bit PCM
    WAV in `Recordings/<recordingId>/`. The passage stays in memory.
 3. If configured, the API sends the WAV and passage to Azure Speech for
@@ -134,13 +137,51 @@ questions and deletion requests to the sender of the invitation.
    Both values are null when the timing cannot be matched to the scored word.
    When pauses split the take, the API weights each segment's score by its word count.
    If there is no speech or Azure is unavailable, `assessment` is null.
-   The message explains what happened. Only a service failure sets `canRetry`
-   to true so the learner can resend the local take with **Check pronunciation**.
-   A retry is a new request and can use another check.
-   Silence calls for a new recording.
+   Silence uses one check and calls for a new recording. Only the first
+   service failure sets `canRetry` to true.
 
 If a file is locked, the API retries deletion twice and logs an error if it
 still cannot delete the folder. A process crash can also interrupt cleanup.
+
+## Recovering a pronunciation check
+
+Deploy the API with the `AddRecordingChecks` migration before the new client.
+The client creates a random UUID per take and keeps it with the local audio
+until the take is replaced or practice is closed. Cancelling a retake restores
+the previous ID. Older clients that omit the ID still submit independent
+checks and cannot recover them.
+
+After audio validation, PostgreSQL records the account, take ID and timestamp
+in the same transaction that reserves the daily check. A rejected request
+leaves no reservation. Only the first submission starts assessment. Once
+reserved, assessment runs to completion or its normal timeout even if the
+browser disconnects. Upload cleanup still runs. Deleting an account cascades
+to its receipts. Each new reservation clears receipts older than 24 hours.
+
+The single beta API instance keeps the result, including transcript, scores,
+word timings and fingerprints of the audio and passage, in memory for up to
+15 minutes from reservation. It stores no audio in the cache or database.
+A restart or cache eviction can lose a result. The receipt still prevents
+a second charge during the 24-hour window. Revisit result sharing before
+scaling to multiple API instances.
+
+**Get result** makes an authenticated, read-only `GET /recordings/{takeId}`
+for the signed-in account. It works at zero remaining checks, never calls
+Azure and never uploads audio. Responses are marked private and no-store.
+
+| Status | Behaviour |
+| --- | --- |
+| 200 | Show the completed result, including any no-speech or provider failure message. |
+| 202 | Still processing. The learner can check the result again. |
+| 404 | No receipt for this account. The learner can submit the same ID explicitly. |
+| 410 | The result is no longer available. Keep local playback and retakes available. |
+
+A duplicate POST with the same ID returns the pending or completed result.
+Changed audio or passage conflicts with a cached check (409). On a provider
+failure, **Retry check** explicitly resends the same take, passage and ID with
+`retry=true`. This can make one more speech request without using a second
+daily check. It cannot reserve a new check, even after expiry. Simultaneous
+retries share that single attempt.
 
 ## Daily beta limits
 
@@ -170,9 +211,9 @@ practice, page views, sign-ins and reloading lessons contribute nothing.
   A completed retake is local if it replaces an unchecked take and guided if
   the learner had a focus word. It can count toward both rows. A single
   action increments the applicable counters together.
-- A pronunciation check counts when the app receives a successful response
-  from `POST /recordings`, even if the result has no speech or no score.
-  Rejections, including daily limits, and network failures do not count.
+- A pronunciation check counts once per take when the app first confirms
+  acceptance, including through result recovery. No speech or no score still
+  counts. Replays, retries, rejections and unconfirmed requests add nothing.
 - A comparison becomes available once per assessed take, the first time
   **Play both** is enabled. Switching words or cancelling a retake does
   not add another. Each **Play both** playback counts when it starts.
@@ -212,8 +253,11 @@ node --test apps/api/tests/recordings.test.mjs apps/api/tests/proxies.test.mjs a
 
 The test uses a generated WebM tone, a temporary folder and disabled speech
 credentials. It checks that invalid audio and failed assessments leave no
-temporary files and that an existing recording stays intact. The feedback test
-uses a local OpenAI substitute and disposable PostgreSQL accounts to check
+temporary files and that an existing recording stays intact. The recording
+tests cover concurrent duplicates, account isolation, restarts and recovery
+at zero checks. A .NET 10 file-based test uses a simulated speech provider
+to verify a disconnect still produces one scored result and one provider call.
+The feedback test uses a local OpenAI substitute and disposable PostgreSQL accounts to check
 the limit, concurrent requests, independent testers and the Admin exemption.
 
 ## Inviting beta testers
@@ -228,7 +272,7 @@ and choose **Replace link**. This invalidates the first link.
 The link uses the website’s current origin. A localhost link works only on
 your computer. For remote testers, open the deployed HTTPS website with
 `VITE_ENABLE_UPLOAD=true` set at build time. Route `/admin`, `/auth`,
-`/antiforgery-token`, `/recordings`, `/recordings/usage`, `/feedback` and `/practice-activity` to the same API.
+`/antiforgery-token`, `/recordings`, `/recordings/*`, `/feedback` and `/practice-activity` to the same API.
 Keep the API’s ASP.NET Core Data Protection keys across restarts.
 
 `POST /admin/beta-testers` creates the invited account. It requires the Admin

@@ -23,10 +23,15 @@ banner and passage in place so the learner can find the word they just read.
   fixed. Fade the label as the pill narrows to a circle over 300 ms and draws
   the white spinner. Keep the caption and navigation space reserved.
   For reduced motion, show each state immediately with a static meter and ring.
+- If the connection drops, keep the same take, playback and orange pill.
+  **Get result** checks for the original assessment without another upload.
+  If the speech service failed, **Retry check** resends the same take once.
+  Both actions use the existing spinner, cost no extra check and remain
+  available at zero checks. Keep **Record again** and **Next passage** available.
 - **During review**, show **Your recording** below the passage with a play
   button, waveform, elapsed time and total duration. Tap the waveform or use
   the arrow keys to seek. Guests, timed-out or oversized takes and
-  learners out of checks go directly to local review with replay and retakes.
+  learners making a new take with no checks left go directly to local review.
 - **Record again** keeps the review visible until the microphone is ready.
   Expand the tapped button directly into the live waveform over 300 ms, bringing
   the passage back into view at the same pace. Skip the initial microphone and

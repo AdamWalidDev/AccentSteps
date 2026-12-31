@@ -44,12 +44,15 @@ export function startRecording(recorder: MediaRecorder, onComplete: (audio: Blob
     }
 }
 
+export type CheckAction = "check" | "recover" | "retry"
+
 type AssessmentResult = {
     message: string
     assessment: { words: WordScore[] } | null
     canRetry?: boolean
     exhausted?: boolean
     accepted?: boolean
+    next?: CheckAction
 }
 
 async function fetchToken(signal: AbortSignal): Promise<string> {
@@ -66,38 +69,101 @@ export function prefetchToken(signal: AbortSignal) {
     return fetchToken(signal).catch(() => undefined)
 }
 
-export async function requestAssessment(
-    audio: Blob, passage: string, signal: AbortSignal, pendingToken?: Promise<string | undefined>,
-): Promise<AssessmentResult> {
-    const tooLarge = {
-        message: "This recording is over 5 MiB. You can replay it or record a shorter take.",
-        assessment: null, canRetry: false,
-    }
-    if (audio.size > maxUploadBytes) return tooLarge
+type CheckRequest = {
+    takeId: string
+    action: CheckAction
+    token?: Promise<string | undefined>
+}
 
-    const prepared = await pendingToken
+const tooLarge = {
+    message: "No check used. This recording is over 5 MiB. You can replay it or record a shorter take.",
+    assessment: null, canRetry: false,
+}
+
+function interrupted(): AssessmentResult {
+    return {
+        message: "We couldn’t confirm your check. Select “Get result” to see if it went through.",
+        assessment: null, next: "recover",
+    }
+}
+
+// Read-only recovery is available even when the last check was used. Never resend audio on a network error.
+export async function requestAssessment(
+    audio: Blob, passage: string, signal: AbortSignal, check: CheckRequest,
+): Promise<AssessmentResult> {
+    signal.throwIfAborted()
+    if (check.action === "recover") {
+        try {
+            const response = await fetch(`/recordings/${check.takeId}`, { signal, cache: "no-store" })
+            if (response.status === 404) {
+                return {
+                    message: "We couldn’t find this check. You can submit the same take again.",
+                    assessment: null, next: "check",
+                }
+            }
+            return await readResult(response)
+        } catch {
+            signal.throwIfAborted()
+            return interrupted()
+        }
+    }
+
+    if (audio.size > maxUploadBytes) return tooLarge
+    const prepared = await check.token
     signal.throwIfAborted()
     const token = prepared ?? await fetchToken(signal)
     signal.throwIfAborted()
     const body = new FormData()
     body.append("audio", audio, "recording")
     body.append("passage", passage)
-    const response = await fetch("/recordings", {
-        method: "POST",
-        headers: { RequestVerificationToken: token },
-        body,
-        signal,
-    })
+    body.append("takeId", check.takeId)
+    if (check.action === "retry") body.append("retry", "true")
+    try {
+        const response = await fetch("/recordings", {
+            method: "POST",
+            headers: { RequestVerificationToken: token },
+            body,
+            signal,
+        })
+        return await readResult(response)
+    } catch {
+        signal.throwIfAborted()
+        return interrupted()
+    }
+}
+
+async function readResult(response: Response): Promise<AssessmentResult> {
+    if (response.status === 401 || response.status === 403) {
+        return {
+            message: "We couldn’t verify your account. You can still play your take or record again.",
+            assessment: null,
+        }
+    }
+    if (response.status === 202) {
+        return {
+            message: "Your check is still running. Get the result in a moment.",
+            assessment: null, accepted: true, next: "recover",
+        }
+    }
+    if (response.status === 410) {
+        return {
+            message: "Your check went through, but the result is no longer available. You can still play your take.",
+            assessment: null, accepted: true,
+        }
+    }
+    if (response.status === 409) {
+        return { message: "This take doesn’t match the original check. No extra check used.", assessment: null }
+    }
 
     if (response.status === 413) return tooLarge
     if (response.status === 422) {
         return {
-            message: `This take is too long. Record again and stop within ${maxRecordingSeconds} seconds.`,
+            message: `No check used. This take is too long. Record again and stop within ${maxRecordingSeconds} seconds.`,
             assessment: null, canRetry: false,
         }
     }
     if (response.status === 400 || response.status === 415) {
-        return { message: "We couldn’t read the audio. Please record another take.", assessment: null }
+        return { message: "No new check used. We couldn’t read the audio. Please record another take.", assessment: null }
     }
     if (response.status === 429) {
         return {
@@ -107,7 +173,9 @@ export async function requestAssessment(
             exhausted: true,
         }
     }
-    if (!response.ok) throw new Error(`Assessment failed (HTTP ${response.status})`)
+    if (!response.ok) return interrupted()
     // A check was accepted even if the provider found no speech or returned no score.
-    return { ...await response.json(), accepted: true }
+    const result = await response.json()
+    if (result.canRetry) return { ...result, accepted: true, next: "retry" }
+    return { ...result, accepted: true }
 }

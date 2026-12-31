@@ -38,6 +38,8 @@ builder.Services.AddScoped<FeedbackService>();
 builder.Services.AddScoped<BetaSignupLinks>();
 builder.Services.AddScoped<FeedbackLimitService>();
 builder.Services.AddScoped<RecordingLimitService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<RecordingCheckService>();
 
 var initializeBeta = builder.Configuration.GetValue<bool>("Beta:Initialize");
 if (initializeBeta && (!builder.Environment.IsProduction() || !builder.Configuration.GetValue<bool>("RENDER")))

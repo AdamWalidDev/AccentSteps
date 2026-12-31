@@ -110,6 +110,24 @@ namespace AccentSteps.Api.Migrations
                     b.ToTable("DailyRecordingUsages");
                 });
 
+            modelBuilder.Entity("AccentSteps.Api.Data.RecordingCheck", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("TakeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "TakeId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.ToTable("RecordingChecks");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
                 {
                     b.Property<int>("Id")
@@ -326,6 +344,17 @@ namespace AccentSteps.Api.Migrations
                 });
 
             modelBuilder.Entity("AccentSteps.Api.Data.DailyPracticeActivity", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("AccentSteps.Api.Data.RecordingCheck", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", "User")
                         .WithMany()

@@ -185,18 +185,30 @@ test("a balance refreshed after midnight enables checking without submitting the
     expect(calls).toEqual([]);
 });
 
-test("a failed check leaves the same local take for explicit retry and 429 keeps practice available", async ({page}) => {
+function uploadedTakeId(route) {
+    const body = route.request().postDataBuffer().toString("latin1");
+    return body.match(/name="takeId"\r\n\r\n([a-f0-9-]{36})\r\n/)[1];
+}
+
+test("a missing check allows explicit submission with the same ID and 429 keeps practice available", async ({page}) => {
     const activity = [];
     const calls = await practice(page, {activity});
+    const ids = [];
     await page.route("**/recordings", route => {
+        ids.push(uploadedTakeId(route));
         calls.push("recording");
-        return route.fulfill({status: calls.length === 1 ? 503 : 429});
+        return route.fulfill({status: ids.length === 1 ? 503 : 429});
+    });
+    await page.route(/\/recordings\/[\da-f-]{36}$/, route => {
+        expect(route.request().method()).toBe("GET");
+        return route.fulfill({status: 404});
     });
     await recordTake(page);
     const original = await page.locator(".recorder-section audio").getAttribute("src");
     const check = button(page, "Check pronunciation");
     await check.click();
-    await expect(page.getByText(/couldn’t assess this recording/)).toBeVisible();
+    await button(page, "Get result").click();
+    await expect(page.getByText(/couldn’t find this check/)).toBeVisible();
     await expect(page.locator(".recorder-section audio")).toHaveAttribute("src", original);
     expect(calls).toEqual(["recording"]);
     await check.click();
@@ -205,7 +217,81 @@ test("a failed check leaves the same local take for explicit retry and 429 keeps
     await expect(check).toHaveCount(0);
     await expect(button(page, "Play recording")).toBeEnabled();
     expect(calls).toEqual(["recording", "recording"]);
+    expect(ids[1]).toBe(ids[0]);
     await expectActivity(activity, "record", "complete", "retake", "completeLocal");
+});
+
+test("a lost response on the last check recovers feedback without uploading again", async ({page}) => {
+    await page.setViewportSize({width: 320, height: 640});
+    const activity = [];
+    const calls = await practice(page, {activity, remaining: 2});
+    await submitTake(page);
+    await recordTake(page, "Record again");
+    const player = page.locator(".recorder-section audio");
+    const audio = await player.getAttribute("src");
+    let id;
+    await page.route("**/recordings", route => {
+        id = uploadedTakeId(route);
+        calls.push("recording");
+        return route.abort("connectionreset");
+    });
+    let requests = 0;
+    await page.route("**/recordings/usage", route => route.fulfill({json: {remaining: 0}}));
+    await page.route(/\/recordings\/[\da-f-]{36}$/, route => {
+        const request = route.request();
+        expect(request.url()).toMatch(new RegExp("/recordings/" + id + "$"));
+        expect(request.method()).toBe("GET");
+        expect(request.postData()).toBeNull();
+        if (++requests === 1) return route.fulfill({status: 202});
+        return route.fulfill({json: {message: "Scored", assessment: {words: [{...word, accuracy: 90}]}}});
+    });
+    await button(page, "Check pronunciation").click();
+    const recover = button(page, "Get result");
+    await expect(recover).toBeEnabled();
+    await expect(page.locator(".check-cost")).toHaveText("Won’t resend audio or use a check");
+    await expect(player).toHaveAttribute("src", audio);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await recover.click();
+    await expect(page.getByText(/check is still running/)).toBeVisible();
+    await recover.click();
+    await expect(page.locator(".focus-word-accuracy")).toHaveText("Word score 61% → 90%");
+    await expect(button(page, "Play both")).toBeEnabled();
+    await expect(player).toHaveAttribute("src", audio);
+    await expectActivity(activity, "record", "complete", "check", "retake", "completeGuided", "check", "comparisonReady");
+    expect(calls).toEqual(["recording", "tip", "recording"]);
+    expect(requests).toBe(2);
+});
+
+test("a provider retry resends only the same take, counts once and stays available at zero", async ({page}) => {
+    const activity = [];
+    await practice(page, {activity, remaining: 1});
+    await recordTake(page);
+    const ids = [];
+    await page.route("**/recordings/usage", route => route.fulfill({json: {remaining: 0}}));
+    await page.route("**/recordings", route => {
+        ids.push(uploadedTakeId(route));
+        const retry = route.request().postDataBuffer().includes('name="retry"');
+        expect(retry).toBe(ids.length === 2);
+        const message = retry ? "No extra check was used." : "One check used. You can retry once for free.";
+        return route.fulfill({json: {assessment: null, canRetry: !retry, message}});
+    });
+    await button(page, "Check pronunciation").click();
+    const retry = button(page, "Retry check");
+    await expect(retry).toBeEnabled();
+    await expect(page.locator(".check-cost")).toHaveText("Resends audio · No extra check");
+    await button(page, "Record again").click();
+    await page.getByRole("button", {name: /Cancel take/}).click();
+    await retry.click();
+    await expect(page.getByText(/No extra check was used/)).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    expect(ids).toEqual([ids[0], ids[0]]);
+    await page.route("**/recordings/usage", route => route.fulfill({json: {remaining: 1}}));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await recordTake(page, "Record again");
+    await button(page, "Check pronunciation").click();
+    await expect(retry).toBeEnabled();
+    expect(ids[2]).not.toBe(ids[0]);
+    await expectActivity(activity, "record", "complete", "check", "retake", "retake", "complete", "check");
 });
 
 test("an accepted check counts even without a score, while a timed-out take only counts a start", async ({page}) => {
