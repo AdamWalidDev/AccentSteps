@@ -164,11 +164,22 @@ totals and distinct testers for today and the previous 29 UTC days. Only
 signed-in beta testers with uploads enabled contribute. Admin and guest
 practice, page views, sign-ins and reloading lessons contribute nothing.
 
-- A recording start counts once the microphone starts, including takes later
-  cancelled or timed out. **Record again** is also counted as a retake.
-- **Play both** counts once when playback starts. Listening to individual
-  takes adds nothing. Examples include passage, word and phrase playback.
-  Resuming a paused passage continues the same play.
+- Recording starts include takes later cancelled or timed out. **Record again**
+  also counts as a retake start once the microphone starts.
+- A completed recording requires a manual **Stop** and nonempty audio.
+  A completed retake is local if it replaces an unchecked take and guided if
+  the learner had a focus word. It can count toward both rows. A single
+  action increments the applicable counters together.
+- A pronunciation check counts when the app receives a successful response
+  from `POST /recordings`, even if the result has no speech or no score.
+  Rejections, including daily limits, and network failures do not count.
+- A comparison becomes available once per assessed take, the first time
+  **Play both** is enabled. Switching words or cancelling a retake does
+  not add another. Each **Play both** playback counts when it starts.
+  The highlighted number counts distinct testers with both activities
+  in this window. They may have happened on different days or takes.
+- Examples include passage, word and phrase playback. Resuming a paused
+  passage continues the same play.
 - Each active UTC day per account is one session. Every active day after
   that tester's first day in this window counts as a return session.
 
@@ -178,11 +189,16 @@ Requests are best effort. A failure can cause an undercount and never
 consumes an assessment or coaching allowance.
 
 The `AddDailyPracticeActivity` migration creates a separate table with the
-account ID, UTC date and four counters. The analytics path receives no
-recordings, passage text, scores or clip timings. There is no event log or
-browser identifier. A successful write removes rows older than the window,
-and deleting an account removes its counters. `GET /admin/practice-activity`
-returns only group totals, even if expired rows still await cleanup.
+account ID, UTC date and four counters. `ExtendPracticeCounters` adds five
+columns that default to zero. Existing counts are preserved. The new
+metrics have no historical backfill. Deploy the API with the migration
+before releasing the updated web app.
+
+The analytics path receives no recordings, words, passage text, scores or
+clip timings. There is no event log or browser identifier. A successful
+write removes rows older than the window, and deleting an account removes
+its counters. `GET /admin/practice-activity` returns only group totals,
+even if expired rows still await cleanup.
 
 ## Offline upload, feedback and analytics tests
 

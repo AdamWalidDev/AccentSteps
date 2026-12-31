@@ -131,6 +131,8 @@ level. After a week, ask which passage they would use again, which phrase
 they tried twice, and whether any example sounded cut short. Collect
 written feedback without requesting recordings.
 
-Use the existing 30-day practice summary to track how many testers return
-on another day, record again or play a comparison. The totals cover all
-lessons. Use learner feedback to identify which scripts were helpful.
+Use the admin’s 30-day practice summary to compare starts with completed
+recordings, see how often testers try a take locally or with a focus word,
+and check how many testers with a comparison available used **Play both**.
+Local and guided retakes can overlap. The counts cover all lessons, so ask
+learners which scripts helped them and why.

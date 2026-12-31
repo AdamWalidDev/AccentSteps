@@ -64,7 +64,7 @@ test("assessment sends the completed take and passage once with the antiforgery 
     const request = t.mock.method(globalThis, "fetch", async url =>
         Response.json(url === "/antiforgery-token" ? { token: "test-token" } : result))
     const audio = new Blob(["take"], { type: "audio/webm" })
-    assert.deepEqual(await requestAssessment(audio, "Rain falls.", signal), result)
+    assert.deepEqual(await requestAssessment(audio, "Rain falls.", signal), { ...result, accepted: true })
     assert.equal(request.mock.callCount(), 2)
     const [token, upload] = request.mock.calls.map(call => call.arguments)
     assert.equal(token[0], "/antiforgery-token")
@@ -129,6 +129,7 @@ test("a 429 response explains the daily limit without offering a retry", async t
 
     const result = await requestAssessment(new Blob(["take"]), "Rain falls.", new AbortController().signal)
     assert.equal(result.exhausted, true)
+    assert.ok(!result.accepted)
     assert.match(result.message, /10 pronunciation checks/)
     assert.match(result.message, /midnight UTC/)
     assert.equal(result.assessment, null)

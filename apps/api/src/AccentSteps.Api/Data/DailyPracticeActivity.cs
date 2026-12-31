@@ -14,6 +14,11 @@ public sealed class DailyPracticeActivity
 	public DateOnly PracticeDate { get; set; }
 	public int RecordingStarts { get; set; }
 	public int Retakes { get; set; }
+	public int CompletedRecordings { get; set; }
+	public int LocalRetakes { get; set; }
+	public int GuidedRetakes { get; set; }
+	public int PronunciationChecks { get; set; }
+	public int ComparisonsAvailable { get; set; }
 	public int ComparisonPlays { get; set; }
 	public int ExamplePlays { get; set; }
 }

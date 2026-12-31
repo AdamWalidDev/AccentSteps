@@ -204,8 +204,8 @@ export default function App() {
 						{user.isAdmin && !signingOut && <InviteBetaTester />}
 						{countPractice && (
 							<p className="practice-notice">
-								We keep daily counts of recording starts, example plays and comparisons
-								on your beta account. These counts contain no audio.
+								Daily counts on your beta account cover recording starts and completions, local and guided retakes,
+								checks, example plays and comparisons offered and played. These counts contain no audio.
 							</p>
 						)}
 					</div>
@@ -213,4 +213,3 @@ export default function App() {
 			</LessonSelectionPage>
 		)
 }
-

@@ -49,6 +49,7 @@ type AssessmentResult = {
     assessment: { words: WordScore[] } | null
     canRetry?: boolean
     exhausted?: boolean
+    accepted?: boolean
 }
 
 async function fetchToken(signal: AbortSignal): Promise<string> {
@@ -107,5 +108,6 @@ export async function requestAssessment(
         }
     }
     if (!response.ok) throw new Error(`Assessment failed (HTTP ${response.status})`)
-    return response.json()
+    // A check was accepted even if the provider found no speech or returned no score.
+    return { ...await response.json(), accepted: true }
 }

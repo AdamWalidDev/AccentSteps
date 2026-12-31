@@ -1,8 +1,15 @@
 import { createContext } from "react"
 import { getToken } from "../auth/auth"
 
-type Action = "record" | "retake" | "comparison" | "example"
+type Action = "record" | "retake" | "check" | "comparisonReady" | "comparison" | "example"
+    | "complete" | "completeLocal" | "completeGuided" | "completeGuidedLocal"
 type PreparedToken = Promise<string | undefined>
+
+// Send one completion even when both retake categories apply.
+export function completedTake(local: boolean, guided: boolean): Action {
+    if (guided) return local ? "completeGuidedLocal" : "completeGuided"
+    return local ? "completeLocal" : "complete"
+}
 
 // Only a fixed action name goes on the wire. The server supplies the account and day.
 export function createPracticeCounter() {

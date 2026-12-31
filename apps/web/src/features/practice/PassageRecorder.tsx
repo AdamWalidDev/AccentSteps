@@ -5,7 +5,7 @@ import RecorderControl, { MicrophoneIcon } from "./RecorderControl"
 import RecordingPlayback from "./RecordingPlayback"
 import { useCheckAllowance } from "./useCheckAllowance"
 import { maxRecordingSeconds, maxUploadBytes, prefetchToken, requestAssessment, startRecording } from "./recording"
-import { PracticeActivity } from "./practiceActivity"
+import { completedTake, PracticeActivity } from "./practiceActivity"
 import type { RetakeOrigin } from "./retake"
 import type { WordTiming } from "./wordAudio"
 
@@ -21,6 +21,7 @@ type Recording = {
     audio: Blob
     url: string
     pending: boolean
+    checked: boolean
     token?: ReturnType<typeof prefetchToken>
 }
 type PassageRecorderProps = {
@@ -100,10 +101,11 @@ export default function PassageRecorder({
                 }
 
                 // Only a completed take replaces the last recording and its feedback.
+                if (!timedOut) void count?.(completedTake(!!recording && !recording.checked, !!cue))
                 onWordScores([])
                 const tooLarge = audio.size > maxUploadBytes
                 const eligible = uploadsEnabled && !timedOut && !tooLarge
-                setRecording({ audio, url: URL.createObjectURL(audio), pending: eligible, token: pendingToken })
+                setRecording({ audio, url: URL.createObjectURL(audio), pending: eligible, checked: false, token: pendingToken })
                 setNotice(timedOut
                     ? `Recording stopped at ${maxRecordingSeconds} seconds. This take stayed in your browser.`
                     : uploadsEnabled && tooLarge ? "This recording is over 5 MiB. Record a shorter take to check it." : "")
@@ -177,9 +179,13 @@ export default function PassageRecorder({
                 : new Promise(resolve => window.setTimeout(resolve, 300))
             const result = await requestAssessment(audio, passage, controller.signal, token).finally(() => transition)
             if (controller.signal.aborted) return
+            if (result.accepted) void count?.("check")
             onWordScores(result.assessment?.words ?? [], audio)
             afterCheck(!!result.exhausted)
-            setRecording({ ...recording, pending: !!result.canRetry || !!result.exhausted, token: undefined })
+            setRecording({
+                ...recording, pending: !!result.canRetry || !!result.exhausted,
+                checked: recording.checked || !!result.accepted, token: undefined,
+            })
             setNotice(result.exhausted ? "" : result.message)
         } catch {
             if (!controller.signal.aborted) {
@@ -249,9 +255,9 @@ export default function PassageRecorder({
                                             pronunciation. For coaching tips, OpenAI receives a word and its target sound.</p>
                                         <p>Our server deletes temporary audio after processing. Your playback copy stays in this
                                             browser. We keep daily usage counts with your account.</p>
-                                        {count && <p>We use daily counts of recording starts (including cancelled takes),
-                                            example plays and comparisons to see how often people return. Admins see
-                                            group totals for the last 30 days.</p>}
+                                        {count && <p>We count starts (including cancellations), completed recordings,
+                                            local and guided retakes, checks, example plays and comparisons available or
+                                            played. Admins see group totals for the last 30 days. These counts contain no audio.</p>}
                                         <p>You can record again or skip a passage without uploading. If the timer stops your
                                             recording, it stays local. For data questions or deletion, reply to your invitation email.</p>
                                     </details>
