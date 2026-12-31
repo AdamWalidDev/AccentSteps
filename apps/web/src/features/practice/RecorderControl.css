@@ -96,6 +96,10 @@
     .idle-waveform { max-height: 1.65rem; }
 }
 
+.main-content .record-pill, .recorder-actions button, .preview-options button {
+    touch-action: manipulation;
+}
+
 .main-content .record-pill {
     width: min(100%, 19.5rem);
     height: var(--pill-height);
@@ -303,11 +307,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
     .recorder-control:is([data-state="recording"], [data-state="analysing"]) .record-pill::before {
-        transition: width 300ms var(--ease);
+        transition: width 180ms var(--ease);
     }
 
     .recorder-control:not([data-retake])[data-state="recording"] .record-pill::before {
-        animation: mic-press 350ms var(--ease);
+        animation: mic-press 230ms var(--ease);
     }
 
     .recorder-navigation { transition: opacity 150ms ease; }
@@ -332,15 +336,15 @@
     }
 
     .recorder-control[data-state="recording"] .pill-recording {
-        transition: opacity 100ms ease 100ms;
+        transition: opacity 90ms ease 35ms;
     }
 
     .recorder-control[data-state="recording"] .live-waveform {
-        transition: transform 220ms var(--ease) 110ms;
+        transition: transform 170ms var(--ease) 35ms;
     }
 
     .recorder-control[data-state="recording"] .pill-stop {
-        animation: control-in 90ms ease 110ms backwards;
+        animation: control-in 90ms ease 35ms backwards;
     }
 
     .recorder-control[data-retake][data-state="recording"] .pill-stop {
@@ -357,16 +361,16 @@
     }
 
     .recorder-control[data-state="preview"] .pill-check,
-    .preview-actions { animation: control-in 175ms ease 116ms backwards; }
+    .preview-actions { animation: control-in 135ms ease 30ms backwards; }
     .preview-title { animation: control-in 180ms ease 55ms backwards; }
-    .preview-player .play-pause { animation: control-in 155ms ease 198ms backwards; }
+    .preview-player .play-pause { animation: control-in 125ms ease 50ms backwards; }
 
     .pill-spinner {
-        animation: control-in 110ms ease 95ms backwards, spinner-turn 1.12s linear infinite;
+        animation: control-in 100ms ease 25ms backwards, spinner-turn 1.12s linear infinite;
     }
 
     .pill-spinner circle {
-        animation: spinner-draw 185ms ease 95ms backwards;
+        animation: spinner-draw 150ms ease 25ms backwards;
     }
 }
 

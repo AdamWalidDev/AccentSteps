@@ -41,6 +41,7 @@ test("a direct guest link works during cold start and sends only one explicit ch
     await expect(page.getByText(/Checking availability/)).toBeVisible()
     await record(page)
     expect(calls).toEqual([])
+    await expect(button(page, "Preparing check…")).toBeDisabled()
     ready.resolve()
     await expect(page.locator("#check-cost")).toContainText("Azure Speech")
     await record(page, "Record again")
@@ -91,5 +92,41 @@ test("a lost response refreshes availability without resending guest audio", asy
     await expect(page.getByText(/couldn’t confirm your check/)).toBeVisible()
     await expect(button(page, "Retry check")).toHaveCount(0)
     await expect(button(page, "Check pronunciation")).toHaveCount(0)
+    expect(calls).toEqual(["/guest/check"])
+})
+
+test("the free check is prepared before recording and no audio is submitted on Stop", async ({ page }) => {
+    const calls = await setup(page)
+    let tokens = 0
+    await page.route("**/guest/usage", route => route.fulfill({ json: {status: "available"} }))
+    await page.route("**/antiforgery-token", route => {
+        tokens++
+        return route.fulfill({ json: {token: "ready"} })
+    })
+    await page.goto("/?try=1")
+    await expect.poll(() => tokens).toBe(1)
+    await record(page)
+    await record(page, "Record again")
+    await expect(button(page, "Check pronunciation")).toHaveCSS("touch-action", "manipulation")
+    expect(tokens).toBe(1)
+    expect(calls).toEqual([])
+})
+
+test("an expired session can be refreshed without another recording or automatic submission", async ({page}) => {
+    const calls = await setup(page)
+    let tokens = 0
+    await page.route("**/guest/usage", route => route.fulfill({ json: {status: "available"} }))
+    await page.route("**/antiforgery-token", route => route.fulfill({ json: {token: String(++tokens)} }))
+    await page.route("**/guest/check", route => route.fulfill({status: 400}))
+    await page.goto("/?try=1")
+    await record(page)
+    const check = button(page, "Check pronunciation")
+    await check.evaluate(el => el.dispatchEvent(new MouseEvent("click", {bubbles: true, detail: 2})))
+    await expect(page.getByText(/Nothing sent/)).toBeVisible()
+    expect(calls).toEqual([])
+    await check.click()
+    await button(page, "Check availability").click()
+    await expect(check).toBeEnabled()
+    await expect.poll(() => tokens).toBe(2)
     expect(calls).toEqual(["/guest/check"])
 })
