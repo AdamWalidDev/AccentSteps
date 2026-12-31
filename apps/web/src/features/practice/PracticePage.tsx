@@ -36,6 +36,8 @@ export default function PracticePage({ account, initialPassageId, onBack, upload
 	const activeAudio = useRef<HTMLAudioElement | null>(null)
 	const discardDialog = useRef<HTMLDialogElement>(null)
 	const [review, setReview] = useState<Review>()
+	// Green words belong to the review. Only its initial presentation celebrates.
+	const [celebrating, setCelebrating] = useState(false)
 	const [exitTop, setExitTop] = useState<number>()
 	const showReview = status !== "recording" && status !== "analysing"
 	const wide = useDesktopLayout()
@@ -66,8 +68,7 @@ export default function PracticePage({ account, initialPassageId, onBack, upload
 	const nextWord = review && paired && nextPracticeWord(review, focusIndex)
 	const heading = improved ? "Your score improved" : paired ? "Compare your takes"
 		: needsTip ? "Worth another try" : review?.allPassed ? "Nice work!" : "Coach feedback"
-	const celebrate = review?.celebrate === focusIndex || (review?.allPassed && !review.first)
-	const feedbackPose = celebrate ? "celebrating"
+	const feedbackPose = celebrating ? "celebrating"
 		: needsTip && feedback?.status === "loading" ? "thinking"
 		: focusWord ? "coaching" : "resting"
 
@@ -122,6 +123,7 @@ export default function PracticePage({ account, initialPassageId, onBack, upload
 	function handleWordScores(scores: WordScore[], take?: Blob) {
 		if (!scores.length || !take) {
 			setReview(undefined)
+			setCelebrating(false)
 			setFocusIndex(-1)
 			return
 		}
@@ -130,10 +132,12 @@ export default function PracticePage({ account, initialPassageId, onBack, upload
 		// Keep just the first matched assessment and the current take for this passage.
 		if (!firstTake.current && result.latest.matched.size) firstTake.current = result.latest
 		setReview(result)
+		setCelebrating(result.celebrate === result.focus || (result.allPassed && !result.first))
 		focusOnWord(result, result.focus)
 	}
 
 	function handleTakeStart() {
+		setCelebrating(false)
 		// A cancelled retake or an assessment retry must not replace the target.
 		if (review) {
 			const selected = review.latest.matched.get(focusIndex)
@@ -152,6 +156,7 @@ export default function PracticePage({ account, initialPassageId, onBack, upload
 	function selectWord(index: number, moveFocus = false) {
 		if (review && index !== focusIndex) {
 			selectAudio(null)
+			setCelebrating(false)
 			focusOnWord(review, index)
 		}
 		// Scroll after React has laid out the newly selected word and tip.
@@ -277,6 +282,7 @@ export default function PracticePage({ account, initialPassageId, onBack, upload
 									key={index}
 									type="button"
 									className={"focus-word" + style}
+									data-celebrate={celebrating && review?.celebrate === index ? "" : undefined}
 									aria-pressed={index === focusIndex}
 									aria-label={`${part}, ${progress ? "improved, " : ""}${word.accuracy}% accuracy`}
 									aria-controls="coach-feedback"

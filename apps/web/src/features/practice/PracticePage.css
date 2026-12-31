@@ -311,6 +311,21 @@ html:has(.discard-dialog[open]) {
     text-decoration-thickness: .13em;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    .main-content .focus-word.improved-word[data-celebrate] {
+        animation: mint-wipe 520ms ease-out;
+    }
+}
+
+@keyframes mint-wipe {
+    from, to {
+        background-image: linear-gradient(105deg, transparent 38%, #eafff6 49%, #fff 60%);
+        background-size: 300% 100%;
+    }
+    from { background-position: 100% 0; }
+    to { background-position: 0 0; }
+}
+
 .main-content .focus-word.reviewed-word:is([aria-pressed="true"], :hover) {
     background: #c9e8ec;
     text-decoration-style: solid;

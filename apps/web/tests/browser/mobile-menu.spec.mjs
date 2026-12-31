@@ -61,6 +61,7 @@ test("guest navigation honours reduced motion and protects a live recording", as
     await context.grantPermissions(["microphone"]);
     const menu = await start(page, true);
     await expect(menu.locator(".menu-panel")).toHaveCSS("transition-duration", "0s");
+    await expect(menu.locator(".coach-fox")).toHaveScreenshot("mobile-menu.png");
     await button(menu, "A rainy day").tap();
     await button(page, "Start recording").tap();
     await expect(button(page, "Stop recording")).toBeVisible();

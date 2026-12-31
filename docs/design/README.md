@@ -54,9 +54,14 @@ banner and passage in place so the learner can find the word they just read.
   80 on the first take to 80 or above. The fox celebrates a retake only when
   the selected word also crosses 80 with at least a 10-point gain over the
   preceding assessment. These are adjustable feedback rules. Describe score
-  changes without claiming the learner is easier to understand. After a qualifying
-  gain, show **Your score improved** and offer one other matched, timed word
-  below 80 if available. Wait for the learner to choose it before loading a tip.
+  changes without claiming the learner is easier to understand.
+- On a qualifying retake, animate the fox and sweep mint across the selected
+  word once. Revisiting the word or cancelling another take keeps the green
+  highlight without replaying the celebration. With reduced motion, show the
+  smiling fox and green highlight immediately.
+- After a qualifying gain, show **Your score improved** and offer one other
+  matched, timed word below 80 if available. Wait for the learner to choose
+  it before loading a tip.
 
 ## Mobile and desktop after recording
 
