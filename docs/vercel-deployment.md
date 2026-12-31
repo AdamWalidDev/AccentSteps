@@ -13,11 +13,11 @@ Import the existing `AdamWalidDev/AccentSteps` GitHub repository into Vercel.
 No environment variables or API credentials are required for the frontend demo.
 The production demo keeps recording, playback and waveforms in the browser by
 default. In local development the existing Vite proxy supports assessment
-when a signed-in tester selects **Check pronunciation**. Stop, playback and
+when a signed-in tester selects **Check pronunciation** or **Retry check**. Stop, playback and
 retakes keep audio in memory.
 
 Before enabling production uploads, host the ASP.NET Core API and route
-`/auth/*`, `/admin/*`, `/antiforgery-token`, `/recordings`, `/recordings/usage`,
+`/auth/*`, `/admin/*`, `/antiforgery-token`, `/recordings`, `/recordings/*`,
 `/practice-activity` and `/feedback` to it.
 See the [API setup](../apps/api/README.md) for migrations and runtime secrets.
 Configure `OpenAI:Key`

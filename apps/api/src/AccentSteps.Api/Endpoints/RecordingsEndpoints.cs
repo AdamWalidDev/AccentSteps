@@ -30,13 +30,31 @@ public static class RecordingsEndpoints
 		.RequireAuthorization("BetaAccess")
 		.DisableCookieRedirect();
 
+		app.MapGet("/recordings/{takeId:guid}", async (Guid takeId, ClaimsPrincipal user, HttpResponse response,
+			RecordingCheckService checks, CancellationToken cancellationToken) =>
+		{
+			response.Headers.CacheControl = "private, no-store";
+			var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+			if (string.IsNullOrEmpty(userId)) return Results.Forbid();
+			return await checks.RecoverAsync(userId, takeId, cancellationToken);
+		})
+		.RequireAuthorization("BetaAccess")
+		.DisableCookieRedirect();
+
 		app.MapPost("/recordings", async (IFormFile? audio, [FromForm] string? passage,
+			[FromForm] Guid? takeId, [FromForm] bool? retry, HttpResponse response,
 			AudioConverter converter,
 			SpeechRecognitionService speech,
 			ClaimsPrincipal user,
-			RecordingLimitService limitService,
+			RecordingCheckService checks,
 			CancellationToken cancellationToken) =>
 		{
+			response.Headers.CacheControl = "private, no-store";
+			var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+			if (string.IsNullOrEmpty(userId)) return Results.Forbid();
+			if (takeId == Guid.Empty || (retry == true && takeId is null))
+				return Results.BadRequest("Please provide a valid take ID.");
+
 			if (audio is null || audio.Length == 0)
 			{
 				return Results.BadRequest("Please provide a valid audio file.");
@@ -85,40 +103,10 @@ public static class RecordingsEndpoints
 					return Results.Problem("Audio conversion is unavailable.", statusCode: StatusCodes.Status503ServiceUnavailable);
 				}
 
-				if (!user.IsInRole("Admin"))
-				{
-					var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
-
-					if (string.IsNullOrEmpty(userId))
-					{
-						return Results.Forbid();
-					}
-
-					if (!await limitService.TryConsumeAsync(userId, cancellationToken))
-					{
-						return Results.StatusCode(
-							StatusCodes.Status429TooManyRequests);
-					}
-				}
-				SpeechAssessment? assessment = null;
-				var canRetry = false;
-				string message;
-				try
-				{
-					assessment = await speech.AssessPassageAsync(wavPath, passage, cancellationToken);
-					message = assessment is null
-						? "No speech detected. Try recording again."
-						: $"Pronunciation score: {assessment.PronunciationScore:F0}/100.";
-				}
-				catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-				{
-					app.Logger.LogWarning("Assessment failed for recording {RecordingId} ({ErrorType}).",
-						recordingId, ex.GetType().Name);
-					canRetry = true;
-					message = "Speech assessment is unavailable.";
-				}
-
-				return Results.Ok(new { message, recordingId, bytes = audio.Length, assessment, canRetry });
+				// Older clients omit the ID. They can still submit independent checks.
+				return await checks.SubmitAsync(userId, user.IsInRole("Admin"), takeId ?? Guid.NewGuid(),
+					retry == true, recordingId, audio, passage,
+					token => speech.AssessPassageAsync(wavPath, passage, token), cancellationToken);
 			}
 			finally
 			{

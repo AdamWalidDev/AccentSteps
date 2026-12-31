@@ -1,20 +1,21 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
+import { randomUUID } from "node:crypto"
 import { once } from "node:events"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { createServer, request } from "node:http"
 import { join, resolve } from "node:path"
 import test from "node:test"
-import { browser, signInTester, startApi } from "./testApi.mjs"
+import { browser, createTestDatabase, signInTester, startApi } from "./testApi.mjs"
 
 const api = resolve(import.meta.dirname, "../src/AccentSteps.Api")
 const executable = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg"
 const local = join(api, ".tools", executable)
 const ffmpeg = process.env.FFmpeg__Path || (existsSync(local) ? local : executable)
 
-function shortRecording() {
+function shortRecording(frequency = 440) {
     return execFileSync(ffmpeg, [
-        "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=0.3",
+        "-loglevel", "error", "-f", "lavfi", "-i", `sine=frequency=${frequency}:duration=0.3`,
         "-ac", "2", "-ar", "48000", "-c:a", "libopus", "-f", "webm", "pipe:1",
     ], { windowsHide: true })
 }
@@ -128,6 +129,99 @@ test("POST /recordings allows ten daily takes per tester even with concurrent up
     const counts = scalar('SELECT "RecordingCount" FROM "DailyRecordingUsages" ORDER BY 1')
     assert.deepEqual(counts.split(/\s+/).map(Number), [1, 10])
     assert.deepEqual(readdirSync(join(root, "Recordings")), [])
+})
+
+test("a disconnect after reservation preserves the scored result and calls speech only once", { timeout: 120000 }, async t => {
+    const { env, run } = await createTestDatabase(t)
+    const probe = resolve(import.meta.dirname, "RecordingRecovery.cs")
+    run("dotnet", ["run", "-c", "Release", "-p:BuildProjectReferences=false", "--file", probe], {
+        env: { ...env, CHECK_TEST_DATABASE: env.ConnectionStrings__DefaultConnection },
+        timeout: 90000,
+    })
+})
+
+test("an interrupted last check can be recovered and retried once without consuming another", { timeout: 120000 }, async t => {
+    const root = mkdtempSync(join(api, "obj/check-recovery-"))
+    t.after(() => rmSync(root, { recursive: true, maxRetries: 3 }))
+    const { url, admin, launch, scalar, stop } = await startApi(t, { root, ffmpeg })
+    const owner = browser(url)
+    assert.equal((await owner("/auth/login", admin)).status, 200)
+    const cookies = new Map()
+    const first = await signInTester(url, owner, "first@example.invalid", cookies)
+    const second = await signInTester(url, owner, "second@example.invalid")
+    const webm = shortRecording()
+    const takeId = randomUUID()
+    const path = "/recordings/" + takeId
+    function take({ id = takeId, audio = webm, passage = "A rainy day.", retry = false } = {}) {
+        const form = recordingBody(audio, passage)
+        form.append("takeId", id)
+        if (retry) form.append("retry", "true")
+        return form
+    }
+    const balance = async account => (await (await account("/recordings/usage")).json()).remaining
+    const receiptCount = () => scalar('SELECT count(*) FROM "RecordingChecks"')
+    assert.equal((await browser(url)(path)).status, 401)
+    assert.equal((await first(path)).status, 404)
+    assert.equal((await first("/recordings", take(), false)).status, 400)
+    assert.equal((await first("/recordings", take({ id: "invalid" }))).status, 400)
+    assert.equal((await first("/recordings", take({ audio: "invalid" }))).status, 400)
+    assert.equal((await first("/recordings", take({ retry: true }))).status, 410)
+    assert.equal(receiptCount(), "0")
+    assert.equal(await balance(first), 10)
+    scalar(`INSERT INTO "DailyRecordingUsages" ("UserId", "UsageDate", "RecordingCount")
+        SELECT "Id", CURRENT_DATE, 9 FROM "AspNetUsers" WHERE "Email" = 'first@example.invalid'`)
+
+    // Simultaneous copies can see a pending response, or the very same completed result.
+    const burst = async retry => {
+        const responses = await Promise.all([1, 2, 3].map(() => first("/recordings", take({ retry }))))
+        assert.ok(responses.every(r => r.status === 200 || r.status === 202))
+        const results = await Promise.all(responses.filter(r => r.status === 200).map(r => r.json()))
+        assert.ok(results.length > 0)
+        for (const result of results) assert.deepEqual(result, results[0])
+        return results[0]
+    }
+    const original = await burst(false)
+    assert.equal(original.canRetry, true, "speech credentials are disabled")
+    assert.match(original.message, /one check used/i)
+    assert.equal(await balance(first), 0)
+    assert.equal(receiptCount(), "1")
+    const recovered = await first(path)
+    assert.equal(recovered.status, 200)
+    assert.match(recovered.headers.get("cache-control"), /no-store/)
+    assert.deepEqual(await recovered.json(), original)
+    assert.deepEqual(await (await first("/recordings", take())).json(), original)
+    assert.equal((await first("/recordings", take({ id: randomUUID() }))).status, 429)
+    assert.equal(receiptCount(), "1", "denied uploads leave no receipt")
+    assert.equal((await first("/recordings", take({ passage: "Something else." }))).status, 409)
+    assert.equal((await first("/recordings", take({ audio: shortRecording(880), retry: true }))).status, 409)
+    assert.equal((await second(path)).status, 404)
+    assert.equal((await owner(path)).status, 404)
+    const retried = await burst(true)
+    assert.notEqual(retried.recordingId, original.recordingId)
+    assert.equal(retried.canRetry, false)
+    assert.match(retried.message, /no extra check/i)
+    assert.deepEqual(await (await first(path)).json(), retried)
+    assert.deepEqual(await (await first("/recordings", take({ retry: true }))).json(), retried)
+    assert.equal(await balance(first), 0)
+    assert.equal((await second("/recordings", take())).status, 200)
+    assert.equal(await balance(second), 9)
+    assert.equal(receiptCount(), "2")
+    assert.deepEqual(readdirSync(join(root, "Recordings")), [])
+
+    // A restart drops the scores, but even with a refreshed allowance the same ID cannot spend again.
+    await stop()
+    const restarted = browser((await launch()).url, cookies)
+    scalar('UPDATE "DailyRecordingUsages" SET "RecordingCount" = 1')
+    assert.equal((await restarted(path)).status, 410)
+    assert.equal((await restarted("/recordings", take())).status, 410)
+    assert.equal((await restarted("/recordings", take({ retry: true }))).status, 410)
+    assert.equal(await balance(restarted), 9)
+    scalar(`UPDATE "RecordingChecks" SET "CreatedAt" = now() - interval '25 hours'`)
+    assert.equal((await restarted("/recordings", take({ id: randomUUID() }))).status, 200)
+    assert.equal(receiptCount(), "1")
+    assert.equal((await restarted(path)).status, 404)
+    scalar(`DELETE FROM "AspNetUsers" WHERE "Email" = 'first@example.invalid'`)
+    assert.equal(receiptCount(), "0")
 })
 
 test("POST /feedback validates scores and enforces the daily tester limit", { timeout: 120000 }, async t => {

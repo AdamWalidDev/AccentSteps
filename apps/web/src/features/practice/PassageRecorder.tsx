@@ -4,7 +4,7 @@ import CoachFox from "./CoachFox"
 import RecorderControl, { MicrophoneIcon } from "./RecorderControl"
 import RecordingPlayback from "./RecordingPlayback"
 import { useCheckAllowance } from "./useCheckAllowance"
-import { maxRecordingSeconds, maxUploadBytes, prefetchToken, requestAssessment, startRecording } from "./recording"
+import { maxRecordingSeconds, maxUploadBytes, prefetchToken, requestAssessment, startRecording, type CheckAction } from "./recording"
 import { completedTake, PracticeActivity } from "./practiceActivity"
 import type { RetakeOrigin } from "./retake"
 import type { WordTiming } from "./wordAudio"
@@ -20,7 +20,8 @@ export type WordScore = WordTiming & {
 type Recording = {
     audio: Blob
     url: string
-    pending: boolean
+    takeId: string
+    action?: CheckAction
     checked: boolean
     token?: ReturnType<typeof prefetchToken>
 }
@@ -53,8 +54,9 @@ export default function PassageRecorder({
 
     const audioUrl = recording?.url
     const showReview = recording && status !== "analysing" && status !== "recording"
-    const pending = !!showReview && recording.pending && uploadsEnabled
-    const preview = pending && remaining !== 0
+    const action = recording?.action
+    const outOfChecks = action === "check" && remaining === 0
+    const preview = !!showReview && uploadsEnabled && !!action && !outOfChecks
     const playback = showReview && (
         <RecordingPlayback key={recording.url} audioBlob={recording.audio} audioUrl={recording.url}
             compact={preview} disabled={status !== "idle"} selectAudio={selectAudio}>
@@ -105,7 +107,10 @@ export default function PassageRecorder({
                 onWordScores([])
                 const tooLarge = audio.size > maxUploadBytes
                 const eligible = uploadsEnabled && !timedOut && !tooLarge
-                setRecording({ audio, url: URL.createObjectURL(audio), pending: eligible, checked: false, token: pendingToken })
+                setRecording({
+                    audio, url: URL.createObjectURL(audio), takeId: crypto.randomUUID(),
+                    action: eligible ? "check" : undefined, checked: false, token: pendingToken,
+                })
                 setNotice(timedOut
                     ? `Recording stopped at ${maxRecordingSeconds} seconds. This take stayed in your browser.`
                     : uploadsEnabled && tooLarge ? "This recording is over 5 MiB. Record a shorter take to check it." : "")
@@ -167,23 +172,24 @@ export default function PassageRecorder({
         if (!preview || status !== "idle" || assessmentRef.current) return
 
         const controller = new AbortController()
-        const { audio, token } = recording
+        const { audio, token, takeId } = recording
         selectAudio(null)
         assessmentRef.current = controller
         onStatusChange("analysing")
         setNotice("")
         try {
-            // Start the upload immediately. A fast response can arrive mid-transition.
+            // Start immediately. A fast response can arrive mid-transition.
             const transition = window.matchMedia("(prefers-reduced-motion: reduce)").matches
                 ? undefined
                 : new Promise(resolve => window.setTimeout(resolve, 300))
-            const result = await requestAssessment(audio, passage, controller.signal, token).finally(() => transition)
+            const result = await requestAssessment(audio, passage, controller.signal, { action, takeId, token })
+                .finally(() => transition)
             if (controller.signal.aborted) return
-            if (result.accepted) void count?.("check")
+            if (result.accepted && !recording.checked) void count?.("check")
             onWordScores(result.assessment?.words ?? [], audio)
             afterCheck(!!result.exhausted)
             setRecording({
-                ...recording, pending: !!result.canRetry || !!result.exhausted,
+                ...recording, action: result.exhausted ? "check" : result.next,
                 checked: recording.checked || !!result.accepted, token: undefined,
             })
             setNotice(result.exhausted ? "" : result.message)
@@ -191,7 +197,7 @@ export default function PassageRecorder({
             if (!controller.signal.aborted) {
                 afterCheck(false)
                 setRecording({ ...recording, token: undefined })
-                setNotice("We couldn’t assess this recording. You can try checking it again.")
+                setNotice("We couldn’t send this take. No new check used. Please try again.")
             }
         } finally {
             assessmentRef.current = null
@@ -232,12 +238,14 @@ export default function PassageRecorder({
                     <RecorderControl retake={retake} cue={cue} status={status} stream={microphoneStream}
                         onStart={handleStartRecording} onStop={() => recorderRef.current?.stop()}
                         onCancel={handleCancelRecording} uploadsEnabled={uploadsEnabled}
-                        preview={preview ? playback : null} onCheck={analyseRecording}>
+                        preview={preview ? playback : null} action={action} onCheck={analyseRecording}>
                         {preview && (
                             <div className="preview-actions">
                                 <div className="check-cost" id="check-cost">
-                                    {remaining === null ? "Admin · No daily limit" : "Uses 1 check"}
-                                    {typeof remaining === "number" && ` · ${remaining} left today`}
+                                    {action === "recover" ? "Won’t resend audio or use a check"
+                                        : action === "retry" ? "Resends audio · No extra check"
+                                        : remaining === null ? "Admin · No daily limit" : "Uses 1 check"}
+                                    {action === "check" && typeof remaining === "number" && ` · ${remaining} left today`}
                                 </div>
                                 <div className="preview-options">{actions}</div>
                             </div>
@@ -255,6 +263,9 @@ export default function PassageRecorder({
                                             pronunciation. For coaching tips, OpenAI receives a word and its target sound.</p>
                                         <p>Our server deletes temporary audio after processing. Your playback copy stays in this
                                             browser. We keep daily usage counts with your account.</p>
+                                        <p>To recover a lost result, we keep the transcript and scores in server memory for up to
+                                            15 minutes. A take ID protects your check for 24 hours. Only <strong>Retry check</strong>
+                                            {" "}resends audio after a speech service failure.</p>
                                         {count && <p>We count starts (including cancellations), completed recordings,
                                             local and guided retakes, checks, example plays and comparisons available or
                                             played. Admins see group totals for the last 30 days. These counts contain no audio.</p>}
@@ -272,7 +283,7 @@ export default function PassageRecorder({
             )}
             {!hasFeedback && (
                 <div className="assessment-status" role="status" aria-atomic="true">
-                    {status === "idle" && (pending && remaining === 0
+                    {status === "idle" && (outOfChecks
                         ? "No checks left today. Keep practising locally. Checks reset at midnight UTC."
                         : notice)}
                 </div>

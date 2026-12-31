@@ -14,6 +14,8 @@ namespace AccentSteps.Api.Data
 		public DbSet<DailyPracticeActivity> DailyPracticeActivities =>
 			Set<DailyPracticeActivity>();
 
+		public DbSet<RecordingCheck> RecordingChecks => Set<RecordingCheck>();
+
 		public DbSet<DailyRecordingUsage> DailyRecordingUsages =>
 			Set<DailyRecordingUsage>();
 

@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import { mock, test } from "node:test"
 import { prefetchToken, startRecording, requestAssessment } from "../src/features/practice/recording.ts"
 
+const check = { takeId: crypto.randomUUID(), action: "check" }
+
 function capture() {
     const track = { stop: mock.fn() }
     const recorder = Object.assign(new EventTarget(), {
@@ -64,7 +66,7 @@ test("assessment sends the completed take and passage once with the antiforgery 
     const request = t.mock.method(globalThis, "fetch", async url =>
         Response.json(url === "/antiforgery-token" ? { token: "test-token" } : result))
     const audio = new Blob(["take"], { type: "audio/webm" })
-    assert.deepEqual(await requestAssessment(audio, "Rain falls.", signal), { ...result, accepted: true })
+    assert.deepEqual(await requestAssessment(audio, "Rain falls.", signal, check), { ...result, accepted: true })
     assert.equal(request.mock.callCount(), 2)
     const [token, upload] = request.mock.calls.map(call => call.arguments)
     assert.equal(token[0], "/antiforgery-token")
@@ -73,6 +75,8 @@ test("assessment sends the completed take and passage once with the antiforgery 
     assert.equal(upload[1].method, "POST")
     assert.equal(upload[1].signal, signal)
     assert.equal(upload[1].headers.RequestVerificationToken, "test-token")
+    assert.equal(upload[1].body.get("takeId"), check.takeId)
+    assert.equal(upload[1].body.has("retry"), false)
     assert.equal(upload[1].body.get("passage"), "Rain falls.")
     assert.equal(await upload[1].body.get("audio").text(), "take")
 })
@@ -108,14 +112,14 @@ test("oversized clips stay local, and server limits suggest recording again", as
     const { signal } = new AbortController()
     const maxBytes = 5 * 1024 * 1024
     const upload = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 413 }))
-    const big = await requestAssessment(new Blob([new Uint8Array(maxBytes + 1)]), "Test", signal)
+    const big = await requestAssessment(new Blob([new Uint8Array(maxBytes + 1)]), "Test", signal, check)
     assert.equal(upload.mock.callCount(), 0)
     assert.match(big.message, /5 MiB/)
-    const exact = await requestAssessment(new Blob([new Uint8Array(maxBytes)]), "Test", signal, Promise.resolve("token"))
+    const exact = await requestAssessment(new Blob([new Uint8Array(maxBytes)]), "Test", signal, { ...check, token: Promise.resolve("token") })
     assert.equal(upload.mock.callCount(), 1)
     assert.deepEqual(exact, big)
     upload.mock.mockImplementation(async () => new Response(null, { status: 422 }))
-    const long = await requestAssessment(new Blob(["take"]), "Test", signal, Promise.resolve("token"))
+    const long = await requestAssessment(new Blob(["take"]), "Test", signal, { ...check, token: Promise.resolve("token") })
     assert.match(long.message, /60 seconds/)
     assert.equal(long.canRetry, false)
 })
@@ -127,7 +131,7 @@ test("a 429 response explains the daily limit without offering a retry", async t
         return new Response(null, { status: 429 })
     })
 
-    const result = await requestAssessment(new Blob(["take"]), "Rain falls.", new AbortController().signal)
+    const result = await requestAssessment(new Blob(["take"]), "Rain falls.", new AbortController().signal, check)
     assert.equal(result.exhausted, true)
     assert.ok(!result.accepted)
     assert.match(result.message, /10 pronunciation checks/)
@@ -138,7 +142,7 @@ test("a 429 response explains the daily limit without offering a retry", async t
 
 test("a failed token request never sends audio", async t => {
     const request = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 503 }))
-    await assert.rejects(requestAssessment(new Blob(["take"]), "Rain falls.", new AbortController().signal))
+    await assert.rejects(requestAssessment(new Blob(["take"]), "Rain falls.", new AbortController().signal, check))
     assert.equal(request.mock.callCount(), 1)
 })
 
@@ -149,7 +153,7 @@ test("checking while the token is pending reuses the request and uploads only on
         url === "/antiforgery-token" ? token.promise : Response.json({ message: "Done" }))
     const pending = prefetchToken(signal)
     assert.equal(request.mock.callCount(), 1)
-    const result = requestAssessment(new Blob(["take"]), "Rain falls.", signal, pending)
+    const result = requestAssessment(new Blob(["take"]), "Rain falls.", signal, { ...check, token: pending })
     token.resolve(Response.json({ token: "prepared" }))
     await result
     assert.deepEqual(request.mock.calls.map(call => call.arguments[0]), ["/antiforgery-token", "/recordings"])
@@ -165,7 +169,7 @@ test("a failed prefetch retries the token on check without duplicating assessmen
         return Response.json(url === "/antiforgery-token" ? { token: "fresh" } : { message: "Done" })
     })
     const pending = prefetchToken(signal)
-    await requestAssessment(new Blob(["take"]), "Rain falls.", signal, pending)
+    await requestAssessment(new Blob(["take"]), "Rain falls.", signal, { ...check, token: pending })
     assert.deepEqual(urls, ["/antiforgery-token", "/antiforgery-token", "/recordings"])
 })
 
@@ -174,7 +178,42 @@ test("discarding a take prevents a token retry or upload", async t => {
     const request = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 503 }))
     const pending = prefetchToken(controller.signal)
     controller.abort()
-    await assert.rejects(requestAssessment(new Blob(["take"]), "Rain falls.", controller.signal, pending),
+    await assert.rejects(requestAssessment(new Blob(["take"]), "Rain falls.", controller.signal, { ...check, token: pending }),
         { name: "AbortError" })
     assert.equal(request.mock.callCount(), 1)
+})
+
+test("recovery reads only this take, never resubmits and treats an expired result as final", async t => {
+    const { signal } = new AbortController()
+    const audio = new Blob(["take"])
+    const recover = { ...check, action: "recover" }
+    const request = t.mock.method(globalThis, "fetch", async (url, options) => {
+        assert.equal(url, "/recordings/" + check.takeId)
+        assert.deepEqual(options, { signal, cache: "no-store" })
+        return new Response(null, { status: 410 })
+    })
+    const expired = await requestAssessment(audio, "Test", signal, recover)
+    assert.equal(expired.accepted, true)
+    assert.equal(expired.next, undefined)
+    assert.match(expired.message, /no longer available/)
+    assert.equal(request.mock.callCount(), 1)
+    request.mock.mockImplementation(async () => { throw new Error("Offline") })
+    const offline = await requestAssessment(audio, "Test", signal, recover)
+    assert.equal(offline.next, "recover")
+    assert.ok(!offline.accepted)
+})
+
+test("a conflicting upload or a dropped response never offers a second paid check", async t => {
+    const { signal } = new AbortController()
+    const audio = new Blob(["take"])
+    const prepared = { ...check, token: Promise.resolve("prepared") }
+    const request = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 409 }))
+    const conflict = await requestAssessment(audio, "Test", signal, prepared)
+    assert.equal(conflict.next, undefined)
+    assert.ok(!conflict.accepted)
+    request.mock.mockImplementation(async () => new Response('{"assessment":'))
+    const interrupted = await requestAssessment(audio, "Test", signal, prepared)
+    assert.equal(interrupted.next, "recover")
+    assert.ok(!interrupted.accepted)
+    assert.equal(request.mock.callCount(), 2)
 })

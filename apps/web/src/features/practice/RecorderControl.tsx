@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import CoachFox from "./CoachFox"
 import { microphoneBarHeights, startMicrophoneWaveform } from "./microphoneWaveform"
 import { animateRetake, type RetakeOrigin } from "./retake"
-import { maxRecordingSeconds } from "./recording"
+import { maxRecordingSeconds, type CheckAction } from "./recording"
 import type { RecorderStatus } from "./PassageRecorder"
 import "./RecorderControl.css"
 
@@ -15,6 +15,7 @@ type ControlProps = {
     onStop: () => void
     preview: ReactNode
     children: ReactNode
+    action?: CheckAction
     onCheck: () => void
     onCancel: () => void
     uploadsEnabled: boolean
@@ -104,12 +105,14 @@ function LiveWaveform({ stream, fox }: { stream: MediaStream | null; fox: RefObj
 }
 
 export default function RecorderControl({
-    retake, cue, status, stream, onStart, onStop, onCancel, uploadsEnabled, preview, onCheck, children,
+    retake, cue, status, stream, onStart, onStop, onCancel, uploadsEnabled, preview, action, onCheck, children,
 }: ControlProps) {
     const pill = useRef<HTMLButtonElement>(null)
     const fox = useRef<SVGSVGElement>(null)
     const waveOrigin = useRef<DOMRect | undefined>(undefined)
     const caption = useRef<HTMLDivElement>(null)
+    const checkLabel = action === "recover" ? "Get result" : action === "retry" ? "Retry check" : "Check pronunciation"
+    const checking = action === "recover" ? "Getting your result" : "Checking your take"
     const state = preview ? "preview" : status
     const starting = status === "starting"
     const recording = status === "recording"
@@ -152,7 +155,7 @@ export default function RecorderControl({
                     {preview || (recording ? <RecordingTimer cue={cue} /> : (
                         <>
                             <strong role="status">
-                                {analysing ? "Checking your take" : starting ? "Starting microphone…" : "Ready when you are!"}
+                                {analysing ? checking : starting ? "Starting microphone…" : "Ready when you are!"}
                             </strong>
                             {analysing || starting ? (
                                 <span className="coach-dots" aria-hidden="true"><i /><i /><i /></span>
@@ -177,7 +180,7 @@ export default function RecorderControl({
                     } else onStart()
                 }}
                 aria-describedby={preview ? "check-cost" : recording && cue ? "retake-cue" : undefined}
-                aria-label={preview ? "Check pronunciation" : starting ? "Starting microphone"
+                aria-label={preview ? checkLabel : starting ? "Starting microphone"
                     : recording ? "Stop recording" : analysing ? "Analyzing recording" : "Start recording"}>
                 {preview || analysing ? (
                     <span className="pill-check" aria-hidden="true">
@@ -185,7 +188,7 @@ export default function RecorderControl({
                             strokeWidth="2.2" strokeLinecap="round">
                             <path d="M4 10v4m4-8v12m4-16v20m4-16v12m4-8v4" />
                         </svg>
-                        Check pronunciation
+                        {checkLabel}
                     </span>
                 ) : !retake && (
                     <span className="pill-start" aria-hidden="true">
