@@ -250,6 +250,7 @@ test("slow examples share a pitch-preserving speed and never slow the learner's 
     await button(page, "Listen to example").click();
     await expect(passage).toHaveJSProperty("paused", false);
     await expect(passage).toHaveJSProperty("playbackRate", 0.75);
+    await expect(page.locator(".recorder-coach .fox-notes")).toHaveCSS("animation-name", "fox-notes");
     await expect(passage).toHaveJSProperty("preservesPitch", true);
     await expect.poll(() => activity).toEqual([{action: "example"}]);
     await button(page, "Pause example").click();
@@ -273,6 +274,8 @@ test("slow examples share a pitch-preserving speed and never slow the learner's 
     await expect(players.last()).toHaveJSProperty("preservesPitch", true);
     await button(page, "Play the example of “rainy”").click();
     await expect(players.last()).toHaveJSProperty("paused", false);
+    // Sample during the clip. Waiting for the notes to disappear would also pass after it ends.
+    expect(await page.locator("#coach-feedback .fox-notes").evaluate(notes => getComputedStyle(notes).animationName)).toBe("none");
     await expect.poll(() => players.last().evaluate(a => a.duration)).toBeCloseTo(0.58, 2);
     await expect(page.locator(".word-player:last-child use")).toHaveAttribute("style", /clip-path/);
     await expect(players.last()).toHaveJSProperty("ended", true);
@@ -422,6 +425,64 @@ function hike(accuracy, step, other = 95) {
     }));
 }
 
+test("CoachFox keeps the scarf and smile visible with reduced motion", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.emulateMedia({reducedMotion: "reduce"});
+    const gate = Promise.withResolvers();
+    await practice(page, {tipReady: gate.promise, takes: [[word], [{...word, accuracy: 90}]]});
+    await button(page, "Start recording").click();
+    const listening = page.locator(".recorder-coach .coach-fox[data-pose=listening]");
+    await expect(listening).toHaveScreenshot("mobile-listening.png");
+    await button(page, "Stop recording").click();
+    const fox = page.locator("#coach-feedback .coach-fox");
+    await expect(fox).toHaveAttribute("data-pose", "thinking");
+    await expect(fox).toHaveScreenshot("mobile-thinking.png");
+    gate.resolve();
+    await expect(fox).toHaveAttribute("data-pose", "coaching");
+    await page.setViewportSize({width: 1280, height: 900});
+    await expect(fox).toHaveScreenshot("desktop-coaching.png");
+    await submitTake(page, "Record again");
+    await expect(fox).toHaveAttribute("data-pose", "celebrating");
+    await expect(fox.locator(".fox-jump")).toHaveCSS("animation-name", "none");
+    await expect(page.locator(".improved-word")).toHaveCSS("animation-name", "none");
+    await expect(fox).toHaveScreenshot("desktop-celebrating.png");
+});
+
+test("CoachFox celebrates a fresh gain once, even if a retake is cancelled", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const calls = await practice(page, {
+        lesson: "The mountain hike",
+        takes: [hike(60, 90, 65), hike(90, 100, 65), hike(90, 100, 88)],
+    });
+    await submitTake(page);
+    // Freeze the leap at its apex without depending on the machine's frame rate.
+    const freeze = await page.addStyleTag({content: `
+        .coach-fox[data-pose="celebrating"] * { animation-play-state: paused !important; }
+    `});
+    await submitTake(page, "Record again");
+    const fox = page.locator("#coach-feedback .coach-fox");
+    const through = page.getByRole("button", {name: /through, improved/});
+    await expect(through).toHaveCSS("animation-name", "mint-wipe");
+    await expect(fox.locator(".fox-jump")).toHaveCSS("animation-name", "fox-leap");
+    await fox.evaluate(svg => {
+        for (const animation of svg.getAnimations({subtree: true})) animation.currentTime = 370;
+    });
+    await expect(fox).toHaveScreenshot("mobile-jump.png", {animations: "allow"});
+    await freeze.evaluate(style => style.remove());
+    await button(page, "Record again").click();
+    await page.getByRole("button", {name: /Cancel take/}).click();
+    await expect(through).toHaveAttribute("aria-pressed", "true");
+    await expect(through).toHaveCSS("animation-name", "none");
+    await expect(fox).toHaveAttribute("data-pose", "coaching");
+
+    await page.getByRole("button", {name: /challenging, 65%/}).click();
+    await submitTake(page, "Record again");
+    await expect(fox).toHaveAttribute("data-pose", "celebrating");
+    await expect(page.getByRole("button", {name: /challenging, improved/})).toHaveCSS("animation-name", "mint-wipe");
+    await expect(through).toHaveCSS("animation-name", "none");
+    expect(calls).toEqual(["recording", "tip", "recording", "tip", "recording"]);
+});
+
 test("the practised phrase plays first and latest, survives a third take and clears on navigation", async ({page}) => {
     await page.setViewportSize({width: 390, height: 844});
     const activity = [];
@@ -456,6 +517,8 @@ test("the practised phrase plays first and latest, survives a third take and cle
     await expect(button(page, "Stop both")).toBeVisible();
     await expect(feedback.locator(".word-player").first().locator("use")).toHaveAttribute("style", /clip-path/);
     await expect(joined).toHaveJSProperty("ended", true);
+    await expect(fox.locator(".fox-happy")).toHaveCSS("opacity", "1");
+    await expect(fox.locator(".fox-open")).toHaveCSS("opacity", "0");
     expect(activity).toEqual([{action: "record"}, {action: "retake"}, {action: "comparison"}]);
     await both.click();
     await button(page, "Stop both").click();
@@ -478,6 +541,8 @@ test("the practised phrase plays first and latest, survives a third take and cle
     await expect(feedback.locator(".listening-cue")).toContainText("“ch”");
     await page.locator(".improved-word").click();
     await expect(both).toBeEnabled();
+    await expect(fox).toHaveAttribute("data-pose", "coaching");
+    await expect(page.locator(".improved-word")).toHaveCSS("animation-name", "none");
     await expect(feedback.locator(".feedback-word")).toHaveText("through");
     await page.setViewportSize({width: 1280, height: 900});
     await submitTake(page, "Record again");

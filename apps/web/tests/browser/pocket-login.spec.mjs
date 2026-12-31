@@ -180,6 +180,8 @@ test("reduced motion disables decorative movement; successful admin sign in keep
     await mockApi(page);
     await page.goto("/");
     await expect(page.locator(".fox-blink")).toHaveCSS("animation-name", "none");
+    await page.getByLabel("Password", {exact: true}).focus();
+    await expect(page.locator(".pocket-stage .coach-fox")).toHaveScreenshot("desktop-privacy.png");
     await page.getByLabel("Email", {exact: true}).fill(admin.email);
     await page.getByLabel("Password", {exact: true}).fill("test-password");
     await page.getByRole("button", {name: "Sign in", exact: true}).click();
