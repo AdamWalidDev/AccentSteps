@@ -63,7 +63,22 @@ namespace AccentSteps.Api.Migrations
                     b.Property<int>("ComparisonPlays")
                         .HasColumnType("integer");
 
+                    b.Property<int>("ComparisonsAvailable")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CompletedRecordings")
+                        .HasColumnType("integer");
+
                     b.Property<int>("ExamplePlays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GuidedRetakes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("LocalRetakes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PronunciationChecks")
                         .HasColumnType("integer");
 
                     b.Property<int>("RecordingStarts")

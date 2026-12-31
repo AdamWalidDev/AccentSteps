@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useContext, useEffect, useRef, useState } from "react"
 import ExampleAudio from "./ExampleAudio"
 import MobileMenu, { type AccountAction } from "./MobileMenu"
 import CoachFox from "./CoachFox"
 import LessonArtwork from "./LessonArtwork"
 import { FeedbackLimitError, fetchFeedback, type CoachingTip } from "./feedback"
 import WordComparison from "./WordComparison"
+import { PracticeActivity } from "./practiceActivity"
 import { nextPracticeWord, reviewTake, reviewThreshold, splitPassage, type AssessedTake, type PracticeTarget } from "./focusWord"
 import { comparisonClips } from "./comparisonClips"
 import { listeningCue } from "./listeningCue"
@@ -49,7 +50,8 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 	const feedbackCard = useRef<HTMLElement>(null)
 	const firstTake = useRef<AssessedTake | undefined>(undefined)
 	const [retakeTarget, setRetakeTarget] = useState<PracticeTarget & { cue: string }>()
-	const guide = hasFeedback ? undefined : retakeTarget
+	const count = useContext(PracticeActivity)
+	const comparisonReported = useRef(false)
 	const [passageIndex, setPassageIndex] = useState(() =>
 		Math.max(0, passages.findIndex(passage => passage.id === initialPassageId))
 	)
@@ -60,6 +62,13 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 	const feedback = focusWord ? feedbackByIndex[focusIndex] : undefined
 	const tip = feedback?.status === "ready" ? feedback.tip : null
 	const target = tip?.phoneme ?? (feedback && weakestSound(feedback.source))
+	const selected = review?.latest.matched.get(focusIndex)
+	// The recorder needs the same cue at microphone start and completion.
+	const guide = hasFeedback ? selected && {
+		index: focusIndex,
+		accuracy: selected.accuracy,
+		cue: retakeCue(parts[focusIndex], target),
+	} : retakeTarget
 	const prompt = focusWord && practicePrompt(parts[focusIndex], target)
 	const clips = review && focusWord && comparisonClips(parts, focusIndex, focusWord, passage.exampleWords,
 		review.latest, review.first)
@@ -131,6 +140,7 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 		}
 
 		const result = reviewTake(parts, scores, take, firstTake.current, retakeTarget)
+		comparisonReported.current = false
 		// Keep just the first matched assessment and the current take for this passage.
 		if (!firstTake.current && result.latest.matched.size) firstTake.current = result.latest
 		setReview(result)
@@ -138,18 +148,16 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 		focusOnWord(result, result.focus)
 	}
 
+	// Word changes, cancelled retakes and player remounts all belong to one assessment.
+	const reportComparison = useCallback(() => {
+		if (comparisonReported.current) return
+		comparisonReported.current = true
+		void count?.("comparisonReady")
+	}, [count])
+
 	function handleTakeStart() {
 		setCelebrating(false)
-		// Freeze the selected occurrence and its cue when the microphone starts.
-		// Further local takes keep that target until another assessment or passage.
-		if (review) {
-			const selected = review.latest.matched.get(focusIndex)
-			setRetakeTarget(selected ? {
-				index: focusIndex,
-				accuracy: selected.accuracy,
-				cue: retakeCue(parts[focusIndex], target),
-			} : undefined)
-		}
+		setRetakeTarget(guide)
 		const card = feedbackCard.current
 		// Let the old feedback recede with the page on a scrolled phone.
 		if (review && card && window.scrollY > 0 &&
@@ -280,7 +288,7 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 					</header>
 					<p className="practice-text">
 						{parts.map((part, index) => {
-							if (index === guide?.index) return <mark key={index} className="retake-target">{part}</mark>
+							if (!hasFeedback && index === guide?.index) return <mark key={index} className="retake-target">{part}</mark>
 							const word = showReview && review?.highlights.get(index)
 							if (!word) return part
 							const progress = review?.improved.has(index)
@@ -395,6 +403,7 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 						<WordComparison
 							word={parts[focusIndex]}
 							wordIndex={focusIndex}
+							onComparisonReady={reportComparison}
 							take={review.latest.audio}
 							first={review.first?.audio}
 							clips={clips}

@@ -52,6 +52,12 @@ async function practice(page, {guest = false, tipReady, remaining = 8, lesson = 
 
 const button = (page, name) => page.getByRole("button", {name, exact: true});
 
+// Counts are independent, best-effort requests. Assert their exact payloads in any order.
+async function expectActivity(events, ...actions) {
+    await expect.poll(() => [...events].sort((a, b) => a.action.localeCompare(b.action)))
+        .toEqual(actions.sort((a, b) => a.localeCompare(b)).map(action => ({action})));
+}
+
 async function recordTake(page, start = "Start recording", cue) {
     await button(page, start).click();
     await expect(button(page, "Stop recording")).toBeVisible();
@@ -70,7 +76,8 @@ async function submitTake(page, start, cue) {
 
 test("Stop previews locally, a retake can be cancelled or replaced and Next passage discards it", async ({page}) => {
     await page.setViewportSize({width: 390, height: 844});
-    const calls = await practice(page);
+    const activity = [];
+    const calls = await practice(page, {activity});
     const check = button(page, "Check pronunciation");
     const player = page.locator(".recorder-section audio");
     const seek = page.getByRole("slider", {name: "Seek in your recording"});
@@ -97,6 +104,7 @@ test("Stop previews locally, a retake can be cancelled or replaced and Next pass
     await expect(check).toHaveCount(0);
     await expect(player).toHaveCount(0);
     expect(calls).toEqual([]);
+    await expectActivity(activity, "record", "complete", "retake", "retake", "completeLocal");
 });
 
 test("only Check pronunciation submits and collapses the same pill into a centred spinner", async ({page}) => {
@@ -139,7 +147,8 @@ test("only Check pronunciation submits and collapses the same pill into a centre
 test("local takes do not replace the first assessed take or consume the last check", async ({page}) => {
     await page.setViewportSize({width: 320, height: 640});
     await page.emulateMedia({reducedMotion: "reduce"});
-    const calls = await practice(page, {remaining: 2, takes: [[word], [{...word, accuracy: 90}]]});
+    const activity = [];
+    const calls = await practice(page, {activity, remaining: 2, takes: [[word], [{...word, accuracy: 90}]]});
     await submitTake(page);
     await recordTake(page, "Record again");
     await expect(page.locator(".check-cost")).toContainText("1 left today");
@@ -157,6 +166,8 @@ test("local takes do not replace the first assessed take or consume the last che
     await expect(button(page, "Play recording")).toBeEnabled();
     await expect(button(page, "Record again")).toBeEnabled();
     expect(calls).toEqual(["recording", "tip", "recording"]);
+    await expectActivity(activity, "record", "complete", "check", "retake", "completeGuided",
+        "retake", "completeGuidedLocal", "check", "comparisonReady", "retake", "completeGuided");
 });
 
 test("a balance refreshed after midnight enables checking without submitting the local take", async ({page}) => {
@@ -175,7 +186,8 @@ test("a balance refreshed after midnight enables checking without submitting the
 });
 
 test("a failed check leaves the same local take for explicit retry and 429 keeps practice available", async ({page}) => {
-    const calls = await practice(page);
+    const activity = [];
+    const calls = await practice(page, {activity});
     await page.route("**/recordings", route => {
         calls.push("recording");
         return route.fulfill({status: calls.length === 1 ? 503 : 429});
@@ -193,6 +205,22 @@ test("a failed check leaves the same local take for explicit retry and 429 keeps
     await expect(check).toHaveCount(0);
     await expect(button(page, "Play recording")).toBeEnabled();
     expect(calls).toEqual(["recording", "recording"]);
+    await expectActivity(activity, "record", "complete", "retake", "completeLocal");
+});
+
+test("an accepted check counts even without a score, while a timed-out take only counts a start", async ({page}) => {
+    const activity = [];
+    await page.clock.install();
+    await practice(page, {activity});
+    await page.route("**/recordings", route =>
+        route.fulfill({json: {message: "No speech detected.", assessment: null}}));
+    await submitTake(page);
+    await button(page, "Record again").click();
+    await expect(button(page, "Stop recording")).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.clock.fastForward(61000);
+    await expect(page.getByText(/Recording stopped at 60 seconds/)).toBeVisible();
+    await expectActivity(activity, "record", "complete", "check", "retake");
 });
 
 test("failed starts are skipped and offline analytics cannot block practice", async ({page}) => {
@@ -218,7 +246,7 @@ test("failed starts are skipped and offline analytics cannot block practice", as
     await submitTake(page);
     await button(page, "Play the example of “rainy”").click();
     await expect(page.locator(".word-player audio").last()).toHaveJSProperty("ended", true);
-    expect(activity).toEqual([{action: "record"}, {action: "example"}]);
+    await expectActivity(activity, "record", "complete", "check", "example");
     expect(calls).toEqual(["recording", "tip"]);
 });
 
@@ -436,7 +464,7 @@ test("cancel releases the mic without a check and a cancelled retake restores th
     await expect(button(page, "Play your recording of “rainy”")).toBeEnabled();
     expect(await page.evaluate(() => window.lastTrack.readyState)).toBe("ended");
     expect(calls).toEqual(["recording", "tip"]);
-    await expect.poll(() => activity).toEqual([{action: "record"}, {action: "record"}, {action: "retake"}]);
+    await expectActivity(activity, "record", "record", "complete", "check", "retake");
 });
 
 test("slow examples share a pitch-preserving speed and never slow the learner's take", async ({page}) => {
@@ -483,7 +511,7 @@ test("slow examples share a pitch-preserving speed and never slow the learner's 
     await wordToggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await expect(passage).toHaveJSProperty("playbackRate", 1);
-    expect(activity).toEqual([{action: "example"}, {action: "record"}, {action: "example"}]);
+    await expectActivity(activity, "example", "record", "complete", "check", "example");
     await expect(players.last()).toHaveJSProperty("playbackRate", 1);
     expect(calls).toEqual(["recording", "tip"]);
 });
@@ -773,7 +801,8 @@ test("the practised phrase plays first and latest, survives a third take and cle
     await expect(joined).toHaveJSProperty("ended", true);
     await expect(fox.locator(".fox-happy")).toHaveCSS("opacity", "1");
     await expect(fox.locator(".fox-open")).toHaveCSS("opacity", "0");
-    expect(activity).toEqual([{action: "record"}, {action: "retake"}, {action: "comparison"}]);
+    await expectActivity(activity, "record", "complete", "check",
+        "retake", "completeGuided", "check", "comparisonReady", "comparison");
     await both.click();
     await button(page, "Stop both").click();
     await expect(joined).toHaveJSProperty("paused", true);
@@ -818,6 +847,9 @@ test("the practised phrase plays first and latest, survives a third take and cle
     await submitTake(page);
     await expect(both).toHaveCount(0);
     await expect(page.locator(".word-player")).toHaveCount(2);
+    // Switching words and cancelling a retake remounted the controls, but only two
+    // different assessments had a playable comparison.
+    expect(activity.filter(event => event.action === "comparisonReady")).toHaveLength(2);
 });
 
 test("a one-point crossing stays neutral with reduced motion and a missing timing disables pairing", async ({page}) => {
@@ -825,7 +857,8 @@ test("a one-point crossing stays neutral with reduced motion and a missing timin
     await page.emulateMedia({reducedMotion: "reduce"});
     const missing = hike(95, 100);
     missing[2].durationMs = null;
-    await practice(page, {lesson: "The mountain hike", takes: [hike(79, 90), hike(80, 100), missing]});
+    const activity = [];
+    await practice(page, {activity, lesson: "The mountain hike", takes: [hike(79, 90), hike(80, 100), missing]});
     await submitTake(page);
     await submitTake(page, "Record again");
     await expect(page.locator(".feedback-word")).toHaveText("through");
@@ -840,4 +873,5 @@ test("a one-point crossing stays neutral with reduced motion and a missing timin
     await expect(button(page, "Play both")).toHaveCount(0);
     await expect(page.locator(".improved-word")).toHaveCount(0);
     await expect(page.getByText(/Couldn’t isolate/)).toBeVisible();
+    expect(activity.filter(event => event.action === "comparisonReady")).toHaveLength(1);
 });

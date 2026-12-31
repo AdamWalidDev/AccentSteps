@@ -135,7 +135,10 @@ test("admins can open practice counts on demand and are excluded from them", asy
     const calls = await mockApi(page, admin);
     const summary = {
         windowDays: 30, activeTesters: 8, recordingStarts: 31, recordingTesters: 7,
-        retakes: 14, retakingTesters: 6, comparisonPlays: 12, comparisonTesters: 4,
+        completedRecordings: 27, completingTesters: 7, retakes: 14, retakingTesters: 6,
+        localRetakes: 5, localRetakeTesters: 3, guidedRetakes: 8, guidedRetakeTesters: 5,
+        pronunciationChecks: 19, checkingTesters: 6, comparisonsAvailable: 7, comparisonReadyTesters: 5,
+        comparisonReadyPlayers: 3, comparisonPlays: 12, comparisonTesters: 4,
         examplePlays: 37, exampleTesters: 8, returningSessions: 9, returningTesters: 5,
     };
     await page.goto("/");
@@ -156,7 +159,21 @@ test("admins can open practice counts on demand and are excluded from them", asy
     await open.click();
     const panel = page.getByRole("region", {name: "Practice analytics"});
     await expect(panel).toContainText("8 active testers · 5 returned");
-    await expect(panel.getByRole("row", {name: /Play both/}).getByRole("cell")).toHaveText(["12", "4"]);
+    await expect(panel).toContainText("3 of 5 testers with a comparison available used Play both.");
+    for (const [label, total, testers] of [
+        ["Completed recordings", "27", "7"], ["Local retakes", "5", "3"], ["Guided retakes", "8", "5"],
+        ["Pronunciation checks", "19", "6"], ["Comparisons available", "7", "5"], ["Play both", "12", "4"],
+    ]) {
+        await expect(panel.getByRole("row", {name: new RegExp(label)}).getByRole("cell")).toHaveText([total, testers]);
+    }
+    const headingLines = await panel.getByRole("columnheader").evaluateAll(headers => headers.map(header => {
+        const text = document.createRange();
+        text.selectNodeContents(header);
+        return text.getClientRects().length;
+    }));
+    expect(headingLines).toEqual([1, 1, 1]);
+    await panel.getByText("How we count practice").click();
+    await expect(panel.getByText(/A local retake replaces/)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
     await close.click();
     await page.locator(".practise-passage").click();

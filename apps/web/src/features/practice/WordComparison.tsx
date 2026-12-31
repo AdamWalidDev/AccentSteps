@@ -9,7 +9,11 @@ type Controls = {
     selectAudio: (player: HTMLAudioElement) => void
 }
 
-type WordComparisonProps = Controls & ExampleSpeedProps & {
+type ComparisonControls = Controls & ExampleSpeedProps & {
+    onComparisonReady: () => void
+}
+
+type WordComparisonProps = ComparisonControls & {
     word: string
     wordIndex: number
     first?: Blob
@@ -89,7 +93,7 @@ function WordPlayer({ label, text, clip, selectAudio, disabled, speed, sequence,
     )
 }
 
-type PlayersProps = Controls & ExampleSpeedProps & {
+type PlayersProps = ComparisonControls & {
     first?: Clip
     latest: Clip
     example: Clip
@@ -99,12 +103,19 @@ type PlayersProps = Controls & ExampleSpeedProps & {
     paired: boolean
 }
 
-function Players({ first, latest, example, word, prefix, suffix, paired, slow, onSlowChange, ...controls }: PlayersProps) {
+function Players({ first, latest, example, word, prefix, suffix, paired, slow, onSlowChange,
+    onComparisonReady, ...controls }: PlayersProps) {
     const both = useMemo(() => first && latest ? joinTakes(first, latest) : null, [first, latest])
     const { audioProps, playing, toggle, failed } = useClipPlayer(both?.wav, controls.selectAudio, "comparison")
     const sequence = playing ? audioProps.ref : undefined
     const text = prefix + word + suffix
     const phrase = !!(prefix || suffix)
+    const canPlayBoth = paired && !!both && !controls.disabled && !failed
+
+    useEffect(() => {
+        if (canPlayBoth) onComparisonReady()
+    }, [canPlayBoth, onComparisonReady])
+
     return (
         <section className="word-comparison" aria-label={phrase ? "Compare the phrase" : "Compare the word"}>
             {paired
@@ -117,7 +128,7 @@ function Players({ first, latest, example, word, prefix, suffix, paired, slow, o
             {paired && (
                 <div className="play-both-row">
                     <audio {...audioProps} />
-                    <button type="button" className="play-both" disabled={controls.disabled || !both || failed}
+                    <button type="button" className="play-both" disabled={!canPlayBoth}
                         onClick={toggle}>
                         <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                             {playing ? <rect x="4" y="4" width="12" height="12" rx="2" /> : <path d="M5 3 17 10 5 17Z" />}
