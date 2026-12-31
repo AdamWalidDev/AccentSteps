@@ -217,3 +217,101 @@
   outline: 3px solid #09152b;
   outline-offset: 3px;
 }
+
+/* Make room for the recap without repeating the welcome and its second fox. */
+.lesson-selection[data-session] .lesson-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.lesson-selection[data-session] .lesson-intro h1 {
+  font: 750 clamp(1.42rem, 6.65vw, 2rem)/1.2 var(--sans);
+  letter-spacing: -.043em;
+}
+
+.lesson-selection[data-session] .difficulty-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(4px, 1.6vw, 10px);
+}
+
+.lesson-selection[data-session] .difficulty-filters button {
+  background: white;
+  border-color: #e4d7c6;
+  font-size: clamp(.72rem, 3.3vw, .875rem);
+  padding: 4px clamp(7px, 2.6vw, 18px);
+}
+
+.lesson-selection[data-session] .difficulty-filters button[aria-pressed="true"] {
+  color: white;
+  background: #d44400;
+  border-color: transparent;
+}
+
+.lesson-selection[data-session] .practise-passage { border-radius: 99px; }
+
+.lesson-selection[data-session] .lesson-preview {
+  font: 1rem/1.36 Georgia, serif;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+@media (max-width: 799px) {
+  .lesson-selection[data-session] {
+    padding-inline: clamp(14px, 4.35vw, 20px);
+    gap: 12px;
+  }
+
+  .lesson-selection[data-session] .account-bar { order: 1; }
+
+  .lesson-selection[data-session] .lesson-card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border: 1px solid #e9dbca;
+    border-radius: 19px;
+  }
+
+  .lesson-selection[data-session] .lesson-card-image {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    z-index: -1;
+    mask-image: linear-gradient(90deg, transparent 38%, #0002 52%, #000 74%);
+  }
+
+  .lesson-selection[data-session] .lesson-card h2 {
+    margin: 0;
+    color: inherit;
+    width: 60%;
+    font-size: clamp(1.3rem, 5.9vw, 1.6rem);
+    line-height: 1.14;
+    letter-spacing: -.035em;
+    text-wrap: balance;
+  }
+
+  .lesson-selection[data-session] .lesson-card-meta {
+    margin: 6px 0 8px;
+    font-size: .875rem;
+  }
+
+  .lesson-selection[data-session] .lesson-preview {
+    margin: 0;
+    width: min(60%, 270px);
+  }
+
+  .lesson-selection[data-session] .practise-passage {
+    width: auto;
+    min-height: 44px;
+    padding: 0 18px;
+    margin-top: 14px;
+    color: white;
+    background: linear-gradient(105deg, #ff6905, #f24704);
+    font-size: .875rem;
+  }
+
+  .lesson-selection[data-session] .more-lessons > h2 { font-size: 1.15rem; }
+}

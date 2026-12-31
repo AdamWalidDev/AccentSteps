@@ -115,6 +115,27 @@ under **All levels**. The mobile menu lists all six lessons. Jumping to a
 different level there preserves the filter. **Next passage** resumes that
 filter in catalog order.
 
+## Session recap
+
+After a completed take, returning to Lessons brings a dismissible recap into
+view above the lesson picker. Keep the selected level and the existing catalog
+order. **Show recap** restores it. Browsing alone preserves dismissal. A new
+completed take brings it back.
+
+Count each passage once and every completed take, including local practice.
+Skip cancellations, timeouts and failed starts. Retrying or recovering a check
+doesn't add a take. Show up to two distinct words that earned a green highlight
+against the first assessed take. Without a gain, describe the sound practised
+on a guided take or the passage read. Keep these details in memory for this
+tab only. Refreshing, signing out or leaving guest mode clears them. The recap
+keeps no recordings, scores or transcripts and sends no analytics.
+
+When a practised sound has another suitable word with a timed example, offer
+that word. The link opens its full passage with a teal underline and a
+listening cue from CoachFox. The learner controls playback, recording and
+checking. Normal lesson entry still starts unmarked. Without a suitable
+example, offer to practise the last passage again.
+
 ## Everyday English
 
 Each level pairs a story with a practical script. **Ordering coffee** gives

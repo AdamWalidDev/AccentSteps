@@ -9,6 +9,7 @@ import "./RecorderControl.css"
 type ControlProps = {
     retake: RetakeOrigin | null
     cue?: string
+    listeningHint?: string
     status: RecorderStatus
     stream: MediaStream | null
     onStart: () => void
@@ -105,7 +106,7 @@ function LiveWaveform({ stream, fox }: { stream: MediaStream | null; fox: RefObj
 }
 
 export default function RecorderControl({
-    retake, cue, status, stream, onStart, onStop, onCancel, uploadsEnabled, preview, action, onCheck, children,
+    retake, cue, listeningHint, status, stream, onStart, onStop, onCancel, uploadsEnabled, preview, action, onCheck, children,
 }: ControlProps) {
     const pill = useRef<HTMLButtonElement>(null)
     const fox = useRef<SVGSVGElement>(null)
@@ -152,7 +153,9 @@ export default function RecorderControl({
             <div className="recorder-coach">
                 <CoachFox ref={fox} pose={preview ? "resting" : recording ? "listening" : analysing || starting ? "thinking" : "ready"} />
                 <div ref={caption} className="recorder-caption">
-                    {preview || (recording ? <RecordingTimer cue={cue} /> : (
+                    {preview || (recording ? <RecordingTimer cue={cue} /> : listeningHint && !analysing && !starting ? (
+                        <strong role="status" className="listening-hint">{listeningHint}</strong>
+                    ) : (
                         <>
                             <strong role="status">
                                 {analysing ? checking : starting ? "Starting microphone…" : "Ready when you are!"}

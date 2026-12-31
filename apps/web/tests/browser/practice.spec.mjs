@@ -260,6 +260,8 @@ test("a lost response on the last check recovers feedback without uploading agai
     await expectActivity(activity, "record", "complete", "check", "retake", "completeGuided", "check", "comparisonReady");
     expect(calls).toEqual(["recording", "tip", "recording"]);
     expect(requests).toBe(2);
+    await button(page, "Back to lessons").click();
+    await expect(page.getByText("1 passage · 2 takes", {exact: true})).toBeVisible();
 });
 
 test("a provider retry resends only the same take, counts once and stays available at zero", async ({page}) => {
@@ -292,6 +294,8 @@ test("a provider retry resends only the same take, counts once and stays availab
     await expect(retry).toBeEnabled();
     expect(ids[2]).not.toBe(ids[0]);
     await expectActivity(activity, "record", "complete", "check", "retake", "retake", "complete", "check");
+    await button(page, "Back to lessons").click();
+    await expect(page.getByText("1 passage · 2 takes", {exact: true})).toBeVisible();
 });
 
 test("an accepted check counts even without a score, while a timed-out take only counts a start", async ({page}) => {
@@ -307,6 +311,8 @@ test("an accepted check counts even without a score, while a timed-out take only
     await page.clock.fastForward(61000);
     await expect(page.getByText(/Recording stopped at 60 seconds/)).toBeVisible();
     await expectActivity(activity, "record", "complete", "check", "retake");
+    await button(page, "Back to lessons").click();
+    await expect(page.getByText("1 passage · 1 take", {exact: true})).toBeVisible();
 });
 
 test("failed starts are skipped and offline analytics cannot block practice", async ({page}) => {
@@ -960,4 +966,94 @@ test("a one-point crossing stays neutral with reduced motion and a missing timin
     await expect(page.locator(".improved-word")).toHaveCount(0);
     await expect(page.getByText(/Couldn’t isolate/)).toBeVisible();
     expect(activity.filter(event => event.action === "comparisonReady")).toHaveLength(1);
+    await button(page, "Back to lessons").click();
+    await expect(page.locator(".recap-progress")).toHaveText("You practised the ‘th’ sound in “through”.");
+});
+
+test("session recap shows both gains and opens the suggested word without spending a check", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const activity = [];
+    const three = accuracy => [{...word, word: "three", accuracy, phonemes: [{phoneme: "θ", accuracy: 61}]}];
+    const calls = await practice(page, {activity, lesson: "The mountain hike",
+        takes: [hike(60, 100), hike(90, 100), three(63), three(94)]});
+    await submitTake(page);
+    await submitTake(page, "Record again");
+    await button(page, "Back to lessons").click();
+    await button(page, "Intermediate").click();
+    await button(page, "Practise passage: Making an appointment").click();
+    await submitTake(page);
+    await submitTake(page, "Record again");
+    await recordTake(page, "Record again");
+    await button(page, "Back to lessons").click();
+
+    const recap = page.getByRole("region", {name: "Session recap"});
+    await expect(recap).toBeInViewport();
+    await expect(recap).toContainText("2 passages · 5 takes");
+    await expect(recap).toContainText("You scored higher on through and three.");
+    await expect(button(page, "Intermediate")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", {name: /^Practise passage:/})).toHaveCount(2);
+    await expect(button(page, "Try the ‘th’ in “Thursday”")).toBeVisible();
+    await expect(recap.locator(".fox-jump")).toHaveCSS("animation-name", "none");
+    await page.setViewportSize({width: 1280, height: 900});
+    await expect(recap).toContainText("Keep practising the ‘th’ sound");
+    await button(page, "Dismiss recap").click();
+    await expect(recap).toHaveCount(0);
+    await expect(button(page, "Show recap")).toBeFocused();
+    await button(page, "Show recap").click();
+    const next = button(page, "Try “Thursday” next");
+    await expect(next).toBeFocused();
+    await next.click();
+    await expect(page.getByRole("heading", {name: "Making an appointment"})).toBeVisible();
+    await expect(page.locator(".retake-target")).toHaveText("Thursday");
+    await expect(page.locator(".listening-hint")).toHaveText("Listen for the “th” at the start of “Thursday”.");
+    await expect(page.locator("#coach-feedback")).toHaveCount(0);
+    await button(page, "Listen to example").click();
+    await expect.poll(() => page.locator(".example-controls audio").evaluate(a => a.currentTime)).toBeGreaterThan(0);
+    await recordTake(page, "Start recording", "Focus on the “th” in “Thursday”");
+    await expect.poll(() => activity.filter(event => event.action === "complete")).toHaveLength(3);
+    await page.locator(".next-passage").click();
+    await expect(page.getByRole("heading", {name: "The mountain hike"})).toBeVisible();
+    await expect(page.locator(".retake-target, .listening-hint")).toHaveCount(0);
+    await button(page, "Back to lessons").click();
+    await expect(recap).toContainText("2 passages · 6 takes");
+    expect(calls).toEqual(["recording", "tip", "recording", "recording", "tip", "recording"]);
+});
+
+test("guest recap counts only completed local takes, respects dismissal and clears on refresh", async ({page}) => {
+    await page.setViewportSize({width: 320, height: 740});
+    await page.emulateMedia({reducedMotion: "reduce"});
+    const calls = await practice(page, {guest: true, lesson: "Ordering coffee"});
+    const recap = page.getByRole("region", {name: "Session recap"});
+    await button(page, "Start recording").click();
+    await button(page, "Cancel take").click();
+    await button(page, "Back to lessons").click();
+    await expect(page.getByRole("heading", {name: "Choose your lesson"})).toBeVisible();
+    await expect(recap).toHaveCount(0);
+    await button(page, "Practise passage: Ordering coffee").click();
+    await recordTake(page);
+    await recordTake(page, "Record again");
+    await recordTake(page, "Record again");
+    await button(page, "Back to lessons").click();
+    await expect(recap).toContainText("1 passage · 3 takes");
+    await expect(page.locator(".recap-progress")).toHaveText("You read “Ordering coffee” three times.");
+    await expect(recap).toHaveCSS("animation-name", "none");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await button(page, "Dismiss recap").click();
+    await button(page, "Practise passage: A rainy day").click();
+    await button(page, "Back to lessons").click();
+    await expect(recap).toHaveCount(0);
+    await button(page, "Show recap").click();
+    await button(page, "Practise “Ordering coffee” again").click();
+    await expect(page.getByRole("heading", {name: "Ordering coffee"})).toBeVisible();
+    await expect(page.locator(".retake-target, .listening-hint, .recording-review")).toHaveCount(0);
+    await recordTake(page);
+    await page.locator(".next-passage").click();
+    await recordTake(page);
+    await button(page, "Back to lessons").click();
+    await expect(recap).toContainText("2 passages · 5 takes");
+    await page.reload();
+    await expect(page.getByRole("heading", {name: "Choose your lesson"})).toBeVisible();
+    await expect(recap).toHaveCount(0);
+    await expect(button(page, "Show recap")).toHaveCount(0);
+    expect(calls).toEqual([]);
 });
