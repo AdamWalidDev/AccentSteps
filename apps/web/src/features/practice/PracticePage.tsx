@@ -349,8 +349,8 @@ export default function PracticePage({
 						})}
 					</p>
 					<audio className="listening-clip" {...audio.playerProps} />
-					{canListen && targets.size > 0 && (
-						<p className="tap-hint">
+					{!hasFeedback && targets.size > 0 && (
+						<p className="tap-hint" aria-hidden={!canListen}>
 							<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 								strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
 								<path d="M5 10V8a5 5 0 0 1 10 0M11 14V8a1.6 1.6 0 0 0-3.2 0v8l-1.6-1.7c-1.6-1.5-3.7.5-2.4 2.2l3.8 4.2q.8 1 2.5 1h6.3a3 3 0 0 0 3-3v-4.9a1.5 1.5 0 0 0-3 0v-1.2a1.4 1.4 0 0 0-2.8 0v-.9a1.3 1.3 0 0 0-2.6 0" />

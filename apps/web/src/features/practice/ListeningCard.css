@@ -46,6 +46,9 @@
     line-height: 1.4;
 }
 
+/* Keep the recorder at the same height when word playback becomes unavailable. */
+.tap-hint[aria-hidden="true"] { visibility: hidden; }
+
 .tap-hint svg { color: #0a6968; }
 
 .listening-card {

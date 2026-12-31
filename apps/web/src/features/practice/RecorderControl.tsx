@@ -6,6 +6,8 @@ import type { CheckAction } from "./recording"
 import type { RecorderStatus } from "./PassageRecorder"
 import "./RecorderControl.css"
 
+const stopTransitionMs = 345
+
 type ControlProps = {
     retake: RetakeOrigin | null
     cue?: string
@@ -18,7 +20,6 @@ type ControlProps = {
     children: ReactNode
     action?: CheckAction
     preparingCheck: boolean
-    onRepeatTap: () => void
     onCheck: () => void
     onCancel: () => void
     uploadsEnabled: boolean
@@ -110,12 +111,15 @@ function LiveWaveform({ stream, fox }: { stream: MediaStream | null; fox: RefObj
 
 export default function RecorderControl({
     retake, cue, listeningCard, status, stream, onStart, onStop, onCancel, uploadsEnabled, maxSeconds, preview, action,
-    preparingCheck, onRepeatTap, onCheck, children,
+    preparingCheck, onCheck, children,
 }: ControlProps) {
     const pill = useRef<HTMLButtonElement>(null)
     const fox = useRef<SVGSVGElement>(null)
     const waveOrigin = useRef<DOMRect | undefined>(undefined)
     const caption = useRef<HTMLDivElement>(null)
+    const [settling, setSettling] = useState(false)
+    const stopTimer = useRef<number | undefined>(undefined)
+    const pressedCheck = useRef(false)
     const checkLabel = preview && preparingCheck ? "Preparing check…"
         : action === "recover" ? "Get result" : action === "retry" ? "Retry check" : "Check pronunciation"
     const checking = action === "recover" ? "Getting your result" : "Checking your take"
@@ -130,12 +134,18 @@ export default function RecorderControl({
         return animateRetake(pill.current, retake)
     }, [retake])
 
+    useEffect(() => () => window.clearTimeout(stopTimer.current), [])
+
     function stop() {
+        // Ignore the rest of the Stop gesture. The timer only enables a new press.
+        pressedCheck.current = false
+        setSettling(true)
+        stopTimer.current = window.setTimeout(() => setSettling(false), stopTransitionMs)
         waveOrigin.current = pill.current?.querySelector(".live-waveform")?.getBoundingClientRect()
         onStop()
     }
 
-    // Only the wave travels. The player and pill are usable in their final positions immediately.
+    // Only the wave travels. Keep the player and pill in their final positions.
     useLayoutEffect(() => {
         const from = waveOrigin.current
         waveOrigin.current = undefined
@@ -149,7 +159,7 @@ export default function RecorderControl({
         const motion = wave.animate([
             { transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width}, ${from.height / to.height})`, color: "white" },
             { transform: "none", color: "#f34708" },
-        ], { duration: 345, easing: "cubic-bezier(.44, 0, .2, 1)" })
+        ], { duration: stopTransitionMs, easing: "cubic-bezier(.44, 0, .2, 1)" })
         return () => motion.cancel()
     }, [state])
 
@@ -179,13 +189,19 @@ export default function RecorderControl({
                     </div>
                 </div>
             )}
-            <button ref={pill} type="button" className="record-pill" disabled={starting || analysing || (!!preview && preparingCheck)}
+            <button ref={pill} type="button" className="record-pill" disabled={starting || analysing || settling || (!!preview && preparingCheck)}
+                onPointerDown={event => { pressedCheck.current = !!preview && !event.currentTarget.disabled }}
+                onPointerCancel={() => { pressedCheck.current = false }}
+                onKeyDown={event => {
+                    if (event.repeat && event.key === "Enter") event.preventDefault()
+                }}
                 onClick={event => {
                     if (recording) stop()
                     else if (preview) {
-                        // A double-click on Stop must never spend a check.
-                        if (event.detail <= 1) onCheck()
-                        else onRepeatTap()
+                        // Require a fresh press on Check, or keyboard/assistive activation.
+                        const activated = pressedCheck.current || event.detail === 0
+                        pressedCheck.current = false
+                        if (activated) onCheck()
                     } else onStart()
                 }}
                 aria-describedby={preview ? "check-cost" : recording && cue ? "retake-cue" : undefined}
