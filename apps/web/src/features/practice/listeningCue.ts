@@ -112,6 +112,18 @@ const cues: Record<string, string> = {
 	launch: "Listen for the “ch” sound after the “n” at the end of “launch”.",
 }
 
+// Before a take there is no learner audio to compare.
+export function exampleCue(word: string) {
+	const key = word.toLowerCase()
+	if (key === "thursday") return "Listen for the “th” at the start of “Thursday”."
+	if (key === "three") return "Listen for the “th” flowing into the “r”."
+	if (key === "but") return "Listen to how lightly “but” leads into the next word."
+	if (key === "darkness") return "Listen for the stronger first syllable in “darkness”."
+	if (key === "can") return "Listen to how lightly “can” leads into “come”."
+	if (key === "need") return "Listen for the long “ee” in “need”."
+	return Object.hasOwn(cues, key) ? cues[key] : "Listen to the word, then hear it in the phrase."
+}
+
 export function listeningCue(word: string, original: WordScore, phoneme = weakestSound(original)) {
 	// A word can contain several practice targets. Prefer the one the learner worked on.
 	if (phoneme === "θ") return `Listen for the soft airflow of “th” in “${word}”. Do you hear a difference?`

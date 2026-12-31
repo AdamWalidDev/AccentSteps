@@ -1,4 +1,7 @@
-import { useCallback, useContext, useEffect, useRef, useState } from "react"
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
+import ListeningCard from "./ListeningCard"
+import { listeningTargets, type ListeningTarget } from "./listening"
+import { usePracticeAudio } from "./usePracticeAudio"
 import ExampleAudio from "./ExampleAudio"
 import MobileMenu, { type AccountAction } from "./MobileMenu"
 import CoachFox from "./CoachFox"
@@ -42,7 +45,9 @@ export default function PracticePage({
 	const [suggestion, setSuggestion] = useState(initialTarget)
 	const [status, setStatus] = useState<RecorderStatus>("idle")
 	const [slowExamples, setSlowExamples] = useState(false)
-	const activeAudio = useRef<HTMLAudioElement | null>(null)
+	const [preparing, setPreparing] = useState(true)
+	const [listeningIndex, setListeningIndex] = useState<number>()
+	const reading = useRef<HTMLParagraphElement>(null)
 	const discardDialog = useRef<HTMLDialogElement>(null)
 	const [review, setReview] = useState<Review>()
 	// Green words belong to the review. Only its initial presentation celebrates.
@@ -64,7 +69,8 @@ export default function PracticePage({
 	)
 	const passage = passages[passageIndex]
 	const wordCount = passage.text.match(/\S+/g)?.length ?? 0
-	const parts = splitPassage(passage.text)
+	const parts = useMemo(() => splitPassage(passage.text), [passage])
+	const targets = useMemo(() => listeningTargets(passage, parts), [passage, parts])
 	const focusWord = review?.highlights.get(focusIndex)
 	const feedback = focusWord ? feedbackByIndex[focusIndex] : undefined
 	const tip = feedback?.status === "ready" ? feedback.tip : null
@@ -79,6 +85,12 @@ export default function PracticePage({
 	} : retakeTarget
 	const suggestedIndex = suggestion ? parts.indexOf(suggestion.word) : -1
 	const suggestedSound = soundName(suggestion?.sound)
+	const listening = targets.get(listeningIndex ?? suggestedIndex)
+	const canListen = preparing && status === "idle"
+	const expanded = wide && !hasFeedback && !(canListen && listening)
+	const audio = usePracticeAudio(passage.audio, slowExamples, expanded || (canListen && !!listening), targets)
+	const { selectAudio } = audio
+	const phrase = audio.playing === "phrase" && listening?.phrase
 	const prompt = focusWord && practicePrompt(parts[focusIndex], target)
 	const clips = review && focusWord && comparisonClips(parts, focusIndex, focusWord, passage.exampleWords,
 		review.latest, review.first)
@@ -93,17 +105,21 @@ export default function PracticePage({
 		: needsTip && feedback?.status === "loading" ? "thinking"
 		: focusWord ? "coaching" : "resting"
 
-	// The full recordings and word clips share one playback control.
-	function selectAudio(next: HTMLAudioElement | null) {
-		if (activeAudio.current !== next) activeAudio.current?.pause()
-		activeAudio.current = next
+	function listenToWord(item: ListeningTarget) {
+		if (item.index !== suggestedIndex) setSuggestion(undefined)
+		setListeningIndex(item.index)
+		audio.listen(item, "word")
+	}
+
+	function closeListening() {
+		selectAudio(null)
+		setSuggestion(undefined)
+		setListeningIndex(undefined)
+		reading.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true })
 	}
 
 	useEffect(() => {
-		return () => {
-			selectAudio(null)
-			feedbackController.current?.abort()
-		}
+		return () => feedbackController.current?.abort()
 	}, [passage.id])
 
 	useEffect(() => {
@@ -169,7 +185,11 @@ export default function PracticePage({
 		void count?.("comparisonReady")
 	}, [count])
 
-	function handleCompletedTake() {
+	function handleTakeCaptured(timedOut: boolean) {
+		setPreparing(false)
+		setListeningIndex(undefined)
+		handleWordScores([])
+		if (timedOut) return
 		const focus = guide?.sound ? { word: parts[guide.index], sound: guide.sound } : suggestion
 		sessionRef.current = completeTake(sessionRef.current, passage.id, focus)
 	}
@@ -208,6 +228,8 @@ export default function PracticePage({
 		setFeedbackByIndex({})
 		firstTake.current = undefined
 		setRetakeTarget(undefined)
+		setPreparing(true)
+		setListeningIndex(undefined)
 		setSuggestion(undefined)
 		handleWordScores([])
 		setPassageIndex(index)
@@ -285,7 +307,7 @@ export default function PracticePage({
 			)}
 
 			<div className={wide && !hasFeedback ? "practice-pair" : "practice-column"}>
-				<section className="practice-card">
+				<section className="practice-card" data-listening={canListen && listening ? "" : undefined}>
 					<header className="passage-heading">
 						<h2 className="practice-card-title">
 							{wide && (
@@ -299,16 +321,31 @@ export default function PracticePage({
 						<ExampleAudio
 							key={passage.id}
 							src={passage.audio}
-							expanded={wide && !hasFeedback}
+							expanded={expanded}
+							decoded={expanded ? audio.decoded : undefined}
+							onPlaying={canListen ? audio.trackExample : undefined}
 							slow={slowExamples}
 							onSlowChange={setSlowExamples}
 							disabled={status !== "idle"}
 							selectAudio={selectAudio}
 						/>
 					</header>
-					<p className="practice-text">
+					<p className="practice-text" ref={reading}>
 						{parts.map((part, index) => {
-							if (!hasFeedback && index === (guide?.index ?? suggestedIndex)) return <mark key={index} className="retake-target">{part}</mark>
+							// Keep trailing punctuation with its word, outside the button's name.
+							if (canListen && targets.has(index - 1)) return part.slice(part.trimEnd().length)
+							const item = canListen && targets.get(index)
+							if (item) return (
+								<span key={index} className="listening-token">
+									<button type="button" className={index === suggestedIndex ? "listen-word retake-target" : "listen-word"}
+										aria-pressed={listening?.index === index}
+										data-phrase={phrase && index >= phrase.first && index <= phrase.last ? "" : undefined}
+										data-speaking={audio.speaking === index ? "" : undefined}
+										onClick={() => listenToWord(item)}>{part}</button>
+									{parts[index + 1]?.trimEnd()}
+								</span>
+							)
+							if (!hasFeedback && index === (guide?.index ?? listening?.index)) return <mark key={index} className="retake-target">{part}</mark>
 							const word = showReview && review?.highlights.get(index)
 							if (!word) return part
 							const progress = review?.improved.has(index)
@@ -329,6 +366,16 @@ export default function PracticePage({
 							)
 						})}
 					</p>
+					<audio className="listening-clip" {...audio.playerProps} />
+					{canListen && targets.size > 0 && (
+						<p className="tap-hint">
+							<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+								strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+								<path d="M5 10V8a5 5 0 0 1 10 0M11 14V8a1.6 1.6 0 0 0-3.2 0v8l-1.6-1.7c-1.6-1.5-3.7.5-2.4 2.2l3.8 4.2q.8 1 2.5 1h6.3a3 3 0 0 0 3-3v-4.9a1.5 1.5 0 0 0-3 0v-1.2a1.4 1.4 0 0 0-2.8 0v-.9a1.3 1.3 0 0 0-2.6 0" />
+							</svg>
+							Tap any word to hear it
+						</p>
+					)}
 					{showReview && review && review.highlights.size > 1 && (
 						<p className="word-hint">Select a highlighted word for feedback.</p>
 					)}
@@ -336,10 +383,16 @@ export default function PracticePage({
 				<PassageRecorder
 					key={passageIndex}
 					hasFeedback={hasFeedback}
-					cue={guide?.cue ?? (suggestion && retakeCue(suggestion.word, suggestion.sound))}
-					listeningHint={suggestion && suggestedSound
-						? `Listen for the ${suggestedSound} at the start of “${suggestion.word}”.` : undefined}
-					onCompletedTake={handleCompletedTake}
+					cue={guide?.cue ?? (listening && retakeCue(parts[listening.index], suggestion?.sound))}
+					listeningCard={canListen && listening ? (
+						<ListeningCard target={listening} parts={parts} playing={audio.playing}
+							loading={!audio.decoded} failed={audio.failed}
+							cue={suggestion && suggestedSound
+								? `Listen for the ${suggestedSound} at the start of “${suggestion.word}”.` : undefined}
+							onListen={kind => audio.playing === kind ? selectAudio(null) : audio.listen(listening, kind)}
+							onClose={closeListening} />
+					) : undefined}
+					onTakeCaptured={handleTakeCaptured}
 					passage={passage.text}
 					uploadsEnabled={uploadsEnabled}
 					status={status}

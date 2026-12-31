@@ -9,7 +9,7 @@ import "./RecorderControl.css"
 type ControlProps = {
     retake: RetakeOrigin | null
     cue?: string
-    listeningHint?: string
+    listeningCard?: ReactNode
     status: RecorderStatus
     stream: MediaStream | null
     onStart: () => void
@@ -106,7 +106,7 @@ function LiveWaveform({ stream, fox }: { stream: MediaStream | null; fox: RefObj
 }
 
 export default function RecorderControl({
-    retake, cue, listeningHint, status, stream, onStart, onStop, onCancel, uploadsEnabled, preview, action, onCheck, children,
+    retake, cue, listeningCard, status, stream, onStart, onStop, onCancel, uploadsEnabled, preview, action, onCheck, children,
 }: ControlProps) {
     const pill = useRef<HTMLButtonElement>(null)
     const fox = useRef<SVGSVGElement>(null)
@@ -150,30 +150,30 @@ export default function RecorderControl({
 
     return (
         <div className="recorder-control" data-state={state} data-retake={retake ? "" : undefined}>
-            <div className="recorder-coach">
-                <CoachFox ref={fox} pose={preview ? "resting" : recording ? "listening" : analysing || starting ? "thinking" : "ready"} />
-                <div ref={caption} className="recorder-caption">
-                    {preview || (recording ? <RecordingTimer cue={cue} /> : listeningHint && !analysing && !starting ? (
-                        <strong role="status" className="listening-hint">{listeningHint}</strong>
-                    ) : (
-                        <>
-                            <strong role="status">
-                                {analysing ? checking : starting ? "Starting microphone…" : "Ready when you are!"}
-                            </strong>
-                            {analysing || starting ? (
-                                <span className="coach-dots" aria-hidden="true"><i /><i /><i /></span>
-                            ) : (
-                                <svg className="idle-waveform" viewBox="0 0 124 40" aria-hidden="true" fill="currentColor">
-                                    {[6, 9, 14, 21, 17, 26, 34, 40, 34, 26, 17, 21, 14, 9, 6].map((h, i) => (
-                                        <rect key={i} x={i * 8.5} y={(40 - h) / 2} width="5" height={h}
-                                            rx="2.5" opacity={0.24 + h / 54} />
-                                    ))}
-                                </svg>
-                            )}
-                        </>
-                    ))}
+            {listeningCard ?? (
+                <div className="recorder-coach">
+                    <CoachFox ref={fox} pose={preview ? "resting" : recording ? "listening" : analysing || starting ? "thinking" : "ready"} />
+                    <div ref={caption} className="recorder-caption">
+                        {preview || (recording ? <RecordingTimer cue={cue} /> : (
+                            <>
+                                <strong role="status">
+                                    {analysing ? checking : starting ? "Starting microphone…" : "Ready when you are!"}
+                                </strong>
+                                {analysing || starting ? (
+                                    <span className="coach-dots" aria-hidden="true"><i /><i /><i /></span>
+                                ) : (
+                                    <svg className="idle-waveform" viewBox="0 0 124 40" aria-hidden="true" fill="currentColor">
+                                        {[6, 9, 14, 21, 17, 26, 34, 40, 34, 26, 17, 21, 14, 9, 6].map((h, i) => (
+                                            <rect key={i} x={i * 8.5} y={(40 - h) / 2} width="5" height={h}
+                                                rx="2.5" opacity={0.24 + h / 54} />
+                                        ))}
+                                    </svg>
+                                )}
+                            </>
+                        ))}
+                    </div>
                 </div>
-            </div>
+            )}
             <button ref={pill} type="button" className="record-pill" disabled={starting || analysing}
                 onClick={event => {
                     if (recording) stop()
