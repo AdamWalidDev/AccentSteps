@@ -151,7 +151,13 @@ take brings the recap into view on return to Lessons. A return visit opens the
 passage ready to practise without restoring recordings or submitting a check.
 During a recording, ask before leaving. **Keep recording** stays on the same
 take. **Discard recording** releases the microphone and goes to the requested
-destination. Browser history holds only a stack identifier and position.
+destination. Discarding and signing out work even if the browser delays
+the navigation.
+
+Browser history holds only an opaque key for each visit. After a reload or
+account switch, a visit with no matching session data opens a fresh Lessons
+list. If the browser drops the oldest entries during a long session, reserve
+the earliest remaining entry for Lessons so it stays reachable.
 
 ## Session recap
 
