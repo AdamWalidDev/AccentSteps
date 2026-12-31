@@ -17,6 +17,8 @@ type ControlProps = {
     preview: ReactNode
     children: ReactNode
     action?: CheckAction
+    preparingCheck: boolean
+    onRepeatTap: () => void
     onCheck: () => void
     onCancel: () => void
     uploadsEnabled: boolean
@@ -107,13 +109,15 @@ function LiveWaveform({ stream, fox }: { stream: MediaStream | null; fox: RefObj
 }
 
 export default function RecorderControl({
-    retake, cue, listeningCard, status, stream, onStart, onStop, onCancel, uploadsEnabled, maxSeconds, preview, action, onCheck, children,
+    retake, cue, listeningCard, status, stream, onStart, onStop, onCancel, uploadsEnabled, maxSeconds, preview, action,
+    preparingCheck, onRepeatTap, onCheck, children,
 }: ControlProps) {
     const pill = useRef<HTMLButtonElement>(null)
     const fox = useRef<SVGSVGElement>(null)
     const waveOrigin = useRef<DOMRect | undefined>(undefined)
     const caption = useRef<HTMLDivElement>(null)
-    const checkLabel = action === "recover" ? "Get result" : action === "retry" ? "Retry check" : "Check pronunciation"
+    const checkLabel = preview && preparingCheck ? "Preparing check…"
+        : action === "recover" ? "Get result" : action === "retry" ? "Retry check" : "Check pronunciation"
     const checking = action === "recover" ? "Getting your result" : "Checking your take"
     const state = preview ? "preview" : status
     const starting = status === "starting"
@@ -175,12 +179,13 @@ export default function RecorderControl({
                     </div>
                 </div>
             )}
-            <button ref={pill} type="button" className="record-pill" disabled={starting || analysing}
+            <button ref={pill} type="button" className="record-pill" disabled={starting || analysing || (!!preview && preparingCheck)}
                 onClick={event => {
                     if (recording) stop()
                     else if (preview) {
                         // A double-click on Stop must never spend a check.
                         if (event.detail <= 1) onCheck()
+                        else onRepeatTap()
                     } else onStart()
                 }}
                 aria-describedby={preview ? "check-cost" : recording && cue ? "retake-cue" : undefined}
