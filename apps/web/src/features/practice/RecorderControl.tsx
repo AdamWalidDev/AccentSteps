@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react"
 import CoachFox from "./CoachFox"
 import { microphoneBarHeights, startMicrophoneWaveform } from "./microphoneWaveform"
 import { animateRetake, type RetakeOrigin } from "./retake"
@@ -12,6 +12,9 @@ type ControlProps = {
     stream: MediaStream | null
     onStart: () => void
     onStop: () => void
+    preview: ReactNode
+    children: ReactNode
+    onCheck: () => void
     onCancel: () => void
     uploadsEnabled: boolean
 }
@@ -99,9 +102,14 @@ function LiveWaveform({ stream, fox }: { stream: MediaStream | null; fox: RefObj
     )
 }
 
-export default function RecorderControl({ retake, status, stream, onStart, onStop, onCancel, uploadsEnabled }: ControlProps) {
+export default function RecorderControl({
+    retake, status, stream, onStart, onStop, onCancel, uploadsEnabled, preview, onCheck, children,
+}: ControlProps) {
     const pill = useRef<HTMLButtonElement>(null)
     const fox = useRef<SVGSVGElement>(null)
+    const waveOrigin = useRef<DOMRect | undefined>(undefined)
+    const caption = useRef<HTMLDivElement>(null)
+    const state = preview ? "preview" : status
     const starting = status === "starting"
     const recording = status === "recording"
     const analysing = status === "analysing"
@@ -112,12 +120,35 @@ export default function RecorderControl({ retake, status, stream, onStart, onSto
         return animateRetake(pill.current, retake)
     }, [retake])
 
+    function stop() {
+        waveOrigin.current = pill.current?.querySelector(".live-waveform")?.getBoundingClientRect()
+        onStop()
+    }
+
+    // Only the wave travels. The player and pill are usable in their final positions immediately.
+    useLayoutEffect(() => {
+        const from = waveOrigin.current
+        waveOrigin.current = undefined
+        if (!from || state !== "preview" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+        const wave = caption.current?.querySelector(".recording-waveform svg")
+        if (!wave) return
+        const to = wave.getBoundingClientRect()
+        if (!to.width || !to.height) return
+        const dx = from.left - to.left
+        const dy = from.top + from.height / 2 - to.top - to.height / 2
+        const motion = wave.animate([
+            { transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width}, ${from.height / to.height})`, color: "white" },
+            { transform: "none", color: "#f34708" },
+        ], { duration: 345, easing: "cubic-bezier(.44, 0, .2, 1)" })
+        return () => motion.cancel()
+    }, [state])
+
     return (
-        <div className="recorder-control" data-state={status} data-retake={retake ? "" : undefined}>
+        <div className="recorder-control" data-state={state} data-retake={retake ? "" : undefined}>
             <div className="recorder-coach">
-                <CoachFox ref={fox} pose={recording ? "listening" : analysing || starting ? "thinking" : "ready"} />
-                <div className="recorder-caption">
-                    {recording ? <RecordingTimer /> : (
+                <CoachFox ref={fox} pose={preview ? "resting" : recording ? "listening" : analysing || starting ? "thinking" : "ready"} />
+                <div ref={caption} className="recorder-caption">
+                    {preview || (recording ? <RecordingTimer /> : (
                         <>
                             <strong role="status">
                                 {analysing ? "Checking your take" : starting ? "Starting microphone…" : "Ready when you are!"}
@@ -133,13 +164,29 @@ export default function RecorderControl({ retake, status, stream, onStart, onSto
                                 </svg>
                             )}
                         </>
-                    )}
+                    ))}
                 </div>
             </div>
-            <button ref={pill} type="button" className="record-pill" onClick={recording ? onStop : onStart}
-                disabled={starting || analysing}
-                aria-label={starting ? "Starting microphone" : recording ? "Stop recording" : analysing ? "Analyzing recording" : "Start recording"}>
-                {!retake && (
+            <button ref={pill} type="button" className="record-pill" disabled={starting || analysing}
+                onClick={event => {
+                    if (recording) stop()
+                    else if (preview) {
+                        // A double-click on Stop must never spend a check.
+                        if (event.detail <= 1) onCheck()
+                    } else onStart()
+                }}
+                aria-describedby={preview ? "check-cost" : undefined}
+                aria-label={preview ? "Check pronunciation" : starting ? "Starting microphone"
+                    : recording ? "Stop recording" : analysing ? "Analyzing recording" : "Start recording"}>
+                {preview || analysing ? (
+                    <span className="pill-check" aria-hidden="true">
+                        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            strokeWidth="2.2" strokeLinecap="round">
+                            <path d="M4 10v4m4-8v12m4-16v20m4-16v12m4-8v4" />
+                        </svg>
+                        Check pronunciation
+                    </span>
+                ) : !retake && (
                     <span className="pill-start" aria-hidden="true">
                         <MicrophoneIcon />
                         <span>{starting ? "Starting…" : "Start recording"}</span>
@@ -167,6 +214,7 @@ export default function RecorderControl({ retake, status, stream, onStart, onSto
                     Cancel take{uploadsEnabled && " (won’t use a check)"}
                 </button>
             )}
+            {children}
         </div>
     )
 }

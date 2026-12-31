@@ -417,12 +417,14 @@ html:has(.discard-dialog[open]) {
     position: absolute;
 }
 
-.main-content .retry-assessment {
-    align-self: flex-start;
-    color: #a63309;
-    background: #fff0e1;
-    font-weight: 700;
-    cursor: pointer;
+.practice-column:has(.recorder-control:is([data-state="preview"], [data-state="analysing"])) .practice-card {
+    background: white;
+}
+
+.assessment-status {
+    text-align: center;
+    font-size: .9rem;
+    color: #52596b;
 }
 
 .lesson-banner {

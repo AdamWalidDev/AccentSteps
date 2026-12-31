@@ -155,7 +155,6 @@
     .recorder-navigation { gap: 8px; }
     .assessment-note { font-size: .8125rem; text-wrap: balance; }
     .recording-privacy summary { padding-bottom: 0; }
-    .recorder-control[data-state="recording"] + .recorder-navigation { display: none; }
 
     .practice-column .practice-card { flex: 1; }
     .practice-column .recorder-section {

@@ -52,7 +52,7 @@ export function privateInvitationMessage(link: string) {
         link,
         "It works once and expires in 24 hours. Please keep it private.",
         "Try “A rainy day” and record a second take. What helped you decide what to change? Was anything confusing?",
-        "When you’re signed in, pressing Stop sends audio and the passage to Azure Speech. OpenAI gets a word and its target sound for tips.",
+        "Stop keeps your take in your browser. Only “Check pronunciation” sends your audio and the passage to Azure Speech. OpenAI gets a word and its target sound for tips.",
         "We keep daily counts of recording starts, example plays and comparisons on your beta account. These counts contain no audio.",
     ].join("\n\n")
 }

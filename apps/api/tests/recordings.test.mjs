@@ -105,13 +105,26 @@ test("POST /recordings allows ten daily takes per tester even with concurrent up
     const upload = async account =>
         (await account("/recordings", recordingBody(audio, "A rainy day."))).status
 
+    const remaining = async account => {
+        const response = await account("/recordings/usage")
+        assert.equal(response.status, 200)
+        assert.match(response.headers.get("cache-control"), /no-store/)
+        return (await response.json()).remaining
+    }
+    assert.equal((await browser(url)("/recordings/usage")).status, 401)
+    assert.equal(await remaining(owner), null, "admins are exempt")
+    assert.equal(await remaining(first), 10)
+    assert.equal(await remaining(first), 10, "reading usage never reserves a check")
     for (let i = 1; i <= 9; i++) assert.equal(await upload(first), 200, "Take " + i)
+    assert.equal(await remaining(first), 1)
     // Only one of the simultaneous requests can reserve the last daily slot.
     const burst = await Promise.all([upload(first), upload(first), upload(first)])
     assert.deepEqual(burst.sort(), [200, 429, 429])
     assert.equal(await upload(first), 429)
     assert.equal(await upload(second), 200)
     assert.equal(await upload(owner), 200)
+    assert.equal(await remaining(first), 0)
+    assert.equal(await remaining(second), 9)
     const counts = scalar('SELECT "RecordingCount" FROM "DailyRecordingUsages" ORDER BY 1')
     assert.deepEqual(counts.split(/\s+/).map(Number), [1, 10])
     assert.deepEqual(readdirSync(join(root, "Recordings")), [])

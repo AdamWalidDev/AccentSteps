@@ -103,20 +103,21 @@ offline test prerequisites below.
 ## Recording limits and privacy
 
 Recording stops at 60 seconds. A timeout keeps the take in the browser for
-playback. Only a manual **Stop** sends eligible audio for assessment. Audio
+playback. **Stop** also keeps audio local. Only **Check pronunciation**
+sends an eligible take and its passage for assessment. Audio
 over 5 MiB stays local. The server independently checks the file size (413),
 limits the entire request to 5 MiB plus 64 KiB for the form, and checks decoded
 PCM duration (422). Failed limit checks use no daily slot and make no provider
 calls. FFmpeg stops decoding after one sample past the limit.
 
-The recording notice explains local playback, automatic upload on manual Stop,
+The recording notice explains local playback, submission on **Check pronunciation**,
 temporary server files, Azure Speech assessment and the word and target sound
-sent to OpenAI. Testers can practise locally by signing out. Direct privacy
+sent to OpenAI. Testers can record, replay, retry or move on without using a check. Direct privacy
 questions and deletion requests to the sender of the invitation.
 
 ## What happens on upload
 
-1. When uploads are enabled, **Stop recording** sends the completed take and
+1. When uploads are enabled, **Check pronunciation** sends the completed take and
    passage to `POST /recordings`. Discarded takes stay off the server.
 2. The API temporarily stores the original audio and a 16 kHz, mono, 16-bit PCM
    WAV in `Recordings/<recordingId>/`. The passage stays in memory.
@@ -134,7 +135,8 @@ questions and deletion requests to the sender of the invitation.
    When pauses split the take, the API weights each segment's score by its word count.
    If there is no speech or Azure is unavailable, `assessment` is null.
    The message explains what happened. Only a service failure sets `canRetry`
-   to true so the learner can resend the local take with **Retry assessment**.
+   to true so the learner can resend the local take with **Check pronunciation**.
+   A retry is a new request and can use another check.
    Silence calls for a new recording.
 
 If a file is locked, the API retries deletion twice and logs an error if it
@@ -142,7 +144,13 @@ still cannot delete the folder. A process crash can also interrupt cleanup.
 
 ## Daily beta limits
 
-Each tester has separate allowances of 10 recordings and 30 AI feedback requests
+Authenticated `GET /recordings/usage` returns the current account’s remaining
+checks for the UTC day (`remaining` is null for admins). This read never reserves
+a check. The client refreshes on focus, after submission and at midnight UTC.
+If the count is unavailable, the server still enforces the limit. A 429 leaves
+the take playable and allows unlimited local retakes.
+
+Each tester has separate allowances of 10 pronunciation checks and 30 AI feedback requests
 per UTC day. Admins are exempt. PostgreSQL reserves one feedback request before
 the OpenAI call. A failed provider call still uses that slot. Requests with
 invalid scores or no phonemes use none. Once the allowance runs out,
@@ -204,7 +212,7 @@ and choose **Replace link**. This invalidates the first link.
 The link uses the website’s current origin. A localhost link works only on
 your computer. For remote testers, open the deployed HTTPS website with
 `VITE_ENABLE_UPLOAD=true` set at build time. Route `/admin`, `/auth`,
-`/antiforgery-token`, `/recordings`, `/feedback` and `/practice-activity` to the same API.
+`/antiforgery-token`, `/recordings`, `/recordings/usage`, `/feedback` and `/practice-activity` to the same API.
 Keep the API’s ASP.NET Core Data Protection keys across restarts.
 
 `POST /admin/beta-testers` creates the invited account. It requires the Admin

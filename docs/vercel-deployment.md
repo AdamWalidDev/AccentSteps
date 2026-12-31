@@ -12,16 +12,18 @@ Import the existing `AdamWalidDev/AccentSteps` GitHub repository into Vercel.
 
 No environment variables or API credentials are required for the frontend demo.
 The production demo keeps recording, playback and waveforms in the browser by
-default. Local development automatically sends a completed take for assessment
-when the learner selects **Stop recording**, using the existing Vite proxy.
+default. In local development the existing Vite proxy supports assessment
+when a signed-in tester selects **Check pronunciation**. Stop, playback and
+retakes keep audio in memory.
 
 Before enabling production uploads, host the ASP.NET Core API and route
-`/auth/*`, `/admin/*`, `/antiforgery-token`, `/recordings` and `/feedback` to it.
+`/auth/*`, `/admin/*`, `/antiforgery-token`, `/recordings`, `/recordings/usage`,
+`/practice-activity` and `/feedback` to it.
 See the [API setup](../apps/api/README.md) for migrations and runtime secrets.
 Configure `OpenAI:Key`
 only on the API server. Verify antiforgery cookies, uploads and coaching tips
 on the deployed site. Then set `VITE_ENABLE_UPLOAD=true` in Vercel and
-redeploy. This enables automatic assessment on **Stop recording**.
+redeploy. This enables assessment on **Check pronunciation**.
 The Vite `server.proxy` setting only applies to local development.
 
 After deploying, check passage navigation, microphone permission handling,

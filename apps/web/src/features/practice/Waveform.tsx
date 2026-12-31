@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react"
+import { microphoneBarHeights } from "./microphoneWaveform"
 import { waveformBars } from "./waveformBars"
 
 type WaveformProps = {
+    compact?: boolean
     audioBlob: Blob
     progress: number
     onDuration: (duration: number) => void
 }
 
-export default function Waveform({ audioBlob, progress, onDuration }: WaveformProps) {
+export default function Waveform({ audioBlob, progress, onDuration, compact }: WaveformProps) {
     const [bars, setBars] = useState<number[]>([])
 
     useEffect(() => {
@@ -21,7 +23,7 @@ export default function Waveform({ audioBlob, progress, onDuration }: WaveformPr
 
                 // Some MediaRecorder blobs report an infinite media duration until playback ends.
                 onDuration(audio.duration)
-                setBars(waveformBars(audio.getChannelData(0), 60))
+                setBars(waveformBars(audio.getChannelData(0), compact ? 35 : 60))
             })
             .catch(error => {
                 if (active) console.error("Could not decode audio data", error)
@@ -31,9 +33,10 @@ export default function Waveform({ audioBlob, progress, onDuration }: WaveformPr
             active = false
             void audioContext.close()
         }
-    }, [audioBlob, onDuration])
+    }, [audioBlob, onDuration, compact])
 
-    return <WaveformGraphic bars={bars} progress={progress} />
+    const heights = compact && !bars.length ? microphoneBarHeights : bars
+    return <WaveformGraphic bars={heights} progress={progress} color={compact && !progress ? "currentColor" : undefined} />
 }
 
 export function WaveformGraphic({ bars, progress, color = "#c8c8d0" }: {
@@ -42,7 +45,7 @@ export function WaveformGraphic({ bars, progress, color = "#c8c8d0" }: {
     color?: string
 }) {
     return (
-        <svg aria-hidden="true" width="100%" height="40" viewBox="0 0 600 40" preserveAspectRatio="none">
+        <svg aria-hidden="true" width="100%" height="40" viewBox={`0 0 ${Math.max(1, bars.length) * 10} 40`} preserveAspectRatio="none">
             {bars.map((height, index) => (
                 <rect
                     key={index}

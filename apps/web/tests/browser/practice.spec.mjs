@@ -6,7 +6,7 @@ test.use({hasTouch: true});
 const beta = {email: "tester@example.invalid", isAdmin: false, isBetaTester: true};
 const word = {word: "rainy", accuracy: 61, startMs: 30, durationMs: 260, phonemes: [{phoneme: "r", accuracy: 56}]};
 
-async function practice(page, {guest = false, tipReady, lesson = "A rainy day", takes = [], activity = []} = {}) {
+async function practice(page, {guest = false, tipReady, remaining = 8, lesson = "A rainy day", takes = [], activity = []} = {}) {
     const calls = [];
     await page.context().grantPermissions(["microphone"]);
     await page.addInitScript(() => {
@@ -28,7 +28,14 @@ async function practice(page, {guest = false, tipReady, lesson = "A rainy day", 
         activity.push(request.postDataJSON());
         return route.fulfill({status: 204});
     });
+    await page.route("**/recordings/usage", route => {
+        expect(guest).toBe(false);
+        expect(route.request().method()).toBe("GET");
+        return route.fulfill({json: {remaining}});
+    });
     await page.route("**/recordings", route => {
+        expect(route.request().method()).toBe("POST");
+        if (remaining !== null) remaining--;
         calls.push("recording");
         return route.fulfill({json: {message: "Checked", assessment: {words: takes.shift() ?? [word]}}});
     });
@@ -45,7 +52,7 @@ async function practice(page, {guest = false, tipReady, lesson = "A rainy day", 
 
 const button = (page, name) => page.getByRole("button", {name, exact: true});
 
-async function submitTake(page, start = "Start recording") {
+async function recordTake(page, start = "Start recording") {
     await button(page, start).click();
     await expect(button(page, "Stop recording")).toBeVisible();
     // Give the fake microphone enough samples for the complete word clip.
@@ -53,6 +60,137 @@ async function submitTake(page, start = "Start recording") {
     await button(page, "Stop recording").click();
     await expect(page.getByRole("heading", {name: "Your recording"})).toBeVisible();
 }
+
+async function submitTake(page, start) {
+    await recordTake(page, start);
+    await button(page, "Check pronunciation").click();
+    await expect(page.locator(".recording-review")).toBeVisible();
+}
+
+test("Stop previews locally, a retake can be cancelled or replaced and Next passage discards it", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const calls = await practice(page);
+    const check = button(page, "Check pronunciation");
+    const player = page.locator(".recorder-section audio");
+    const seek = page.getByRole("slider", {name: "Seek in your recording"});
+    await recordTake(page);
+    const original = await player.getAttribute("src");
+    await expect(check).toBeEnabled();
+    await expect(page.locator(".check-cost")).toHaveText("Uses 1 check · 8 left today");
+    await expect(page.locator(".pill-spinner, #coach-feedback, dialog[open]")).toHaveCount(0);
+    expect(await page.evaluate(() => window.lastTrack.readyState)).toBe("ended");
+    await expect(seek).toBeEnabled();
+    await seek.press("ArrowRight");
+    await expect(player).toHaveJSProperty("currentTime", 0.1);
+    await button(page, "Play recording").click();
+    await expect(player).toHaveJSProperty("paused", false);
+    await button(page, "Record again").click();
+    await page.getByRole("button", {name: /Cancel take/}).click();
+    await expect(player).toHaveAttribute("src", original);
+    await expect(check).toBeEnabled();
+    await recordTake(page, "Record again");
+    await expect(player).not.toHaveAttribute("src", original);
+    await expect(page.locator(".check-cost")).toContainText("8 left today");
+    await button(page, "Next passage").click();
+    await expect(page.getByRole("heading", {name: "The mountain hike"})).toBeVisible();
+    await expect(check).toHaveCount(0);
+    await expect(player).toHaveCount(0);
+    expect(calls).toEqual([]);
+});
+
+test("only Check pronunciation submits and collapses the same pill into a centred spinner", async ({page}) => {
+    await page.setViewportSize({width: 320, height: 520});
+    const calls = await practice(page, {lesson: "Making an appointment"});
+    const gate = Promise.withResolvers();
+    await page.route("**/recordings", async route => {
+        calls.push("recording");
+        await gate.promise;
+        return route.fulfill({json: {message: "Checked", assessment: {words: [{...word, word: "three"}]}}});
+    });
+    await button(page, "Start recording").click();
+    const stop = button(page, "Stop recording");
+    await expect(stop).toBeVisible();
+    await page.waitForTimeout(750);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const before = await stop.boundingBox();
+    await stop.dblclick();
+    const check = button(page, "Check pronunciation");
+    await expect(check).toBeEnabled();
+    expect(await check.boundingBox()).toEqual(before);
+    expect(calls).toEqual([]);
+    await check.dblclick();
+    const spinner = page.locator(".pill-spinner");
+    await expect(spinner).toBeVisible();
+    await expect(spinner).toHaveCSS("animation-name", /spinner-turn/);
+    await expect(page.locator(".record-pill")).toBeDisabled();
+    await expect.poll(() => page.locator(".record-pill").evaluate(el =>
+        parseFloat(getComputedStyle(el, "::before").width))).toBeCloseTo(before.height, 1);
+    const ring = await spinner.boundingBox();
+    expect(ring.x + ring.width/2).toBeCloseTo(before.x + before.width/2, 0);
+    expect(ring.y + ring.height/2).toBeCloseTo(before.y + before.height/2, 0);
+    await expect.poll(() => calls).toEqual(["recording"]);
+    gate.resolve();
+    await expect(page.locator("#coach-feedback")).toBeVisible();
+    await expect(check).toHaveCount(0);
+    await expect.poll(() => calls).toEqual(["recording", "tip"]);
+});
+
+test("local takes do not replace the first assessed take or consume the last check", async ({page}) => {
+    await page.setViewportSize({width: 320, height: 640});
+    await page.emulateMedia({reducedMotion: "reduce"});
+    const calls = await practice(page, {remaining: 2, takes: [[word], [{...word, accuracy: 90}]]});
+    await submitTake(page);
+    await recordTake(page, "Record again");
+    await expect(page.locator(".check-cost")).toContainText("1 left today");
+    await expect(page.locator("#coach-feedback, .focus-word")).toHaveCount(0);
+    await expect(page.locator(".preview-player")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await submitTake(page, "Record again");
+    await expect(page.locator(".focus-word-accuracy")).toHaveText("Word score 61% → 90%");
+    await expect(button(page, "Play both")).toBeEnabled();
+    await recordTake(page, "Record again");
+    await expect(page.getByText(/No checks left today/)).toBeVisible();
+    await expect(button(page, "Check pronunciation")).toHaveCount(0);
+    await expect(button(page, "Play recording")).toBeEnabled();
+    await expect(button(page, "Record again")).toBeEnabled();
+    expect(calls).toEqual(["recording", "tip", "recording"]);
+});
+
+test("a balance refreshed after midnight enables checking without submitting the local take", async ({page}) => {
+    await page.clock.install({time: new Date("2026-01-08T23:59:00Z")});
+    const calls = await practice(page, {remaining: 0});
+    await recordTake(page);
+    const audio = page.locator(".recorder-section audio");
+    const original = await audio.getAttribute("src");
+    await expect(button(page, "Check pronunciation")).toHaveCount(0);
+    await page.route("**/recordings/usage", route => route.fulfill({json: {remaining: 10}}));
+    await page.clock.fastForward(62000);
+    await expect(page.locator(".check-cost")).toHaveText("Uses 1 check · 10 left today");
+    await expect(button(page, "Check pronunciation")).toBeEnabled();
+    await expect(audio).toHaveAttribute("src", original);
+    expect(calls).toEqual([]);
+});
+
+test("a failed check leaves the same local take for explicit retry and 429 keeps practice available", async ({page}) => {
+    const calls = await practice(page);
+    await page.route("**/recordings", route => {
+        calls.push("recording");
+        return route.fulfill({status: calls.length === 1 ? 503 : 429});
+    });
+    await recordTake(page);
+    const original = await page.locator(".recorder-section audio").getAttribute("src");
+    const check = button(page, "Check pronunciation");
+    await check.click();
+    await expect(page.getByText(/couldn’t assess this recording/)).toBeVisible();
+    await expect(page.locator(".recorder-section audio")).toHaveAttribute("src", original);
+    expect(calls).toEqual(["recording"]);
+    await check.click();
+    await expect(page.getByText(/No checks left today/)).toBeVisible();
+    await recordTake(page, "Record again");
+    await expect(check).toHaveCount(0);
+    await expect(button(page, "Play recording")).toBeEnabled();
+    expect(calls).toEqual(["recording", "recording"]);
+});
 
 test("failed starts are skipped and offline analytics cannot block practice", async ({page}) => {
     const activity = [];
@@ -226,6 +364,7 @@ test("desktop keeps the passage in place as the recording panel becomes feedback
     await expect(seek).toBeDisabled();
     await page.waitForTimeout(750);
     await stop.click();
+    await button(page, "Check pronunciation").click();
     await expect(page.locator("#coach-feedback")).toBeVisible();
     await expect(seek).toHaveCount(0);
     expect(await position()).toEqual(before);
@@ -249,7 +388,8 @@ test("a guest can compare both players on desktop and return to the compact mobi
     await page.setViewportSize({width: 800, height: 800});
     const calls = await practice(page, {guest: true});
     const before = await page.locator(".practice-text").boundingBox();
-    await submitTake(page);
+    await recordTake(page);
+    await expect(button(page, "Check pronunciation")).toHaveCount(0);
     const seek = page.getByRole("slider", {name: "Seek in the example"});
     await expect(seek).toBeEnabled();
     expect(await page.locator(".practice-text").boundingBox()).toEqual(before);
@@ -349,7 +489,8 @@ test("guest can seek locally with touch or keyboard and cancel a retake with red
     await page.setViewportSize({width: 320, height: 640});
     await page.emulateMedia({reducedMotion: "reduce"});
     const calls = await practice(page, {guest: true});
-    await submitTake(page);
+    await recordTake(page);
+    await expect(button(page, "Check pronunciation")).toHaveCount(0);
     const seek = page.getByRole("slider", {name: "Seek in your recording"});
     await expect(seek).toBeEnabled();
     await seek.tap();
@@ -490,6 +631,7 @@ test("CoachFox keeps the scarf and smile visible with reduced motion", async ({p
     const listening = page.locator(".recorder-coach .coach-fox[data-pose=listening]");
     await expect(listening).toHaveScreenshot("mobile-listening.png");
     await button(page, "Stop recording").click();
+    await button(page, "Check pronunciation").click();
     const fox = page.locator("#coach-feedback .coach-fox");
     await expect(fox).toHaveAttribute("data-pose", "thinking");
     await expect(fox).toHaveScreenshot("mobile-thinking.png");

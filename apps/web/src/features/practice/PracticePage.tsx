@@ -268,7 +268,7 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 							expanded={wide && !hasFeedback}
 							slow={slowExamples}
 							onSlowChange={setSlowExamples}
-							disabled={status === "starting" || status === "recording"}
+							disabled={status !== "idle"}
 							selectAudio={selectAudio}
 						/>
 					</header>
