@@ -26,6 +26,7 @@ type Recording = {
 type PassageRecorderProps = {
     uploadsEnabled: boolean
     hasFeedback: boolean
+    cue?: string
     passage: string
     status: RecorderStatus
     selectAudio: (audio: HTMLAudioElement | null) => void
@@ -36,7 +37,7 @@ type PassageRecorderProps = {
 }
 
 export default function PassageRecorder({
-    passage, status, uploadsEnabled, hasFeedback, selectAudio, onTakeStart, onStatusChange, onWordScores, children,
+    passage, status, uploadsEnabled, hasFeedback, cue, selectAudio, onTakeStart, onStatusChange, onWordScores, children,
 }: PassageRecorderProps) {
     const count = useContext(PracticeActivity)
     const recorderRef = useRef<ReturnType<typeof startRecording> | null>(null)
@@ -222,7 +223,7 @@ export default function PassageRecorder({
                 </>
             ) : (
                 <>
-                    <RecorderControl retake={retake} status={status} stream={microphoneStream}
+                    <RecorderControl retake={retake} cue={cue} status={status} stream={microphoneStream}
                         onStart={handleStartRecording} onStop={() => recorderRef.current?.stop()}
                         onCancel={handleCancelRecording} uploadsEnabled={uploadsEnabled}
                         preview={preview ? playback : null} onCheck={analyseRecording}>

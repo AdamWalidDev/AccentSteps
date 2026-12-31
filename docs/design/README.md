@@ -31,6 +31,14 @@ banner and passage in place so the learner can find the word they just read.
   Expand the tapped button directly into the live waveform over 300 ms, bringing
   the passage back into view at the same pace. Skip the initial microphone and
   Start recording label. With reduced motion, switch directly to the live pill.
+- **Guided retakes** underline the selected word in teal once the microphone
+  starts. Use the same passage occurrence and coaching sound as the last
+  assessment. The fox says “Focus on the ‘th’ in ‘through’” above the timer.
+  With no reliable sound, name just the word. With no unambiguous match,
+  keep “I’m listening” and leave the passage unmarked.
+  Keep the underline during local playback, further retakes and checking.
+  Show scores only on assessed takes. Cancel restores the prior view and
+  changing passages clears the reminder.
 - **When feedback arrives**, highlight the relevant word in the passage and
   show **Worth another try** above the word and keep the numerical score secondary.
   For “three”, show a tip about the

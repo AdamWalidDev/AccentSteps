@@ -23,6 +23,7 @@
 
 /* Keep the pill in place as the greeting changes to the timer or analysis. */
 .recorder-caption {
+    container-type: inline-size;
     position: relative;
     display: grid;
     flex: 1;
@@ -58,6 +59,13 @@
     width: min(85%, 120px);
     max-height: 2.2rem;
     color: #fa5c01;
+}
+
+/* Size the reminder to the space left beside the fox, above the timer. */
+#retake-cue {
+    color: #155e66;
+    font-size: clamp(.8125rem, 7.3cqi, 1rem);
+    line-height: 1.125;
 }
 
 .recording-timer {

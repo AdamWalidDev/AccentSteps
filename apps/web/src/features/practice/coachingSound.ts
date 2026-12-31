@@ -26,13 +26,23 @@ export function soundName(phoneme?: string) {
 	if (/^[bdfghklmnprstvwz]$/.test(key)) return `“${key}”`
 }
 
-export function practicePrompt(word: string, phoneme?: string) {
+function soundInWord(word: string, phoneme?: string) {
 	const name = soundName(phoneme)
 	if (!name) return
 	// A sound can have a different spelling, like the opening “s” sound in “city”.
 	const letters = name.match(/“(.+?)”/)?.[1]
 	const suffix = letters && word.toLowerCase().includes(letters) ? "" : " sound"
-	return `Practise the ${name}${suffix} in “${word}”`
+	return `the ${name}${suffix} in “${word}”`
+}
+
+export function practicePrompt(word: string, phoneme?: string) {
+	const target = soundInWord(word, phoneme)
+	if (target) return `Practise ${target}`
+}
+
+export function retakeCue(word: string, phoneme?: string) {
+	const target = soundInWord(word, phoneme) ?? `“${word}”`
+	return `Focus on ${target}`
 }
 
 export function tipText(text: string) {
