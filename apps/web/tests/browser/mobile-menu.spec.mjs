@@ -16,6 +16,32 @@ async function start(page, guest = false) {
     return page.getByRole("dialog", { name: "Navigation" });
 }
 
+test("browser Back closes the menu first and menu selections replace it in history", async ({ page }) => {
+    const menu = await start(page);
+    const title = page.locator("h1");
+    await page.goBack();
+    await expect(menu).toBeHidden();
+    await expect(button(page, "Open menu")).toBeFocused();
+    await expect(title).toHaveText("Choose your lesson");
+    await page.goForward();
+    await expect(menu).toBeVisible();
+    await button(menu, "The mountain hike").tap();
+    await expect(title).toHaveText("The mountain hike");
+    await button(page, "Open menu").tap();
+    await page.goBack();
+    await expect(menu).toBeHidden();
+    await expect(title).toHaveText("The mountain hike");
+    await button(page, "Open menu").tap();
+    await button(menu, "Ordering coffee").tap();
+    await expect(title).toHaveText("Ordering coffee");
+    await page.goBack();
+    await expect(title).toHaveText("The mountain hike");
+    await expect(menu).toBeHidden();
+    await page.goBack();
+    await expect(title).toHaveText("Choose your lesson");
+    await expect(menu).toBeHidden();
+});
+
 test("mobile navigation tracks the active lesson and keeps the selected filter", async ({ page }) => {
     const menu = await start(page);
     await expect(menu.locator(".coach-fox")).toBeVisible();

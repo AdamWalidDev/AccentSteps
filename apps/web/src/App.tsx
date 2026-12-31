@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getCurrentUser, logout, type CurrentUser } from './features/auth/auth'
 import LoginForm from './features/auth/LoginForm'
 import InviteBetaTester from './features/auth/InviteBetaTester'
@@ -13,7 +13,8 @@ import PracticeSummary from './features/practice/PracticeSummary'
 import { useDesktopLayout } from './features/practice/useDesktopLayout'
 import type { AccountAction } from './features/practice/MobileMenu'
 import type { Passage } from './features/practice/passage'
-import type { PracticeSession, SoundFocus } from './features/practice/Lessons/practiceSession'
+import { usePracticeNavigation } from './features/practice/usePracticeNavigation'
+import type { PracticeSession } from './features/practice/Lessons/practiceSession'
 
 const uploadsConfigured = import.meta.env.DEV || import.meta.env.VITE_ENABLE_UPLOAD === 'true'
 
@@ -28,10 +29,6 @@ function readGuestMode() {
 }
 
 export default function App() {
-	const [practice, setPractice] = useState<{ id: number; target?: SoundFocus }>()
-	const [session, setSession] = useState<PracticeSession>()
-	const [recapHidden, setRecapHidden] = useState(false)
-	const [selectedDifficulty, setSelectedDifficulty] = useState<Passage['difficulty'] | null>(null)
 	const [user, setUser] = useState<CurrentUser | null>()
 	const [authError, setAuthError] = useState('')
 	const [signingOut, setSigningOut] = useState(false)
@@ -39,7 +36,6 @@ export default function App() {
 	const [signInEmail, setSignInEmail] = useState('')
 	const [guestMode, setGuest] = useState(readGuestMode)
 	const wide = useDesktopLayout()
-	const lessonsScrollY = useRef(0)
 
 	const uploadsEnabled = uploadsConfigured && !guestMode && !signingOut &&
 		(user?.isAdmin === true || user?.isBetaTester === true)
@@ -77,8 +73,6 @@ export default function App() {
 	// Only explicit navigation changes this preference. A late /auth/me must
 	// never opt a guest into sending their next recording for assessment.
 	function setGuestMode(enabled: boolean) {
-		setSession(undefined)
-		setRecapHidden(false)
 		setGuest(enabled)
 		try {
 			if (enabled) sessionStorage.setItem(guestKey, '1')
@@ -102,25 +96,6 @@ export default function App() {
 		}
 	}
 
-	function handleStartPractice(id: number, target?: SoundFocus) {
-		lessonsScrollY.current = window.scrollY
-		setPractice({ id, target })
-	}
-
-	function returnToLessons(result?: PracticeSession) {
-		// Bring a new recap into view. Simply browsing restores the previous scroll and dismissal.
-		if (result && result !== session) {
-			setSession(result)
-			setRecapHidden(false)
-			lessonsScrollY.current = 0
-		}
-		setPractice(undefined)
-	}
-
-	useLayoutEffect(() => {
-		window.scrollTo(0, practice ? 0 : lessonsScrollY.current)
-	}, [practice])
-
 	if (invitation) {
 		return (
 			<PasswordSetup
@@ -131,17 +106,14 @@ export default function App() {
 				sessionError={user === undefined ? authError : ''}
 				onLogin={current => {
 					setInvitation(null)
-					setPractice(undefined)
 					setSignInEmail('')
 					setAuthError('')
 					setGuestMode(false)
 					setUser(current)
-					lessonsScrollY.current = 0
 					window.scrollTo(0, 0)
 				}}
 				onDone={email => {
 					setInvitation(null)
-					setPractice(undefined)
 					setSignInEmail(email)
 					setGuestMode(!email && (guestMode || !user))
 				}}
@@ -169,9 +141,7 @@ export default function App() {
 	}
 
 	function leaveGuestMode() {
-		setPractice(undefined)
 		setGuestMode(false)
-		lessonsScrollY.current = 0
 		window.scrollTo(0, 0)
 	}
 
@@ -179,34 +149,12 @@ export default function App() {
 	const account: AccountAction | undefined = uploadsConfigured && guestMode
 		? { label: guestLabel, run: leaveGuestMode }
 		: user && !signingOut
-			? { label: "Sign out", run: () => { setPractice(undefined); void signOut() } }
+			? { label: "Sign out", run: signOut }
 			: undefined
 
-	return practice
-		? (
-			<PracticeActivity.Provider value={countPractice}>
-				<PracticePage
-					key={practice.id}
-					initialPassageId={practice.id}
-					initialTarget={practice.target}
-					session={session}
-					selectedDifficulty={selectedDifficulty}
-					account={account}
-					uploadsEnabled={uploadsEnabled}
-					onBack={returnToLessons}
-				/>
-			</PracticeActivity.Provider>
-		)
-		: (
-			<LessonSelectionPage
-				account={account}
-				selectedDifficulty={selectedDifficulty}
-				onDifficultyChange={setSelectedDifficulty}
-				onStartPractice={handleStartPractice}
-				session={session}
-				recapHidden={recapHidden}
-				onRecapHidden={setRecapHidden}
-			>
+	return (
+		<PracticeActivity.Provider value={countPractice}>
+			<PracticeScreens key={guestMode ? 'guest' : 'account'} account={account} uploadsEnabled={uploadsEnabled}>
 				{authError && <p role="alert">{authError}</p>}
 				{uploadsConfigured && guestMode && (
 					<div className="account-bar guest-account">
@@ -230,6 +178,55 @@ export default function App() {
 						)}
 					</div>
 				)}
-			</LessonSelectionPage>
-		)
+			</PracticeScreens>
+		</PracticeActivity.Provider>
+	)
+}
+
+type PracticeScreensProps = { account?: AccountAction; uploadsEnabled: boolean; children: ReactNode }
+
+function PracticeScreens({ account, uploadsEnabled, children }: PracticeScreensProps) {
+	const navigation = usePracticeNavigation()
+	const { practice } = navigation
+	const [session, setSession] = useState<PracticeSession>()
+	const [recapHidden, setRecapHidden] = useState(false)
+	const [selectedDifficulty, setSelectedDifficulty] = useState<Passage['difficulty'] | null>(null)
+	const [slowExamples, setSlowExamples] = useState(false)
+
+	function updateSession(next: PracticeSession) {
+		setSession(next)
+		setRecapHidden(false)
+		navigation.showRecap()
+	}
+
+	if (practice) return (
+		<PracticePage
+			key={navigation.pageKey}
+			passageId={practice.id}
+			initialTarget={practice.target}
+			session={session}
+			onSessionChange={updateSession}
+			selectedDifficulty={selectedDifficulty}
+			account={account}
+			uploadsEnabled={uploadsEnabled}
+			navigation={navigation}
+			slowExamples={slowExamples}
+			onSlowChange={setSlowExamples}
+		/>
+	)
+
+	return (
+		<LessonSelectionPage
+			account={account}
+			menu={navigation.menu}
+			selectedDifficulty={selectedDifficulty}
+			onDifficultyChange={setSelectedDifficulty}
+			onStartPractice={navigation.startPractice}
+			session={session}
+			recapHidden={recapHidden}
+			onRecapHidden={setRecapHidden}
+		>
+			{children}
+		</LessonSelectionPage>
+	)
 }

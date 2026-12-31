@@ -74,6 +74,132 @@ async function submitTake(page, start, cue) {
     await expect(page.locator(".recording-review")).toBeVisible();
 }
 
+for (const width of [390, 1280]) {
+    test(`Back and Forward retrace passages and leave normally from Lessons at ${width}px`, async ({page}) => {
+        await page.setViewportSize({width, height: 844});
+        await page.goto("data:text/html,<title>Previous site</title>");
+        await practice(page, {guest: true});
+        const title = page.locator("h1");
+        await page.locator(".next-passage").click();
+        await expect(title).toHaveText("The mountain hike");
+        await page.goBack();
+        await expect(title).toHaveText("A rainy day");
+        await page.goBack();
+        await expect(title).toHaveText("Choose your lesson");
+        await page.goForward();
+        await expect(title).toHaveText("A rainy day");
+        await page.goForward();
+        await expect(title).toHaveText("The mountain hike");
+
+        // The explicit Lessons link goes straight to the existing list entry.
+        await button(page, "Back to lessons").click();
+        await expect(title).toHaveText("Choose your lesson");
+        await page.goBack();
+        await expect(page).toHaveTitle("Previous site");
+    });
+}
+
+test("history restores the lesson filter and scroll position and replaces an abandoned branch", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 540});
+    await practice(page);
+    await page.goBack();
+    await button(page, "Intermediate").tap();
+    const scroll = () => page.evaluate(() => window.scrollY);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const top = await scroll();
+    expect(top).toBeGreaterThan(0);
+    await button(page, "Practise passage: Making an appointment").tap();
+    await expect(page.locator("h1")).toHaveText("Making an appointment");
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const reading = await scroll();
+    expect(reading).toBeGreaterThan(0);
+    await page.locator(".next-passage").tap();
+    await expect(page.locator("h1")).toHaveText("The mountain hike");
+    await page.goBack();
+    await expect(page.locator("h1")).toHaveText("Making an appointment");
+    await expect.poll(scroll).toBe(reading);
+    await page.goBack();
+    await expect(button(page, "Intermediate")).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(scroll).toBe(top);
+    await button(page, "Practise passage: The mountain hike").tap();
+    await expect(page.locator("h1")).toHaveText("The mountain hike");
+    await page.goForward();
+    await expect(page.locator("h1")).toHaveText("The mountain hike");
+    await page.goBack();
+    await expect(page.locator("h1")).toHaveText("Choose your lesson");
+});
+
+test("history protects the live microphone and discards only on explicit confirmation", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const calls = await practice(page);
+    const track = () => page.evaluate(() => window.lastTrack.readyState);
+    const confirm = page.getByRole("dialog", {name: "Discard this recording?"});
+    await page.locator(".next-passage").click();
+    await button(page, "Start recording").tap();
+    await expect(button(page, "Stop recording")).toBeVisible();
+    await page.goBack();
+    await expect(confirm).toBeVisible();
+    expect(await track()).toBe("live");
+    await button(page, "Keep recording").tap();
+    await expect(confirm).toBeHidden();
+    await expect(page.locator("h1")).toHaveText("The mountain hike");
+    await expect(button(page, "Stop recording")).toBeEnabled();
+    await page.goBack();
+    await button(page, "Discard recording").tap();
+    await expect(page.locator("h1")).toHaveText("A rainy day");
+    await expect.poll(track).toBe("ended");
+    await button(page, "Start recording").tap();
+    await expect(button(page, "Stop recording")).toBeVisible();
+    await page.goForward();
+    await expect(confirm).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(confirm).toBeHidden();
+    expect(await track()).toBe("live");
+    await button(page, "Back to lessons").tap();
+    await button(page, "Discard recording").tap();
+    await expect(page.locator("h1")).toHaveText("Choose your lesson");
+    await expect.poll(track).toBe("ended");
+    await expect(page.locator(".session-recap")).toHaveCount(0);
+    expect(calls).toEqual([]);
+});
+
+test("history cannot reopen the menu over an active take", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const calls = await practice(page, {guest: true});
+    const currentEntry = () => page.evaluate(() => history.state);
+    const passage = await currentEntry();
+    await button(page, "Open menu").tap();
+    await button(page, "Close menu").tap();
+    await button(page, "Start recording").tap();
+    await expect(button(page, "Stop recording")).toBeVisible();
+    await page.goForward();
+    await expect.poll(currentEntry).toEqual(passage);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await page.evaluate(() => window.lastTrack.readyState)).toBe("live");
+    await button(page, "Cancel take").tap();
+    await page.goBack();
+    await expect(page.locator("h1")).toHaveText("Choose your lesson");
+    expect(calls).toEqual([]);
+});
+
+test("history keeps the recap without resurrecting audio, scores or checks", async ({page}) => {
+    const calls = await practice(page);
+    await submitTake(page);
+    await expect(page.locator(".coaching-tip")).toContainText("Start slowly");
+    await page.locator(".next-passage").click();
+    await expect(page.locator("h1")).toHaveText("The mountain hike");
+    await page.goBack();
+    await expect(page.locator("h1")).toHaveText("A rainy day");
+    await expect(button(page, "Start recording")).toBeEnabled();
+    await expect(page.locator("#coach-feedback, .recording-review")).toHaveCount(0);
+    await page.goBack();
+    await expect(page.locator(".session-recap")).toContainText("1 passage · 1 take");
+    await page.goForward();
+    await expect(button(page, "Start recording")).toBeEnabled();
+    await expect(page.locator("#coach-feedback, .recording-review")).toHaveCount(0);
+    expect(calls).toEqual(["recording", "tip"]);
+});
+
 test("Stop previews locally, a retake can be cancelled or replaced and Next passage discards it", async ({page}) => {
     await page.setViewportSize({width: 390, height: 844});
     const activity = [];
