@@ -133,6 +133,36 @@ test("an expired session can be refreshed without another recording or automatic
 test.describe("guest touch controls", () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 740 } })
 
+    test("Start and Stop show touch feedback before release and ignore cancelled touches", async ({ page }) => {
+        const calls = await setup(page)
+        await page.route("**/guest/usage", route => route.fulfill({ json: { status: "available" } }))
+        await page.route("**/guest/check", route => route.abort())
+        await page.goto("/?try=1")
+        const session = await page.context().newCDPSession(page)
+        const start = button(page, "Start recording")
+        await start.scrollIntoViewIfNeeded()
+        const bounds = await start.boundingBox()
+        const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
+        const touch = type => session.send("Input.dispatchTouchEvent", {
+            type, touchPoints: type === "touchStart" ? [point] : [],
+        })
+        for (const control of [start, button(page, "Stop recording")]) {
+            await expect(control).toBeEnabled()
+            const fill = () => control.evaluate(el => getComputedStyle(el, "::before").filter)
+            await expect.poll(fill).toBe("none")
+            await touch("touchStart")
+            expect(await fill()).toMatch(/brightness/)
+            expect(await control.boundingBox()).toEqual(bounds)
+            await touch("touchCancel")
+            await expect.poll(fill).toBe("none")
+            await expect(control).toBeEnabled()
+            await control.tap()
+            await page.waitForTimeout(750)
+        }
+        await expect(button(page, "Check pronunciation")).toBeEnabled()
+        expect(calls).toEqual([])
+    })
+
     test("a second Stop tap stays local and a fresh press checks once in place", async ({ page }) => {
         const calls = await setup(page)
         const result = Promise.withResolvers()

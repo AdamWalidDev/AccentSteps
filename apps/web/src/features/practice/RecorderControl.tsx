@@ -190,8 +190,18 @@ export default function RecorderControl({
                 </div>
             )}
             <button ref={pill} type="button" className="record-pill" disabled={starting || analysing || settling || (!!preview && preparingCheck)}
-                onPointerDown={event => { pressedCheck.current = !!preview && !event.currentTarget.disabled }}
-                onPointerCancel={() => { pressedCheck.current = false }}
+                onPointerDown={event => {
+                    // Show contact immediately, even when mobile :active is delayed.
+                    if (event.button !== 0 || event.currentTarget.disabled) return
+                    pressedCheck.current = !!preview
+                    if (!preview) event.currentTarget.dataset.pressed = ""
+                }}
+                onPointerUp={event => { delete event.currentTarget.dataset.pressed }}
+                onPointerLeave={event => { delete event.currentTarget.dataset.pressed }}
+                onPointerCancel={event => {
+                    delete event.currentTarget.dataset.pressed
+                    pressedCheck.current = false
+                }}
                 onKeyDown={event => {
                     if (event.repeat && event.key === "Enter") event.preventDefault()
                 }}
