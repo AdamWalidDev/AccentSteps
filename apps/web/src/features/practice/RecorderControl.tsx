@@ -8,6 +8,7 @@ import "./RecorderControl.css"
 
 type ControlProps = {
     retake: RetakeOrigin | null
+    cue?: string
     status: RecorderStatus
     stream: MediaStream | null
     onStart: () => void
@@ -33,7 +34,7 @@ function clock(seconds: number) {
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 }
 
-function RecordingTimer() {
+function RecordingTimer({ cue }: { cue?: string }) {
     const [seconds, setSeconds] = useState(0)
 
     useEffect(() => {
@@ -46,7 +47,7 @@ function RecordingTimer() {
 
     return (
         <>
-            <strong>I’m listening</strong>
+            {cue ? <strong id="retake-cue">{cue}</strong> : <strong>I’m listening</strong>}
             <span className="recording-timer" role="timer" aria-label="Recording time">
                 {clock(seconds)} / {clock(maxRecordingSeconds)}
             </span>
@@ -103,7 +104,7 @@ function LiveWaveform({ stream, fox }: { stream: MediaStream | null; fox: RefObj
 }
 
 export default function RecorderControl({
-    retake, status, stream, onStart, onStop, onCancel, uploadsEnabled, preview, onCheck, children,
+    retake, cue, status, stream, onStart, onStop, onCancel, uploadsEnabled, preview, onCheck, children,
 }: ControlProps) {
     const pill = useRef<HTMLButtonElement>(null)
     const fox = useRef<SVGSVGElement>(null)
@@ -148,7 +149,7 @@ export default function RecorderControl({
             <div className="recorder-coach">
                 <CoachFox ref={fox} pose={preview ? "resting" : recording ? "listening" : analysing || starting ? "thinking" : "ready"} />
                 <div ref={caption} className="recorder-caption">
-                    {preview || (recording ? <RecordingTimer /> : (
+                    {preview || (recording ? <RecordingTimer cue={cue} /> : (
                         <>
                             <strong role="status">
                                 {analysing ? "Checking your take" : starting ? "Starting microphone…" : "Ready when you are!"}
@@ -175,7 +176,7 @@ export default function RecorderControl({
                         if (event.detail <= 1) onCheck()
                     } else onStart()
                 }}
-                aria-describedby={preview ? "check-cost" : undefined}
+                aria-describedby={preview ? "check-cost" : recording && cue ? "retake-cue" : undefined}
                 aria-label={preview ? "Check pronunciation" : starting ? "Starting microphone"
                     : recording ? "Stop recording" : analysing ? "Analyzing recording" : "Start recording"}>
                 {preview || analysing ? (

@@ -8,7 +8,7 @@ import WordComparison from "./WordComparison"
 import { nextPracticeWord, reviewTake, reviewThreshold, splitPassage, type AssessedTake, type PracticeTarget } from "./focusWord"
 import { comparisonClips } from "./comparisonClips"
 import { listeningCue } from "./listeningCue"
-import { practicePrompt, tipText, weakestSound } from "./coachingSound"
+import { practicePrompt, retakeCue, tipText, weakestSound } from "./coachingSound"
 import { nextPassageIndex, passages, type Passage } from "./passage"
 import { useDesktopLayout } from "./useDesktopLayout"
 import PassageRecorder, { type RecorderStatus, type WordScore } from "./PassageRecorder"
@@ -48,7 +48,8 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 	const feedbackController = useRef<AbortController | null>(null)
 	const feedbackCard = useRef<HTMLElement>(null)
 	const firstTake = useRef<AssessedTake | undefined>(undefined)
-	const previousTarget = useRef<PracticeTarget | undefined>(undefined)
+	const [retakeTarget, setRetakeTarget] = useState<PracticeTarget & { cue: string }>()
+	const guide = hasFeedback ? undefined : retakeTarget
 	const [passageIndex, setPassageIndex] = useState(() =>
 		Math.max(0, passages.findIndex(passage => passage.id === initialPassageId))
 	)
@@ -129,7 +130,7 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 			return
 		}
 
-		const result = reviewTake(parts, scores, take, firstTake.current, previousTarget.current)
+		const result = reviewTake(parts, scores, take, firstTake.current, retakeTarget)
 		// Keep just the first matched assessment and the current take for this passage.
 		if (!firstTake.current && result.latest.matched.size) firstTake.current = result.latest
 		setReview(result)
@@ -139,10 +140,15 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 
 	function handleTakeStart() {
 		setCelebrating(false)
-		// A cancelled retake or an assessment retry must not replace the target.
+		// Freeze the selected occurrence and its cue when the microphone starts.
+		// Further local takes keep that target until another assessment or passage.
 		if (review) {
 			const selected = review.latest.matched.get(focusIndex)
-			previousTarget.current = selected ? { index: focusIndex, accuracy: selected.accuracy } : undefined
+			setRetakeTarget(selected ? {
+				index: focusIndex,
+				accuracy: selected.accuracy,
+				cue: retakeCue(parts[focusIndex], target),
+			} : undefined)
 		}
 		const card = feedbackCard.current
 		// Let the old feedback recede with the page on a scrolled phone.
@@ -174,7 +180,7 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 		feedbackController.current = null
 		setFeedbackByIndex({})
 		firstTake.current = undefined
-		previousTarget.current = undefined
+		setRetakeTarget(undefined)
 		handleWordScores([])
 		setPassageIndex(index)
 		window.scrollTo(0, 0)
@@ -274,6 +280,7 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 					</header>
 					<p className="practice-text">
 						{parts.map((part, index) => {
+							if (index === guide?.index) return <mark key={index} className="retake-target">{part}</mark>
 							const word = showReview && review?.highlights.get(index)
 							if (!word) return part
 							const progress = review?.improved.has(index)
@@ -301,6 +308,7 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 				<PassageRecorder
 					key={passageIndex}
 					hasFeedback={hasFeedback}
+					cue={guide?.cue}
 					passage={passage.text}
 					uploadsEnabled={uploadsEnabled}
 					status={status}

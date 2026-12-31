@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { practicePrompt, soundName, tipText, weakestSound } from "../src/features/practice/coachingSound.ts"
+import { practicePrompt, retakeCue, soundName, tipText, weakestSound } from "../src/features/practice/coachingSound.ts"
 import { listeningCue } from "../src/features/practice/listeningCue.ts"
 import { fetchFeedback } from "../src/features/practice/feedback.ts"
 
@@ -28,6 +28,13 @@ test("show familiar names for IPA, including length marks and tied affricates", 
     assert.equal(tipText("Blend /θ/ into /ɹ/ and/or try it slowly."), "Blend “th” into “r” and/or try it slowly.")
     assert.equal(soundName("unknown"), undefined)
     assert.doesNotMatch(listeningCue("rainy", rainy, "unknown"), /unknown|“ay”|“r”/)
+})
+
+test("retakes reuse familiar sounds and fall back to the word alone without a reliable sound", () => {
+    assert.equal(retakeCue("through", "θ"), "Focus on the “th” in “through”")
+    assert.equal(retakeCue("city", "s"), "Focus on the “s” sound in “city”")
+    assert.equal(retakeCue("rainy"), "Focus on “rainy”")
+    assert.equal(retakeCue("rainy", "unknown"), "Focus on “rainy”")
 })
 
 test("missing and invalid sound scores cannot choose a target or spend a feedback request", async t => {

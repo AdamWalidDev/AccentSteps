@@ -276,6 +276,13 @@ html:has(.discard-dialog[open]) {
     padding-top: 10px;
 }
 
+.practice-text .retake-target {
+    background: transparent;
+    color: inherit;
+    text-decoration: underline .09em #1e7b86;
+    text-underline-offset: .15em;
+}
+
 .main-content .focus-word {
     min-height: 0;
     margin: 0;
