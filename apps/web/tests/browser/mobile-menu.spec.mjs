@@ -16,6 +16,32 @@ async function start(page, guest = false) {
     return page.getByRole("dialog", { name: "Navigation" });
 }
 
+test("browser Back closes the menu first and menu selections replace it in history", async ({ page }) => {
+    const menu = await start(page);
+    const title = page.locator("h1");
+    await page.goBack();
+    await expect(menu).toBeHidden();
+    await expect(button(page, "Open menu")).toBeFocused();
+    await expect(title).toHaveText("Choose your lesson");
+    await page.goForward();
+    await expect(menu).toBeVisible();
+    await button(menu, "The mountain hike").tap();
+    await expect(title).toHaveText("The mountain hike");
+    await button(page, "Open menu").tap();
+    await page.goBack();
+    await expect(menu).toBeHidden();
+    await expect(title).toHaveText("The mountain hike");
+    await button(page, "Open menu").tap();
+    await button(menu, "Ordering coffee").tap();
+    await expect(title).toHaveText("Ordering coffee");
+    await page.goBack();
+    await expect(title).toHaveText("The mountain hike");
+    await expect(menu).toBeHidden();
+    await page.goBack();
+    await expect(title).toHaveText("Choose your lesson");
+    await expect(menu).toBeHidden();
+});
+
 test("mobile navigation tracks the active lesson and keeps the selected filter", async ({ page }) => {
     const menu = await start(page);
     await expect(menu.locator(".coach-fox")).toBeVisible();
@@ -78,6 +104,39 @@ test("guest navigation honours reduced motion and protects a live recording", as
     await button(page, "Open menu").tap();
     await button(menu, "Sign in").tap();
     await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+});
+
+test("stale history from a signed-out account cannot strand a guest in a passage", async ({ page }) => {
+    await page.route("**/auth/logout", route => route.fulfill({ status: 204 }));
+    const menu = await start(page);
+    await button(menu, "The mountain hike").tap();
+    await button(page, "Open menu").tap();
+    await button(menu, "Sign out").tap();
+    await button(page, "Browse lessons").tap();
+    await expect(page.locator("h1")).toHaveText("Choose your lesson");
+    await page.goForward();
+    await expect(page.locator("h1")).toHaveText("Choose your lesson");
+    await button(page, "Practise passage: Ordering coffee").tap();
+    await expect(page.locator("h1")).toHaveText("Ordering coffee");
+    await button(page, "Back to lessons").tap();
+    await expect(page.locator("h1")).toHaveText("Choose your lesson");
+    await expect(page.locator(".guest-account")).toBeVisible();
+});
+
+test("mobile sign-out works once after history eviction", async ({ page }) => {
+    let signOuts = 0;
+    await page.route("**/auth/logout", route => {
+        signOuts++;
+        return route.fulfill({ status: 204 });
+    });
+    await page.route("**/recordings/usage", route => route.fulfill({ json: { remaining: 8 } }));
+    const menu = await start(page);
+    await button(menu, "A rainy day").tap();
+    for (let i = 0; i < 53; i++) await page.locator(".next-passage").click();
+    await button(page, "Open menu").tap();
+    await button(menu, "Sign out").tap();
+    await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+    expect(signOuts).toBe(1);
 });
 
 test("signing out from a passage returns to login", async ({ page }) => {

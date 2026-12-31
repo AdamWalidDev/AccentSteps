@@ -139,6 +139,26 @@ under **All levels**. The mobile menu lists all six lessons. Jumping to a
 different level there preserves the filter. **Next passage** resumes that
 filter in catalog order.
 
+## Navigation
+
+Browser Back and Forward retrace passage visits, including **Next passage**
+and choices in the mobile menu. Back closes an open menu first. A selection
+replaces that menu entry. The **Lessons** link returns straight to the
+existing lesson list. Back from the list leaves the app normally.
+
+Keep the difficulty filter and scroll position when browsing. A new completed
+take brings the recap into view on return to Lessons. A return visit opens the
+passage ready to practise without restoring recordings or submitting a check.
+During a recording, ask before leaving. **Keep recording** stays on the same
+take. **Discard recording** releases the microphone and goes to the requested
+destination. Discarding and signing out work even if the browser delays
+the navigation.
+
+Browser history holds only an opaque key for each visit. After a reload or
+account switch, a visit with no matching session data opens a fresh Lessons
+list. If the browser drops the oldest entries during a long session, reserve
+the earliest remaining entry for Lessons so it stays reachable.
+
 ## Session recap
 
 After a completed take, returning to Lessons brings a dismissible recap into

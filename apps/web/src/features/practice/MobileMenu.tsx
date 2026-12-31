@@ -1,5 +1,6 @@
-import { useId, useRef } from "react"
+import { useId, useLayoutEffect, useRef } from "react"
 import { createPortal } from "react-dom"
+import type { PracticeNavigation } from "./usePracticeNavigation"
 import CoachFox from "./CoachFox"
 import { passages } from "./passage"
 import "./MobileMenu.css"
@@ -10,6 +11,7 @@ export type AccountAction = {
 }
 
 type MobileMenuProps = {
+    menu: PracticeNavigation["menu"]
     account?: AccountAction
     currentId?: number
     disabled?: boolean
@@ -34,30 +36,34 @@ function Icon({ name }: { name: keyof typeof icons }) {
     )
 }
 
-export default function MobileMenu({ account, currentId, disabled, onLessons, onPassage }: MobileMenuProps) {
+export default function MobileMenu({ menu, account, currentId, disabled, onLessons, onPassage }: MobileMenuProps) {
     const dialog = useRef<HTMLDialogElement>(null)
     const id = useId()
 
-    function dismiss(action?: () => void) {
-        dialog.current?.close()
-        action?.()
-    }
+    useLayoutEffect(() => {
+        if (menu.open) dialog.current?.showModal()
+        else dialog.current?.close()
+    }, [menu.open])
 
     return (
         <>
             <button type="button" className="menu-trigger" aria-label="Open menu" aria-haspopup="dialog"
-                aria-controls={id} disabled={disabled} onClick={() => dialog.current?.showModal()}>
+                aria-controls={id} disabled={disabled} onClick={menu.show}>
                 <Icon name="menu" />
             </button>
             {createPortal(
                 <dialog ref={dialog} id={id} className="mobile-menu" aria-label="Navigation"
+                    onCancel={event => {
+                        event.preventDefault()
+                        menu.close()
+                    }}
                     onClick={event => {
-                        if (event.target === event.currentTarget) dismiss()
+                        if (event.target === event.currentTarget) menu.close()
                     }}>
                     <div className="menu-panel">
                         <div className="menu-brand">
                             <img src="/images/accentsteps-wordmark.svg" width="142" alt="AccentSteps" />
-                            <button type="button" aria-label="Close menu" onClick={() => dismiss()}>
+                            <button type="button" aria-label="Close menu" onClick={menu.close}>
                                 <Icon name="close" />
                             </button>
                         </div>
@@ -70,20 +76,20 @@ export default function MobileMenu({ account, currentId, disabled, onLessons, on
                         </div>
                         <nav aria-label="Practice">
                             <button type="button" aria-current={currentId === undefined ? "page" : undefined}
-                                onClick={() => dismiss(onLessons)}>
+                                onClick={onLessons ?? menu.close}>
                                 <Icon name="book" /> Lessons
                             </button>
                             {passages.map(passage => (
                                 <button key={passage.id} type="button"
                                     aria-current={passage.id === currentId ? "page" : undefined}
-                                    onClick={() => dismiss(() => onPassage(passage.id))}>
+                                    onClick={() => onPassage(passage.id)}>
                                     <Icon name="mic" /> {passage.title}
                                 </button>
                             ))}
                         </nav>
                         {account && (
                             <footer>
-                                <button type="button" onClick={() => dismiss(account.run)}>
+                                <button type="button" onClick={() => menu.leave(account.run)}>
                                     <Icon name="account" /> {account.label}
                                 </button>
                             </footer>

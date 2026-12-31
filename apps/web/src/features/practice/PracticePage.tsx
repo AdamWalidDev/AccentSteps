@@ -16,17 +16,21 @@ import { listeningCue } from "./listeningCue"
 import { practicePrompt, retakeCue, soundName, tipText, weakestSound } from "./coachingSound"
 import { nextPassageIndex, passages, type Passage } from "./passage"
 import { useDesktopLayout } from "./useDesktopLayout"
-import PassageRecorder, { type RecorderStatus, type WordScore } from "./PassageRecorder"
+import PassageRecorder, { type WordScore } from "./PassageRecorder"
+import type { PracticeNavigation } from "./usePracticeNavigation"
 import "./DesktopPractice.css"
 
 type PracticePageProps = {
 	account?: AccountAction
 	uploadsEnabled: boolean
-	initialPassageId: number
+	passageId: number
 	selectedDifficulty: Passage["difficulty"] | null
 	session?: PracticeSession
 	initialTarget?: SoundFocus
-	onBack: (session?: PracticeSession) => void
+	onSessionChange: (session: PracticeSession) => void
+	navigation: PracticeNavigation
+	slowExamples: boolean
+	onSlowChange: (slow: boolean) => void
 }
 
 type Review = ReturnType<typeof reviewTake>
@@ -38,17 +42,19 @@ type FeedbackResult =
 
 type WordFeedback = FeedbackResult & { source: WordScore }
 
+function showDiscardDialog(dialog: HTMLDialogElement | null) {
+	dialog?.showModal()
+}
+
 export default function PracticePage({
-	account, initialPassageId, initialTarget, session, onBack, selectedDifficulty, uploadsEnabled,
+	account, passageId, initialTarget, session, onSessionChange, selectedDifficulty, uploadsEnabled,
+	navigation, slowExamples, onSlowChange,
 }: PracticePageProps) {
-	const sessionRef = useRef(session)
+	const { status, discard } = navigation
 	const [suggestion, setSuggestion] = useState(initialTarget)
-	const [status, setStatus] = useState<RecorderStatus>("idle")
-	const [slowExamples, setSlowExamples] = useState(false)
 	const [preparing, setPreparing] = useState(true)
 	const [listeningIndex, setListeningIndex] = useState<number>()
 	const reading = useRef<HTMLParagraphElement>(null)
-	const discardDialog = useRef<HTMLDialogElement>(null)
 	const [review, setReview] = useState<Review>()
 	// Green words belong to the review. Only its initial presentation celebrates.
 	const [celebrating, setCelebrating] = useState(false)
@@ -64,9 +70,7 @@ export default function PracticePage({
 	const [retakeTarget, setRetakeTarget] = useState<PracticeTarget & { cue: string; sound?: string }>()
 	const count = useContext(PracticeActivity)
 	const comparisonReported = useRef(false)
-	const [passageIndex, setPassageIndex] = useState(() =>
-		Math.max(0, passages.findIndex(passage => passage.id === initialPassageId))
-	)
+	const passageIndex = passages.findIndex(passage => passage.id === passageId)
 	const passage = passages[passageIndex]
 	const wordCount = passage.text.match(/\S+/g)?.length ?? 0
 	const parts = useMemo(() => splitPassage(passage.text), [passage])
@@ -167,8 +171,8 @@ export default function PracticePage({
 
 		const result = reviewTake(parts, scores, take, firstTake.current, retakeTarget)
 		setSuggestion(undefined)
-		if (sessionRef.current && result.improved.size) {
-			sessionRef.current = addImprovements(sessionRef.current, parts, result.improved)
+		if (session && result.improved.size) {
+			onSessionChange(addImprovements(session, parts, result.improved))
 		}
 		comparisonReported.current = false
 		// Keep just the first matched assessment and the current take for this passage.
@@ -191,7 +195,7 @@ export default function PracticePage({
 		handleWordScores([])
 		if (timedOut) return
 		const focus = guide?.sound ? { word: parts[guide.index], sound: guide.sound } : suggestion
-		sessionRef.current = completeTake(sessionRef.current, passage.id, focus)
+		onSessionChange(completeTake(session, passage.id, focus))
 	}
 
 	function handleTakeStart() {
@@ -220,30 +224,6 @@ export default function PracticePage({
 		})
 	}
 
-	function changePassage(index: number) {
-		if (index === passageIndex) return
-		selectAudio(null)
-		feedbackController.current?.abort()
-		feedbackController.current = null
-		setFeedbackByIndex({})
-		firstTake.current = undefined
-		setRetakeTarget(undefined)
-		setPreparing(true)
-		setListeningIndex(undefined)
-		setSuggestion(undefined)
-		handleWordScores([])
-		setPassageIndex(index)
-		window.scrollTo(0, 0)
-	}
-
-	function handleBackToLessons() {
-		if (status === "recording") {
-			discardDialog.current?.showModal()
-			return
-		}
-		onBack(sessionRef.current)
-	}
-
 	return (
 		<main className="main-content">
 			<header className="practice-header">
@@ -255,7 +235,7 @@ export default function PracticePage({
 					className="back-to-lessons"
 					aria-label="Back to lessons"
 					aria-haspopup={status === "recording" ? "dialog" : undefined}
-					onClick={handleBackToLessons}
+					onClick={navigation.lessons}
 					disabled={status === "starting" || status === "analysing"}
 				>
 					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -265,9 +245,9 @@ export default function PracticePage({
 					Lessons
 				</button>
 				{!wide && (
-					<MobileMenu account={account} currentId={passage.id} onLessons={handleBackToLessons}
+					<MobileMenu account={account} currentId={passage.id} onLessons={navigation.lessons}
 						disabled={status !== "idle"}
-						onPassage={id => changePassage(passages.findIndex(item => item.id === id))} />
+						menu={navigation.menu} onPassage={navigation.startPractice} />
 				)}
 			</header>
 			<header className="lesson-banner" data-image={passage.image}>
@@ -281,9 +261,10 @@ export default function PracticePage({
 				</div>
 			</header>
 
-			{status === "recording" && (
+			{discard && (
 				<dialog
-					ref={discardDialog}
+					ref={showDiscardDialog}
+					onClose={discard.keep}
 					className="discard-dialog"
 					aria-labelledby="discard-title"
 					aria-describedby="discard-description"
@@ -297,9 +278,9 @@ export default function PracticePage({
 							<path d="M4 14v4M12 9v14M20 4v24M28 12v8" />
 						</svg>
 						<h2 id="discard-title">Discard this recording?</h2>
-						<p id="discard-description">You’ll lose this take if you go back to lessons.</p>
+						<p id="discard-description">You’ll lose this take if you leave this passage.</p>
 						<button type="submit" className="keep-recording">Keep recording</button>
-						<button type="button" className="discard-recording" onClick={() => onBack(sessionRef.current)}>
+						<button type="button" className="discard-recording" onClick={discard.leave}>
 							Discard recording
 						</button>
 					</form>
@@ -325,7 +306,7 @@ export default function PracticePage({
 							decoded={expanded ? audio.decoded : undefined}
 							onPlaying={canListen ? audio.trackExample : undefined}
 							slow={slowExamples}
-							onSlowChange={setSlowExamples}
+							onSlowChange={onSlowChange}
 							disabled={status !== "idle"}
 							selectAudio={selectAudio}
 						/>
@@ -381,7 +362,6 @@ export default function PracticePage({
 					)}
 				</section>
 				<PassageRecorder
-					key={passageIndex}
 					hasFeedback={hasFeedback}
 					cue={guide?.cue ?? (listening && retakeCue(parts[listening.index], suggestion?.sound))}
 					listeningCard={canListen && listening ? (
@@ -397,14 +377,14 @@ export default function PracticePage({
 					uploadsEnabled={uploadsEnabled}
 					status={status}
 					selectAudio={selectAudio}
-					onStatusChange={setStatus}
+					onStatusChange={navigation.onStatusChange}
 					onTakeStart={handleTakeStart}
 					onWordScores={handleWordScores}
 				>
 					<button
 						className="next-passage"
 						disabled={status !== "idle"}
-						onClick={() => changePassage(nextPassageIndex(passageIndex, selectedDifficulty))}
+						onClick={() => navigation.startPractice(passages[nextPassageIndex(passageIndex, selectedDifficulty)].id)}
 					>
 						Next passage <span aria-hidden="true">→</span>
 					</button>
@@ -485,7 +465,7 @@ export default function PracticePage({
 							clips={clips}
 							example={passage.audio}
 							slow={slowExamples}
-							onSlowChange={setSlowExamples}
+							onSlowChange={onSlowChange}
 							disabled={status !== "idle"}
 							selectAudio={selectAudio}
 						/>
