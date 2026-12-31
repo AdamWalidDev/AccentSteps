@@ -100,7 +100,42 @@ To run the production proxy checks locally after a Release build, use
 The successful token check uses a disposable PostgreSQL container. See the
 offline test prerequisites below.
 
-## Recording limits and privacy
+## Public sample and Azure budget
+
+Share `/?try=1` on the web origin after deploying the API and applying
+`AddGuestTrials`. Render beta initialization applies the migration on startup.
+The sample opens immediately on a static frontend. See the
+[Vercel setup](../../docs/vercel-deployment.md) for API routing.
+
+- **Check pronunciation** sends audio to `POST /guest/check` with an antiforgery
+  token. The server supplies the fixed “A rainy day” passage. It accepts up to
+  2 MiB and 20 seconds of decoded audio. Conversion failures and overlong takes
+  consume no checks. Recording, playback and word comparisons run locally.
+  Guests never use the OpenAI coaching endpoint.
+- **GuestTrial__DailyLimit** defaults to **25** reservations per UTC day. Set
+  it to **0** and restart to pause guest checks. Keep it identical across
+  instances. At the default this limits guest submissions to 500 seconds of
+  audio per UTC day. It does not cap the Azure invoice, beta or admin usage.
+- PostgreSQL serializes reservations and limits all guests together to three
+  in any rolling minute. The API also limits each instance to 20 guest uploads
+  and 120 availability requests per minute, with three simultaneous processing
+  slots. The limits do not depend on forwarded client addresses.
+- `GET /guest/usage` issues a protected, HTTP-only, one-year browser cookie.
+  One reservation per cookie is committed before Azure, even if a response
+  is lost, speech is absent or the provider fails. There is no guest retry.
+  Clearing cookies, using a different browser or switching domains can
+  create a new identity. The shared budget still applies.
+- The guest table stores a random ID, UTC reservation time and a completion
+  flag. Reservations older than 365 days are pruned on the next reservation.
+  Temporary files use the same cleanup as account uploads. No guest results
+  are stored for later recovery.
+- Open **Practice analytics → Guest trials** as an admin. The separate
+  `GET /admin/guest-trials` reports accepted checks and assessments with
+  feedback over the last 30 UTC dates, plus today's allowance. Feedback
+  counts indicate a nonempty result on the server. They cannot establish
+  that the browser received it. Local-only visitors are excluded.
+
+## Account recording limits and privacy
 
 Recording stops at 60 seconds. A timeout keeps the take in the browser for
 playback. **Stop** also keeps audio local. **Check pronunciation** submits
@@ -248,7 +283,7 @@ Restore the project’s EF tools, then run these commands from the repository ro
 
 ```sh
 dotnet build apps/api/src/AccentSteps.Api -c Release
-node --test apps/api/tests/recordings.test.mjs apps/api/tests/proxies.test.mjs apps/api/tests/practiceActivity.test.mjs
+node --test apps/api/tests/recordings.test.mjs apps/api/tests/guestTrials.test.mjs apps/api/tests/proxies.test.mjs apps/api/tests/practiceActivity.test.mjs
 ```
 
 The test uses a generated WebM tone, a temporary folder and disabled speech
@@ -272,7 +307,7 @@ and choose **Replace link**. This invalidates the first link.
 The link uses the website’s current origin. A localhost link works only on
 your computer. For remote testers, open the deployed HTTPS website with
 `VITE_ENABLE_UPLOAD=true` set at build time. Route `/admin`, `/auth`,
-`/antiforgery-token`, `/recordings`, `/recordings/*`, `/feedback` and `/practice-activity` to the same API.
+`/antiforgery-token`, `/recordings`, `/recordings/*`, `/guest/*`, `/feedback` and `/practice-activity` to the same API.
 Keep the API’s ASP.NET Core Data Protection keys across restarts.
 
 `POST /admin/beta-testers` creates the invited account. It requires the Admin

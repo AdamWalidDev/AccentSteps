@@ -55,67 +55,76 @@ public static class RecordingsEndpoints
 			if (takeId == Guid.Empty || (retry == true && takeId is null))
 				return Results.BadRequest("Please provide a valid take ID.");
 
-			if (audio is null || audio.Length == 0)
-			{
-				return Results.BadRequest("Please provide a valid audio file.");
-			}
-
-			if (audio.Length > MaxAudioBytes)
-				return Results.Problem("Recordings must be 5 MiB or smaller.", statusCode: StatusCodes.Status413PayloadTooLarge);
-
 			if (string.IsNullOrWhiteSpace(passage))
 			{
 				return Results.BadRequest("Please provide the passage text.");
 			}
 
-			var originalName = GetAudioFileName(audio.ContentType);
-			if (originalName is null)
-			{
-				return Results.Problem("Unsupported audio format.", statusCode: StatusCodes.Status415UnsupportedMediaType);
-			}
-
-			var recordingId = Guid.NewGuid().ToString();
-			var recordingFolder = Path.Combine(recordingsRoot, recordingId);
-			Directory.CreateDirectory(recordingFolder);
-			try
-			{
-				var audioPath = Path.Combine(recordingFolder, originalName);
-				await using (var stream = File.Create(audioPath))
-				{
-					await audio.CopyToAsync(stream, cancellationToken);
-				}
-
-				var wavPath = Path.Combine(recordingFolder, "audio.wav");
-				try
-				{
-					await converter.ConvertToWavAsync(audioPath, wavPath, cancellationToken);
-					if (AudioConverter.ExceedsDurationLimit(wavPath))
-						return Results.Problem($"Recordings must be {AudioConverter.MaxDurationSeconds} seconds or shorter.",
-							statusCode: StatusCodes.Status422UnprocessableEntity);
-				}
-				catch (InvalidDataException)
-				{
-					return Results.BadRequest("Could not read the audio. Please record another take.");
-				}
-				catch (Exception ex) when (ex is Win32Exception or TimeoutException)
-				{
-					app.Logger.LogError(ex, "FFmpeg failed for recording {RecordingId}.", recordingId);
-					return Results.Problem("Audio conversion is unavailable.", statusCode: StatusCodes.Status503ServiceUnavailable);
-				}
-
-				// Older clients omit the ID. They can still submit independent checks.
-				return await checks.SubmitAsync(userId, user.IsInRole("Admin"), takeId ?? Guid.NewGuid(),
-					retry == true, recordingId, audio, passage,
-					token => speech.AssessPassageAsync(wavPath, passage, token), cancellationToken);
-			}
-			finally
-			{
-				await DeleteRecordingAsync(recordingFolder, recordingId, app.Logger);
-			}
+			// Older clients omit the ID. They can still submit independent checks.
+			return await ProcessAudioAsync(recordingsRoot, audio, converter, app.Logger,
+				MaxAudioBytes, AudioConverter.MaxDurationSeconds, cancellationToken,
+				(recordingId, wavPath, file) => checks.SubmitAsync(userId, user.IsInRole("Admin"),
+					takeId ?? Guid.NewGuid(), retry == true, recordingId, file, passage,
+					token => speech.AssessPassageAsync(wavPath, passage, token), cancellationToken));
 		})
 		.WithMetadata(new RequestSizeLimitAttribute(MaxRequestBytes))
 		.RequireAuthorization("BetaAccess")
 		.DisableCookieRedirect();
+	}
+
+	internal static async Task<IResult> ProcessAudioAsync(string recordingsRoot, IFormFile? audio,
+		AudioConverter converter, ILogger logger, int maxBytes, int maxSeconds, CancellationToken cancellationToken,
+		Func<string, string, IFormFile, Task<IResult>> submit)
+	{
+		if (audio is null || audio.Length == 0)
+		{
+			return Results.BadRequest("Please provide a valid audio file.");
+		}
+
+		if (audio.Length > maxBytes)
+			return Results.Problem($"Recordings must be {maxBytes / 1024 / 1024} MiB or smaller.", statusCode: StatusCodes.Status413PayloadTooLarge);
+
+		var originalName = GetAudioFileName(audio.ContentType);
+		if (originalName is null)
+		{
+			return Results.Problem("Unsupported audio format.", statusCode: StatusCodes.Status415UnsupportedMediaType);
+		}
+
+		var recordingId = Guid.NewGuid().ToString();
+		var recordingFolder = Path.Combine(recordingsRoot, recordingId);
+		Directory.CreateDirectory(recordingFolder);
+		try
+		{
+			var audioPath = Path.Combine(recordingFolder, originalName);
+			await using (var stream = File.Create(audioPath))
+			{
+				await audio.CopyToAsync(stream, cancellationToken);
+			}
+
+			var wavPath = Path.Combine(recordingFolder, "audio.wav");
+			try
+			{
+				await converter.ConvertToWavAsync(audioPath, wavPath, cancellationToken, maxSeconds);
+				if (AudioConverter.ExceedsDurationLimit(wavPath, maxSeconds))
+					return Results.Problem($"Recordings must be {maxSeconds} seconds or shorter.",
+						statusCode: StatusCodes.Status422UnprocessableEntity);
+			}
+			catch (InvalidDataException)
+			{
+				return Results.BadRequest("Could not read the audio. Please record another take.");
+			}
+			catch (Exception ex) when (ex is Win32Exception or TimeoutException)
+			{
+				logger.LogError(ex, "FFmpeg failed for recording {RecordingId}.", recordingId);
+				return Results.Problem("Audio conversion is unavailable.", statusCode: StatusCodes.Status503ServiceUnavailable);
+			}
+
+			return await submit(recordingId, wavPath, audio);
+		}
+		finally
+		{
+			await DeleteRecordingAsync(recordingFolder, recordingId, logger);
+		}
 	}
 
 	private static async Task DeleteRecordingAsync(string folder, string recordingId, ILogger logger)

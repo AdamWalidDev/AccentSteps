@@ -3,7 +3,8 @@ import type { WordScore } from "./PassageRecorder"
 export const maxRecordingSeconds = 60
 export const maxUploadBytes = 5 * 1024 * 1024
 
-export function startRecording(recorder: MediaRecorder, onComplete: (audio: Blob | null, timedOut: boolean) => void) {
+export function startRecording(recorder: MediaRecorder, onComplete: (audio: Blob | null, timedOut: boolean) => void,
+    maxSeconds = maxRecordingSeconds) {
     const chunks: Blob[] = []
     let reason: "stop" | "timeout" | undefined
     let discarded = false
@@ -33,7 +34,7 @@ export function startRecording(recorder: MediaRecorder, onComplete: (audio: Blob
     }
 
     recorder.start()
-    const timer = setTimeout(() => finish("timeout"), maxRecordingSeconds * 1000)
+    const timer = setTimeout(() => finish("timeout"), maxSeconds * 1000)
     return {
         stop() { finish("stop") },
         discard() {

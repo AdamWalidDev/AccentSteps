@@ -18,6 +18,7 @@ import type { PracticeSession } from './features/practice/Lessons/practiceSessio
 
 const uploadsConfigured = import.meta.env.DEV || import.meta.env.VITE_ENABLE_UPLOAD === 'true'
 
+const trialLink = uploadsConfigured && new URLSearchParams(location.search).get("try") === "1"
 const guestKey = 'accentsteps.guest'
 
 function readGuestMode() {
@@ -34,7 +35,8 @@ export default function App() {
 	const [signingOut, setSigningOut] = useState(false)
 	const [invitation, setInvitation] = useState(() => readInvitation(window.location.hash))
 	const [signInEmail, setSignInEmail] = useState('')
-	const [guestMode, setGuest] = useState(readGuestMode)
+	const [guestMode, setGuest] = useState(() => trialLink || readGuestMode())
+	const [trial, setTrial] = useState(trialLink)
 	const wide = useDesktopLayout()
 
 	const uploadsEnabled = uploadsConfigured && !guestMode && !signingOut &&
@@ -74,6 +76,12 @@ export default function App() {
 	// never opt a guest into sending their next recording for assessment.
 	function setGuestMode(enabled: boolean) {
 		setGuest(enabled)
+		if (!enabled) {
+			setTrial(false)
+			const url = new URL(location.href)
+			url.searchParams.delete("try")
+			history.replaceState(history.state, "", url)
+		}
 		try {
 			if (enabled) sessionStorage.setItem(guestKey, '1')
 			else sessionStorage.removeItem(guestKey)
@@ -94,6 +102,12 @@ export default function App() {
 		} finally {
 			setSigningOut(false)
 		}
+	}
+
+	function startTrial() {
+		setGuestMode(true)
+		setTrial(true)
+		window.scrollTo(0, 0)
 	}
 
 	if (invitation) {
@@ -133,6 +147,7 @@ export default function App() {
 				setUser(current)
 				window.scrollTo(0, 0)
 			}}
+			onTrial={startTrial}
 			onBrowse={() => {
 				setGuestMode(true)
 				window.scrollTo(0, 0)
@@ -154,11 +169,16 @@ export default function App() {
 
 	return (
 		<PracticeActivity.Provider value={countPractice}>
-			<PracticeScreens key={guestMode ? 'guest' : 'account'} account={account} uploadsEnabled={uploadsEnabled}>
+			<PracticeScreens trial={trial} key={trial ? 'trial' : guestMode ? 'guest' : 'account'} account={account} uploadsEnabled={uploadsEnabled}>
 				{authError && <p role="alert">{authError}</p>}
 				{uploadsConfigured && guestMode && (
 					<div className="account-bar guest-account">
-						<p>Guest practice: recordings stay in your browser.</p>
+						{trial ? <p>Guest practice · One free check on “A rainy day”. Other lessons stay local.</p> : (
+							<>
+								<p>Guest practice: recordings stay in your browser.</p>
+								<button type="button" onClick={startTrial}>Try a free pronunciation check</button>
+							</>
+						)}
 						{wide && <button type="button" onClick={leaveGuestMode}>{guestLabel}</button>}
 					</div>
 				)}
@@ -183,10 +203,10 @@ export default function App() {
 	)
 }
 
-type PracticeScreensProps = { account?: AccountAction; uploadsEnabled: boolean; children: ReactNode }
+type PracticeScreensProps = { trial: boolean; account?: AccountAction; uploadsEnabled: boolean; children: ReactNode }
 
-function PracticeScreens({ account, uploadsEnabled, children }: PracticeScreensProps) {
-	const navigation = usePracticeNavigation()
+function PracticeScreens({ trial, account, uploadsEnabled, children }: PracticeScreensProps) {
+	const navigation = usePracticeNavigation(trial ? 1 : undefined)
 	const { practice } = navigation
 	const [session, setSession] = useState<PracticeSession>()
 	const [recapHidden, setRecapHidden] = useState(false)
@@ -203,6 +223,7 @@ function PracticeScreens({ account, uploadsEnabled, children }: PracticeScreensP
 		<PracticePage
 			key={navigation.pageKey}
 			passageId={practice.id}
+			guestTrial={trial && practice.id === 1}
 			initialTarget={practice.target}
 			session={session}
 			onSessionChange={updateSession}

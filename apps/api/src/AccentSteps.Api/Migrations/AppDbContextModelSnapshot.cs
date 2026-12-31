@@ -110,6 +110,25 @@ namespace AccentSteps.Api.Migrations
                     b.ToTable("DailyRecordingUsages");
                 });
 
+            modelBuilder.Entity("AccentSteps.Api.Data.GuestTrial", b =>
+                {
+                    b.Property<Guid>("GuestId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Completed")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("GuestId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.ToTable("GuestTrials");
+                });
+
             modelBuilder.Entity("AccentSteps.Api.Data.RecordingCheck", b =>
                 {
                     b.Property<string>("UserId")

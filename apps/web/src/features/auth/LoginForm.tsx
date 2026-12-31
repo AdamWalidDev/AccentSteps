@@ -9,9 +9,10 @@ type LoginFormProps = {
     sessionError?: string
     onLogin: (user: CurrentUser) => void
     onBrowse: () => void
+    onTrial: () => void
 }
 
-export default function LoginForm({ initialEmail, checkingSession, sessionError, onLogin, onBrowse }: LoginFormProps) {
+export default function LoginForm({ initialEmail, checkingSession, sessionError, onLogin, onBrowse, onTrial }: LoginFormProps) {
     const [phase, setPhase] = useState<"idle" | "pending" | "success" | "error">("idle")
     const [error, setError] = useState("")
     const active = useRef(true)
@@ -58,7 +59,7 @@ export default function LoginForm({ initialEmail, checkingSession, sessionError,
 
     return (
         <PocketCard title="Welcome back" phase={phase}>
-            <p className="pocket-intro">Sign in to get pronunciation feedback.</p>
+            <p className="pocket-intro">Sign in with your beta account or try a free check.</p>
             <form className="pocket-signin" onSubmit={signIn} onInput={clearFailure} aria-label="Sign in" aria-busy={busy || checkingSession}>
                 <label htmlFor="pocket-email">Email</label>
                 <input id="pocket-email" name="email" type="email" autoComplete="username"
@@ -72,8 +73,9 @@ export default function LoginForm({ initialEmail, checkingSession, sessionError,
                     {phase === "success" ? "Signed in!" : phase === "pending" ? "Signing in…" : "Sign in"}
                 </button>
             </form>
+            <button className="pocket-trial" type="button" disabled={busy} onClick={onTrial}>Try a free pronunciation check</button>
             <button className="pocket-browse" type="button" disabled={busy} onClick={onBrowse}>Browse lessons</button>
-            <p className="pocket-hint">Try lessons and practise without an account. Feedback is available to invited beta testers.</p>
+            <p className="pocket-hint">No account needed. Record as often as you like and check one sample for free.</p>
         </PocketCard>
     )
 }

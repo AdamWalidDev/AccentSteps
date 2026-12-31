@@ -14,7 +14,21 @@ const rows = [
     ["Return sessions", "returningSessions", "returningTesters"],
 ] as const
 
-type Summary = Record<"windowDays" | "activeTesters" | "comparisonReadyPlayers" | typeof rows[number][1 | 2], number>
+const betaKeys = ["windowDays", "activeTesters", "comparisonReadyPlayers",
+    ...rows.flatMap(([, total, testers]) => [total, testers])] as const
+const guestKeys = ["windowDays", "attempts", "completed", "todayAttempts", "dailyLimit", "remaining"] as const
+type Summary = Record<typeof betaKeys[number], number>
+type GuestSummary = Record<typeof guestKeys[number], number>
+
+function validBeta(data: Summary) {
+    return data.comparisonReadyPlayers <= data.comparisonReadyTesters &&
+        data.comparisonReadyPlayers <= data.comparisonTesters
+}
+
+function validGuests(data: GuestSummary) {
+    return data.windowDays > 0 && data.completed <= data.attempts && data.todayAttempts <= data.attempts &&
+        data.remaining === Math.max(0, data.dailyLimit - data.todayAttempts)
+}
 
 export default function PracticeSummary() {
     const [open, setOpen] = useState(false)
@@ -28,21 +42,18 @@ export default function PracticeSummary() {
     )
 }
 
-function ActivityTable() {
-    const [data, setData] = useState<Summary | null>()
+function useCounts<K extends string>(url: string, keys: readonly K[], valid: (counts: Record<K, number>) => boolean) {
+    const [data, setData] = useState<Record<K, number> | null>()
     useEffect(() => {
         const controller = new AbortController()
         const { signal } = controller
         async function load() {
             try {
-                const response = await fetch("/admin/practice-activity", { cache: "no-store", signal })
+                const response = await fetch(url, { cache: "no-store", signal })
                 if (!response.ok) throw new Error()
                 const summary = await response.json()
-                const keys = ["windowDays", "activeTesters", "comparisonReadyPlayers",
-                    ...rows.flatMap(([, total, testers]) => [total, testers])]
-                if (keys.some(key => !Number.isSafeInteger(summary[key]) || summary[key] < 0)) throw new Error()
-                if (summary.comparisonReadyPlayers > summary.comparisonReadyTesters ||
-                    summary.comparisonReadyPlayers > summary.comparisonTesters) throw new Error()
+                if (keys.some(key => !Number.isSafeInteger(summary[key]) || summary[key] < 0) || !valid(summary))
+                    throw new Error()
                 setData(summary)
             } catch {
                 if (!signal.aborted) setData(null)
@@ -50,10 +61,22 @@ function ActivityTable() {
         }
         void load()
         return () => controller.abort()
-    }, [])
+    }, [url, keys, valid])
+    return data
+}
+
+function ActivityTable() {
+    const data = useCounts("/admin/practice-activity", betaKeys, validBeta)
+    const guests = useCounts("/admin/guest-trials", guestKeys, validGuests)
 
     return (
         <section className="practice-summary" aria-label="Practice analytics">
+            <section className="guest-counts" aria-label="Guest trials">
+                <h2>Guest trials</h2>
+                {guests === undefined && <p role="status">Loading guest counts…</p>}
+                {guests === null && <p role="status">Couldn’t load guest counts. Reopen analytics to try again.</p>}
+                {guests && <GuestCounts data={guests} />}
+            </section>
             {data === undefined && <p role="status">Loading practice counts…</p>}
             {data === null && <p role="alert">Couldn’t load practice counts. Reopen analytics to try again.</p>}
             {data && <Counts data={data} />}
@@ -61,8 +84,29 @@ function ActivityTable() {
     )
 }
 
+function GuestCounts({ data }: { data: GuestSummary }) {
+    return (
+        <>
+            <div className="guest-totals">
+                <div>
+                    <b>Last {data.windowDays} days (UTC)</b>
+                    <p><strong>{data.attempts.toLocaleString()}</strong> {data.attempts === 1 ? "check" : "checks"} accepted
+                        {" · "}<strong>{data.completed.toLocaleString()}</strong> with feedback</p>
+                </div>
+                <div>
+                    <b>Today’s guest allowance (UTC)</b>
+                    <p>{data.todayAttempts.toLocaleString()} of {data.dailyLimit.toLocaleString()} used
+                        {" · "}<strong>{data.remaining.toLocaleString()} remaining</strong></p>
+                </div>
+            </div>
+            <p>Each accepted check uses one slot, even if Azure returns no feedback.
+                Only totals are shown here. Local recordings don’t count.</p>
+        </>
+    )
+}
+
 function Counts({ data }: { data: Summary }) {
-    const title = <h2>Last {data.windowDays} days (UTC)</h2>
+    const title = <h2>Beta practice · Last {data.windowDays} days (UTC)</h2>
     if (!data.activeTesters) return <>{title}<p>No beta practice yet in this period.</p></>
 
     return (

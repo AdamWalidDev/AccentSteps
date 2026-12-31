@@ -1039,3 +1039,14 @@ html:has(.discard-dialog[open]) {
     flex-shrink: 0;
     cursor: pointer;
 }
+
+.assessment-note .retry-feedback {
+    cursor: pointer;
+    background: transparent;
+    color: #006964;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    padding: 6px;
+}

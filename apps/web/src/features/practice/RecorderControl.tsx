@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import CoachFox from "./CoachFox"
 import { microphoneBarHeights, startMicrophoneWaveform } from "./microphoneWaveform"
 import { animateRetake, type RetakeOrigin } from "./retake"
-import { maxRecordingSeconds, type CheckAction } from "./recording"
+import type { CheckAction } from "./recording"
 import type { RecorderStatus } from "./PassageRecorder"
 import "./RecorderControl.css"
 
@@ -20,6 +20,7 @@ type ControlProps = {
     onCheck: () => void
     onCancel: () => void
     uploadsEnabled: boolean
+    maxSeconds: number
 }
 
 export function MicrophoneIcon() {
@@ -36,7 +37,7 @@ function clock(seconds: number) {
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 }
 
-function RecordingTimer({ cue }: { cue?: string }) {
+function RecordingTimer({ cue, maxSeconds }: { cue?: string; maxSeconds: number }) {
     const [seconds, setSeconds] = useState(0)
 
     useEffect(() => {
@@ -51,7 +52,7 @@ function RecordingTimer({ cue }: { cue?: string }) {
         <>
             {cue ? <strong id="retake-cue">{cue}</strong> : <strong>I’m listening</strong>}
             <span className="recording-timer" role="timer" aria-label="Recording time">
-                {clock(seconds)} / {clock(maxRecordingSeconds)}
+                {clock(seconds)} / {clock(maxSeconds)}
             </span>
         </>
     )
@@ -106,7 +107,7 @@ function LiveWaveform({ stream, fox }: { stream: MediaStream | null; fox: RefObj
 }
 
 export default function RecorderControl({
-    retake, cue, listeningCard, status, stream, onStart, onStop, onCancel, uploadsEnabled, preview, action, onCheck, children,
+    retake, cue, listeningCard, status, stream, onStart, onStop, onCancel, uploadsEnabled, maxSeconds, preview, action, onCheck, children,
 }: ControlProps) {
     const pill = useRef<HTMLButtonElement>(null)
     const fox = useRef<SVGSVGElement>(null)
@@ -154,7 +155,7 @@ export default function RecorderControl({
                 <div className="recorder-coach">
                     <CoachFox ref={fox} pose={preview ? "resting" : recording ? "listening" : analysing || starting ? "thinking" : "ready"} />
                     <div ref={caption} className="recorder-caption">
-                        {preview || (recording ? <RecordingTimer cue={cue} /> : (
+                        {preview || (recording ? <RecordingTimer cue={cue} maxSeconds={maxSeconds} /> : (
                             <>
                                 <strong role="status">
                                     {analysing ? checking : starting ? "Starting microphone…" : "Ready when you are!"}

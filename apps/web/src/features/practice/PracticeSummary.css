@@ -35,6 +35,26 @@
 .practice-summary strong { color: #14695b; }
 .practice-summary [role="alert"] { color: #ab2516; }
 
+.guest-counts {
+    padding-bottom: 16px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid #ebe2d9;
+}
+
+.guest-totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 12px;
+    padding: 14px 16px;
+    margin-block: 10px;
+    border-radius: 12px;
+    background: #eaf6f2;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.guest-counts > p { font-size: .875rem; }
+
 .practice-overview > p + p { margin-top: 14px; }
 
 .practice-summary .comparison-uptake {
@@ -89,14 +109,16 @@
     .practice-summary:has(table) {
         display: grid;
         grid-template-columns: 2fr 3fr;
-        grid-template-rows: auto 1fr;
+        grid-template-rows: auto auto 1fr;
         column-gap: 32px;
         padding: 24px;
     }
 
+    .guest-counts { grid-column: 1 / -1; }
+
     .practice-summary table {
         grid-column: 2;
-        grid-row: 1 / 3;
+        grid-row: 2 / 4;
         align-self: start;
         margin: 0;
     }

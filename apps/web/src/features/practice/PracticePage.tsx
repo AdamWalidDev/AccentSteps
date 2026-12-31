@@ -12,7 +12,7 @@ import { PracticeActivity } from "./practiceActivity"
 import { nextPracticeWord, reviewTake, reviewThreshold, splitPassage, validTiming, type AssessedTake, type PracticeTarget } from "./focusWord"
 import { addImprovements, completeTake, type PracticeSession, type SoundFocus } from "./Lessons/practiceSession"
 import { comparisonClips } from "./comparisonClips"
-import { listeningCue } from "./listeningCue"
+import { listeningCue, sampleTip } from "./listeningCue"
 import { practicePrompt, retakeCue, soundName, tipText, weakestSound } from "./coachingSound"
 import { nextPassageIndex, passages, type Passage } from "./passage"
 import { useDesktopLayout } from "./useDesktopLayout"
@@ -23,6 +23,7 @@ import "./DesktopPractice.css"
 type PracticePageProps = {
 	account?: AccountAction
 	uploadsEnabled: boolean
+	guestTrial: boolean
 	passageId: number
 	selectedDifficulty: Passage["difficulty"] | null
 	session?: PracticeSession
@@ -47,7 +48,7 @@ function showDiscardDialog(dialog: HTMLDialogElement | null) {
 }
 
 export default function PracticePage({
-	account, passageId, initialTarget, session, onSessionChange, selectedDifficulty, uploadsEnabled,
+	account, guestTrial, passageId, initialTarget, session, onSessionChange, selectedDifficulty, uploadsEnabled,
 	navigation, slowExamples, onSlowChange,
 }: PracticePageProps) {
 	const { status, discard } = navigation
@@ -78,7 +79,7 @@ export default function PracticePage({
 	const focusWord = review?.highlights.get(focusIndex)
 	const feedback = focusWord ? feedbackByIndex[focusIndex] : undefined
 	const tip = feedback?.status === "ready" ? feedback.tip : null
-	const target = tip?.phoneme ?? (feedback && weakestSound(feedback.source))
+	const target = tip?.phoneme ?? (guestTrial && focusWord ? weakestSound(focusWord) : feedback && weakestSound(feedback.source))
 	const selected = review?.latest.matched.get(focusIndex)
 	// The recorder needs the same cue at microphone start and completion.
 	const guide = hasFeedback ? selected && {
@@ -252,7 +253,7 @@ export default function PracticePage({
 			</header>
 			<header className="lesson-banner" data-image={passage.image}>
 				<LessonArtwork key={passage.image} image={passage.image} />
-				<p className="practice-eyebrow">Daily practice</p>
+				<p className="practice-eyebrow">{guestTrial ? "Free sample" : "Daily practice"}</p>
 				<div aria-live="polite" aria-atomic="true">
 					<h1>{passage.title}</h1>
 					<p className="lesson-meta">
@@ -363,6 +364,7 @@ export default function PracticePage({
 				</section>
 				<PassageRecorder
 					hasFeedback={hasFeedback}
+					guestTrial={guestTrial}
 					cue={guide?.cue ?? (listening && retakeCue(parts[listening.index], suggestion?.sound))}
 					listeningCard={canListen && listening ? (
 						<ListeningCard target={listening} parts={parts} playing={audio.playing}
@@ -440,7 +442,7 @@ export default function PracticePage({
 							{feedback?.status === "loading" && <p>Getting your pronunciation tip…</p>}
 							{tip && <p>{tipText(tip.text)}</p>}
 							{!tip && feedback?.status !== "loading" && (
-								<p>Listen to the example and try matching it.</p>
+								<p>{guestTrial ? sampleTip(parts[focusIndex], focusWord) : "Listen to the example and try matching it."}</p>
 							)}
 							{feedback?.status === "limited" && (
 								<p>You’ve used today’s 30 feedback requests. You can still replay your recording. New tips are available after midnight UTC.</p>
@@ -469,6 +471,10 @@ export default function PracticePage({
 							disabled={status !== "idle"}
 							selectAudio={selectAudio}
 						/>
+					)}
+					{guestTrial && account && (
+						<p className="assessment-note">Free check used. Have a beta account?{" "}
+							<button type="button" className="retry-feedback" onClick={account.run}>{account.label}</button></p>
 					)}
 					{nextWord && (
 						<button type="button" className="next-practice-word" disabled={status !== "idle"}
