@@ -403,6 +403,30 @@ test("the six lessons form two desktop rows and a level filter shows a matching 
     await expect(cards).toHaveCount(6);
 });
 
+test("the first mobile lesson blends each featured illustration behind the text before practice", async ({page}) => {
+    await page.setViewportSize({width: 320, height: 640});
+    await page.route("**/auth/me", route => route.fulfill({json: beta}));
+    await page.goto("/");
+    const card = page.getByRole("article");
+    await expect(page.getByText("A little practice, every day.")).toBeVisible();
+    await expect(page.getByRole("region", {name: "Session recap"})).toHaveCount(0);
+
+    for (const lesson of passages.slice(0, 3)) {
+        await button(page, lesson.difficulty).tap();
+        const title = card.getByRole("heading", {name: lesson.title});
+        const image = card.locator(".lesson-card-image");
+        await expect(title).toBeVisible();
+        await expect(image).toHaveAttribute("src", `/images/${lesson.image}`);
+        await expect(image).toHaveCSS("mask-image", /linear-gradient/);
+        const art = await image.boundingBox();
+        const excerpt = await card.locator(".lesson-preview").boundingBox();
+        expect(art.y).toBeLessThan((await title.boundingBox()).y);
+        expect(art.y + art.height).toBeGreaterThan(excerpt.y + excerpt.height);
+        await expect(card.getByRole("button")).toBeInViewport({ratio: 1});
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    }
+});
+
 test("lessons switch between the compact list and the desktop grid at 800px", async ({page}) => {
     await page.setViewportSize({width: 799, height: 844});
     await page.route("**/auth/me", route => route.fulfill({json: beta}));
@@ -413,6 +437,7 @@ test("lessons switch between the compact list and the desktop grid at 800px", as
     await page.setViewportSize({width: 800, height: 844});
     await expect(more).toBeHidden();
     await expect(page.getByRole("article")).toHaveCount(6);
+    await expect(page.locator(".lesson-card-image").first()).toHaveCSS("mask-image", "none");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(800);
     await page.setViewportSize({width: 390, height: 844});
     await expect(page.getByRole("article")).toHaveCount(1);

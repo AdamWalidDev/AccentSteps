@@ -30,6 +30,8 @@ export default function LessonSelectionPage({
   onStartPractice,
 }: LessonSelectionPageProps) {
   const wide = useDesktopLayout();
+  const compact = !wide || !!session;
+  const showFeaturedHeading = !wide && !session;
   const main = useRef<HTMLElement>(null);
 
   function toggleRecap(hidden: boolean) {
@@ -66,7 +68,12 @@ export default function LessonSelectionPage({
           <MobileMenu account={account} onPassage={onStartPractice} />
         )}
       </header>
-      <main ref={main} className="lesson-selection" data-session={session ? "" : undefined}>
+      <main
+        ref={main}
+        className="lesson-selection"
+        data-session={session ? "" : undefined}
+        data-compact={compact ? "" : undefined}
+      >
         {session && !recapHidden && (
           <SessionRecap session={session} wide={wide} onDismiss={() => toggleRecap(true)} onStartPractice={onStartPractice} />
         )}
@@ -93,7 +100,7 @@ export default function LessonSelectionPage({
             aria-pressed={selectedDifficulty === null}
             onClick={() => onDifficultyChange(null)}
           >
-            {session ? "All" : "All levels"}
+            {compact ? "All" : "All levels"}
           </button>
           <button
             type="button"
@@ -118,13 +125,14 @@ export default function LessonSelectionPage({
           </button>
         </div>
         <section className="passages">
-          {!wide && !session && cards.length > 0 && <h2>Featured lesson</h2>}
+          {showFeaturedHeading && cards.length > 0 && <h2>Featured lesson</h2>}
           {cards.map((passage, index) => (
             <LessonCard
               key={passage.id}
               passage={passage}
               wide={wide}
-              showExcerpt={wide ? cards.length > 1 : !!session}
+              heading={showFeaturedHeading ? "h3" : "h2"}
+              showExcerpt={!wide || cards.length > 1}
               featured={index === 0}
               onStartPractice={onStartPractice}
             />
@@ -203,13 +211,13 @@ function excerpt(text: string) {
 type LessonCardProps = {
   passage: Passage;
   wide: boolean;
+  heading: "h2" | "h3";
   showExcerpt: boolean;
   featured: boolean;
   onStartPractice: (passageId: number) => void;
 };
 
-function LessonCard({ passage, wide, showExcerpt, featured, onStartPractice }: LessonCardProps) {
-  const Heading = wide || showExcerpt ? "h2" : "h3";
+function LessonCard({ passage, wide, heading: Heading, showExcerpt, featured, onStartPractice }: LessonCardProps) {
   return (
     <article className="lesson-card">
       <img className="lesson-card-image" src={`/images/${passage.image}`} alt="" />
