@@ -7,8 +7,8 @@ banner and passage in place so the learner can find the word they just read.
 
 [![AccentSteps on mobile before and after recording The coastal drive, with playback and feedback on “three”](accentsteps-coastal-drive-before-after.png)](accentsteps-coastal-drive-before-after.png)
 
-- **Before recording**, leave the space above **Start recording** empty for
-  the timer and analysis status. Keep **Next passage** and the upload notice
+- **Before recording**, keep **Start recording** available beneath CoachFox
+  and the listening controls. Keep **Next passage** and the upload notice
   below the orange pill.
 - **While recording**, show elapsed time above the same button. A white
   microphone waveform and **■ Stop** share the pill. Tapping anywhere on it
@@ -50,6 +50,27 @@ banner and passage in place so the learner can find the word they just read.
   “th” sound. Let learners compare their pronunciation of that word (**You**)
   with the model pronunciation (**Example**). The **0.75×** toggle slows both the
   passage and word examples, keeping the learner’s own audio at normal speed.
+
+## Tap to Listen
+
+Before the first take, leave an ordinary lesson unmarked. Show **Tap any word
+to hear it** below the passage. Tapping or activating a word on the keyboard
+plays that exact occurrence and opens the listening card. A suggested word
+from the session recap opens the same card silently.
+
+Keep the passage visible. Place the card above **Start recording**, below the
+text on mobile and on the right on desktop. CoachFox gives a listening cue.
+**Hear word** replays the word. **Hear phrase** plays the short phrase shown
+on the card. Follow the spoken words in the passage and use the same **0.75×**
+setting for clips and the full example. Closing the card returns focus to the
+word. Starting the microphone stops playback, including pending clips.
+Cancelling restores the selection without replaying it. After a take, keep
+the normal review, feedback and comparison controls.
+
+Use the existing example MP3 and word timings. Group each transcript into
+natural phrases in `passage.ts`. Preserve its text and punctuation when joined
+with spaces. Offer only the word when a phrase lacks reliable timings.
+Listening uses no microphone, pronunciation checks or coaching requests.
 
 ## Comparing retakes
 

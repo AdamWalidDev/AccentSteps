@@ -1,9 +1,17 @@
+// The text sent for assessment and the listening phrases share one transcript.
+function reading(...phrases: string[]) {
+  return { text: phrases.join(" "), phrases }
+}
+
 export const passages: Passage[] = [
   {
     id: 1,
     title: "A rainy day",
     difficulty: "Beginner",
-    text: "It was a rainy day. The streets were wet and the sky was gray. People hurried to find shelter from the rain.",
+    ...reading(
+      "It was", "a rainy day.", "The streets were wet", "and the sky", "was gray.",
+      "People hurried", "to find shelter", "from the rain.",
+    ),
     image: "rainy_day.jpg",
     audio: "/audio/rainy_day.mp3",
     exampleWords: [
@@ -21,7 +29,10 @@ export const passages: Passage[] = [
     id: 2,
     title: "The mountain hike",
     difficulty: "Intermediate",
-    text: "The trail was challenging, but the view from the top was worth every step. The sun broke through the clouds, casting a golden glow over the landscape.",
+    ...reading(
+      "The trail was challenging,", "but the view", "from the top", "was worth every step.",
+      "The sun broke", "through the clouds,", "casting a golden glow", "over the landscape.",
+    ),
     image: "mountain_hike.jpg",
     audio: "/audio/mountain_hike.mp3",
     exampleWords: [
@@ -40,7 +51,10 @@ export const passages: Passage[] = [
     id: 3,
     title: "The city at night",
     difficulty: "Advanced",
-    text: "The city lights flickered in the darkness. The streets were alive with the sounds of traffic and the hum of life.",
+    ...reading(
+      "The city lights", "flickered in the darkness.", "The streets were alive", "with the sounds",
+      "of traffic", "and the hum", "of life.",
+    ),
     image: "city_at_night.jpg",
     audio: "/audio/city_at_night.mp3",
     exampleWords: [
@@ -57,7 +71,10 @@ export const passages: Passage[] = [
     id: 4,
     title: "Ordering coffee",
     difficulty: "Beginner",
-    text: "Good morning! Could I get a large coffee with a little cream, please? And a blueberry muffin to go.",
+    ...reading(
+      "Good morning!", "Could I get", "a large coffee", "with a little cream, please?",
+      "And a blueberry muffin", "to go.",
+    ),
     image: "ordering_coffee.jpg",
     audio: "/audio/ordering_coffee.mp3",
     exampleWords: [
@@ -74,7 +91,10 @@ export const passages: Passage[] = [
     id: 5,
     title: "Making an appointment",
     difficulty: "Intermediate",
-    text: "Hi, I need to make an appointment for Thursday afternoon. Do you have anything around three thirty? I can come in earlier if that helps.",
+    ...reading(
+      "Hi, I need to", "make an appointment", "for Thursday afternoon.", "Do you have anything",
+      "around three thirty?", "I can come", "in earlier", "if that helps.",
+    ),
     image: "making_an_appointment.jpg",
     audio: "/audio/making_an_appointment.mp3",
     exampleWords: [
@@ -93,7 +113,11 @@ export const passages: Passage[] = [
     id: 6,
     title: "Giving a work update",
     difficulty: "Advanced",
-    text: "We finished the first round of tests this morning. The results look promising, but two issues still need attention. Our next step is to fix both before Friday's launch.",
+    ...reading(
+      "We finished", "the first round", "of tests", "this morning.", "The results look promising,",
+      "but two issues", "still need attention.", "Our next step", "is to fix both",
+      "before Friday's launch.",
+    ),
     image: "work_update.jpg",
     audio: "/audio/work_update.mp3",
     exampleWords: [
@@ -116,6 +140,7 @@ export type Passage = {
   title: string;
   difficulty: "Beginner" | "Intermediate" | "Advanced";
   text: string;
+  phrases: string[];
   image: string;
   audio: string;
   // Boundaries in the example MP3, in reading order (including repeated words).

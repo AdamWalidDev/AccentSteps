@@ -6,10 +6,12 @@ import { waveformBars } from "./waveformBars"
 
 // Keep each recording decoded as the learner moves between highlighted words.
 export function useDecodedAudio(source?: Blob | string) {
-    const [audio, setAudio] = useState<AudioBuffer | null>()
+    const [decoded, setDecoded] = useState<{ source: Blob | string; audio: AudioBuffer | null }>()
 
+    // Closing a card and reopening it must not restart a clip with a second decode.
+    const ready = !!decoded?.audio && decoded.source === source
     useEffect(() => {
-        if (!source) return
+        if (!source || ready) return
         const controller = new AbortController()
         const { signal } = controller
         async function prepare(input: Blob | string) {
@@ -17,9 +19,9 @@ export function useDecodedAudio(source?: Blob | string) {
             try {
                 context = new AudioContext()
                 const buffer = await decodeAudio(context, input, signal)
-                if (!signal.aborted) setAudio(buffer)
+                if (!signal.aborted) setDecoded({ source: input, audio: buffer })
             } catch {
-                if (!signal.aborted) setAudio(null)
+                if (!signal.aborted) setDecoded({ source: input, audio: null })
             } finally {
                 void context?.close()
             }
@@ -27,9 +29,9 @@ export function useDecodedAudio(source?: Blob | string) {
 
         void prepare(source)
         return () => controller.abort()
-    }, [source])
+    }, [source, ready])
 
-    return audio
+    return decoded && decoded.source === source ? decoded.audio : undefined
 }
 
 export function useClip(source: Blob | string | undefined, timing: WordTiming | null) {

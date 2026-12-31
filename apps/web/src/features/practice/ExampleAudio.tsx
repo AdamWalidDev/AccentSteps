@@ -1,13 +1,14 @@
 import { useContext, useMemo, useRef, useState } from "react"
 import ExampleSpeed, { type ExampleSpeedProps } from "./ExampleSpeed"
 import { PracticeActivity } from "./practiceActivity"
-import { useDecodedAudio } from "./useClip"
 import { usePlaybackRate } from "./usePlaybackRate"
 import { WaveformGraphic } from "./Waveform"
 import { waveformBars } from "./waveformBars"
 
 type ExampleAudioProps = ExampleSpeedProps & {
     src: string
+    decoded?: AudioBuffer | null
+    onPlaying?: (element: HTMLAudioElement) => void
     expanded: boolean
     disabled: boolean
     selectAudio: (audio: HTMLAudioElement) => void
@@ -17,7 +18,7 @@ function clock(seconds: number) {
     return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`
 }
 
-export default function ExampleAudio({ src, expanded, disabled, selectAudio, slow, onSlowChange }: ExampleAudioProps) {
+export default function ExampleAudio({ src, decoded, onPlaying, expanded, disabled, selectAudio, slow, onSlowChange }: ExampleAudioProps) {
     const count = useContext(PracticeActivity)
     const countedPlay = useRef(false)
     const audioRef = useRef<HTMLAudioElement>(null)
@@ -26,8 +27,6 @@ export default function ExampleAudio({ src, expanded, disabled, selectAudio, slo
     const [failed, setFailed] = useState(false)
     const [elapsed, setElapsed] = useState(0)
     const [mediaDuration, setMediaDuration] = useState(0)
-    // Keep mobile playback on demand. Only the large desktop player needs samples.
-    const decoded = useDecodedAudio(expanded ? src : undefined)
     const bars = useMemo(() => decoded ? waveformBars(decoded.getChannelData(0), 60) : [], [decoded])
     const duration = mediaDuration || decoded?.duration || 0
 
@@ -98,6 +97,7 @@ export default function ExampleAudio({ src, expanded, disabled, selectAudio, slo
                     if (Number.isFinite(event.currentTarget.duration)) setMediaDuration(event.currentTarget.duration)
                 } : undefined}
                 onPlay={() => setPlaying(true)}
+                onPlaying={event => onPlaying?.(event.currentTarget)}
                 onPause={() => setPlaying(false)}
                 onEnded={() => {
                     countedPlay.current = false

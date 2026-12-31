@@ -584,6 +584,154 @@ test("cancel releases the mic without a check and a cancelled retake restores th
     await expectActivity(activity, "record", "record", "complete", "check", "retake");
 });
 
+test("tap to listen plays the selected occurrence and phrase locally with shared example speed", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const activity = [];
+    const calls = await practice(page, {lesson: "Making an appointment", activity});
+    let decodes = 0;
+    await page.route("**/audio/making_an_appointment.mp3", route => {
+        if (route.request().resourceType() === "fetch") decodes++;
+        return route.continue();
+    });
+    const words = page.locator(".practice-text");
+    const clip = page.locator(".listening-clip");
+    const example = page.locator(".example-controls audio");
+    const card = page.getByRole("region", {name: "Listening card"});
+    const duration = () => clip.evaluate(a => a.duration);
+    const thursday = button(page, "Thursday");
+    await expect(card).toHaveCount(0);
+    await expect(words).toHaveText(passages[4].text);
+    await button(page, "Slow examples to 0.75×").tap();
+    await thursday.tap();
+    await expect(thursday).toHaveAttribute("aria-pressed", "true");
+    await expect(card.getByRole("heading")).toHaveText("Thursday");
+    await expect(card.locator(".listening-phrase")).toHaveText("for Thursday afternoon");
+    await expect.poll(duration).toBeCloseTo(0.575, 2);
+    await expect(clip).toHaveJSProperty("playbackRate", 0.75);
+    await expect(clip).toHaveJSProperty("preservesPitch", true);
+    await expect(clip).toHaveJSProperty("ended", true);
+    await button(page, "Hear phrase").click();
+    await expect.poll(duration).toBeCloseTo(1.5, 2);
+    await expect(words.locator("[data-phrase]")).toHaveText(["for", "Thursday", "afternoon"]);
+    await expect(words.locator("[data-speaking]")).toHaveCount(1);
+    await button(page, "Listen to example").click();
+    await expect(clip).toHaveJSProperty("paused", true);
+    await expect(example).toHaveJSProperty("paused", false);
+    await expect(words.locator("[data-phrase]")).toHaveCount(0);
+    await button(page, "Hear word").click();
+    await expect(example).toHaveJSProperty("paused", true);
+    await expect.poll(duration).toBeCloseTo(0.575, 2);
+    await expect(clip).toHaveJSProperty("ended", true);
+    await button(page, "I").last().press("Enter");
+    await expect.poll(duration).toBeCloseTo(0.17, 2);
+    await expect(card.locator(".listening-phrase")).toHaveText("I can come");
+    await button(page, "Close listening card").click();
+    await expect(card).toHaveCount(0);
+    await expect(button(page, "I").last()).toBeFocused();
+    await thursday.tap();
+    await expect.poll(duration).toBeCloseTo(0.575, 2);
+    expect(decodes).toBe(1);
+    expect(await page.evaluate(() => window.lastTrack)).toBeUndefined();
+    expect(calls).toEqual([]);
+    await expectActivity(activity, "example");
+});
+
+test("recording interrupts listening, cancel restores it and completed takes keep their normal review", async ({page}) => {
+    await page.setViewportSize({width: 320, height: 740});
+    const activity = [];
+    const calls = await practice(page, {activity});
+    await button(page, "rainy").tap();
+    await button(page, "Hear phrase").tap();
+    const clip = page.locator(".listening-clip");
+    await expect(clip).toHaveJSProperty("paused", false);
+    await button(page, "Start recording").tap();
+    await expect(clip).toHaveJSProperty("paused", true);
+    await expect(page.locator("#retake-cue")).toHaveText("Focus on “rainy”");
+    await expect(page.locator(".listen-word, .listening-card")).toHaveCount(0);
+    await page.getByRole("button", {name: /Cancel take/}).tap();
+    await expect(button(page, "Hear word")).toBeEnabled();
+    await expect(clip).toHaveJSProperty("paused", true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await recordTake(page, "Start recording", "Focus on “rainy”");
+    await expect(page.locator(".listen-word, .listening-card, .retake-target")).toHaveCount(0);
+    expect(calls).toEqual([]);
+    await button(page, "Check pronunciation").click();
+    await expect(page.locator(".focus-word")).toHaveText("rainy");
+    await expect(page.locator("#coach-feedback")).toBeVisible();
+    await expect(page.locator(".listening-card")).toHaveCount(0);
+    await expectActivity(activity, "record", "record", "complete", "check");
+    expect(calls).toEqual(["recording", "tip"]);
+});
+
+test("guest listening keeps only the last rapid tap and stops on a passage switch", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.emulateMedia({reducedMotion: "reduce"});
+    const calls = await practice(page, {guest: true, lesson: "Making an appointment"});
+    const clip = page.locator(".listening-clip");
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    await page.route("**/audio/making_an_appointment.mp3", async route => {
+        await pending;
+        await route.continue();
+    });
+    await button(page, "three").tap();
+    await button(page, "Thursday").tap();
+    await button(page, "appointment").tap();
+    release();
+    await expect.poll(() => clip.evaluate(a => a.duration)).toBeCloseTo(0.67, 2);
+    await expect(page.locator(".listening-card h2")).toHaveText("appointment");
+    await page.setViewportSize({width: 800, height: 844});
+    await expect(page.locator(".listening-card")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(800);
+    await button(page, "Hear phrase").click();
+    await expect(clip).toHaveJSProperty("paused", false);
+    await page.locator(".next-passage").click();
+    await expect(clip).toHaveJSProperty("paused", true);
+    await expect(page.locator(".listening-card")).toHaveCount(0);
+    await button(page, "first").click();
+    await expect.poll(() => clip.evaluate(a => a.duration)).toBeCloseTo(0.33, 2);
+    await expect(page.locator(".listening-phrase")).toHaveText("the first round");
+    expect(calls).toEqual([]);
+});
+
+test("a clip that finishes loading after recording starts stays silent", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const calls = await practice(page, {guest: true, lesson: "Making an appointment"});
+    const gate = Promise.withResolvers();
+    const loading = Promise.withResolvers();
+    await page.route("**/audio/making_an_appointment.mp3", async route => {
+        loading.resolve();
+        await gate.promise;
+        await route.continue();
+    });
+    await button(page, "Thursday").tap();
+    await loading.promise;
+    const before = await button(page, "Thursday").boundingBox();
+    await button(page, "Start recording").tap();
+    await expect(button(page, "Stop recording")).toBeVisible();
+    gate.resolve();
+    const mark = page.locator(".retake-target");
+    await expect(mark).toHaveText("Thursday");
+    expect(Math.abs((await mark.boundingBox()).y - before.y)).toBeLessThan(12);
+    await button(page, "Cancel take").tap();
+    await expect(button(page, "Hear word")).toBeVisible();
+    await expect(page.locator(".listening-clip")).toHaveJSProperty("paused", true);
+    await button(page, "Hear phrase").click();
+    await expect.poll(() => page.locator(".listening-clip").evaluate(a => a.duration)).toBeCloseTo(1.5, 2);
+    expect(calls).toEqual([]);
+});
+
+test("a missing example leaves the cue and guest microphone usable", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const calls = await practice(page, {guest: true});
+    await page.route("**/audio/rainy_day.mp3", route => route.fulfill({status: 404}));
+    await button(page, "rainy").click();
+    await expect(page.getByText(/Couldn’t play that clip/)).toBeVisible();
+    await expect(page.locator(".listening-hint")).toContainText("rainy");
+    await recordTake(page);
+    expect(calls).toEqual([]);
+});
+
 test("slow examples share a pitch-preserving speed and never slow the learner's take", async ({page}) => {
     await page.setViewportSize({width: 1280, height: 900});
     const activity = [];
@@ -1031,6 +1179,8 @@ test("session recap shows both gains and opens the suggested word without spendi
     await expect(page.getByRole("heading", {name: "Making an appointment"})).toBeVisible();
     await expect(page.locator(".retake-target")).toHaveText("Thursday");
     await expect(page.locator(".listening-hint")).toHaveText("Listen for the “th” at the start of “Thursday”.");
+    await expect(button(page, "Hear phrase")).toBeEnabled();
+    await expect(page.locator(".listening-clip")).toHaveJSProperty("paused", true);
     await expect(page.locator("#coach-feedback")).toHaveCount(0);
     await button(page, "Listen to example").click();
     await expect.poll(() => page.locator(".example-controls audio").evaluate(a => a.currentTime)).toBeGreaterThan(0);

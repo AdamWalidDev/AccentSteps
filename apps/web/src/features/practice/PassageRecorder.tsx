@@ -29,8 +29,8 @@ type PassageRecorderProps = {
     uploadsEnabled: boolean
     hasFeedback: boolean
     cue?: string
-    listeningHint?: string
-    onCompletedTake: () => void
+    listeningCard?: ReactNode
+    onTakeCaptured: (timedOut: boolean) => void
     passage: string
     status: RecorderStatus
     selectAudio: (audio: HTMLAudioElement | null) => void
@@ -41,8 +41,8 @@ type PassageRecorderProps = {
 }
 
 export default function PassageRecorder({
-    passage, status, uploadsEnabled, hasFeedback, cue, listeningHint, selectAudio,
-    onTakeStart, onCompletedTake, onStatusChange, onWordScores, children,
+    passage, status, uploadsEnabled, hasFeedback, cue, listeningCard, selectAudio,
+    onTakeStart, onTakeCaptured, onStatusChange, onWordScores, children,
 }: PassageRecorderProps) {
     const count = useContext(PracticeActivity)
     const recorderRef = useRef<ReturnType<typeof startRecording> | null>(null)
@@ -106,11 +106,8 @@ export default function PassageRecorder({
                 }
 
                 // Only a completed take replaces the last recording and its feedback.
-                if (!timedOut) {
-                    onCompletedTake()
-                    void count?.(completedTake(!!recording && !recording.checked, !!recording && !!cue))
-                }
-                onWordScores([])
+                onTakeCaptured(timedOut)
+                if (!timedOut) void count?.(completedTake(!!recording && !recording.checked, !!recording && !!cue))
                 const tooLarge = audio.size > maxUploadBytes
                 const eligible = uploadsEnabled && !timedOut && !tooLarge
                 setRecording({
@@ -241,7 +238,7 @@ export default function PassageRecorder({
                 </>
             ) : (
                 <>
-                    <RecorderControl retake={retake} cue={cue} listeningHint={listeningHint} status={status} stream={microphoneStream}
+                    <RecorderControl retake={retake} cue={cue} listeningCard={listeningCard} status={status} stream={microphoneStream}
                         onStart={handleStartRecording} onStop={() => recorderRef.current?.stop()}
                         onCancel={handleCancelRecording} uploadsEnabled={uploadsEnabled}
                         preview={preview ? playback : null} action={action} onCheck={analyseRecording}>
