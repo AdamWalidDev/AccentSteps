@@ -1,8 +1,10 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import "./LessonSelectionPage.css";
 import "./DesktopLessons.css";
 import MobileMenu, { type AccountAction } from "../MobileMenu";
 import CoachFox from "../CoachFox";
+import SessionRecap from "./SessionRecap";
+import type { PracticeSession, SoundFocus } from "./practiceSession";
 import { passages, type Passage } from "../passage";
 import { useDesktopLayout } from "../useDesktopLayout";
 
@@ -11,17 +13,32 @@ type LessonSelectionPageProps = {
   children?: ReactNode;
   selectedDifficulty: Passage["difficulty"] | null;
   onDifficultyChange: (difficulty: Passage["difficulty"] | null) => void;
-  onStartPractice: (passageId: number) => void;
+  session?: PracticeSession;
+  recapHidden: boolean;
+  onRecapHidden: (hidden: boolean) => void;
+  onStartPractice: (passageId: number, target?: SoundFocus) => void;
 };
 
 export default function LessonSelectionPage({
   account,
   children,
+  session,
+  recapHidden,
+  onRecapHidden,
   selectedDifficulty,
   onDifficultyChange,
   onStartPractice,
 }: LessonSelectionPageProps) {
   const wide = useDesktopLayout();
+  const main = useRef<HTMLElement>(null);
+
+  function toggleRecap(hidden: boolean) {
+    onRecapHidden(hidden);
+    requestAnimationFrame(() => {
+      main.current?.querySelector<HTMLButtonElement>(hidden ? ".recap-restore" : ".recap-next button")?.focus({ preventScroll: true });
+    });
+  }
+
   const filteredPassages = passages.filter(
     (passage) => selectedDifficulty === null || passage.difficulty === selectedDifficulty
   );
@@ -49,21 +66,34 @@ export default function LessonSelectionPage({
           <MobileMenu account={account} onPassage={onStartPractice} />
         )}
       </header>
-      <main className="lesson-selection">
+      <main ref={main} className="lesson-selection" data-session={session ? "" : undefined}>
+        {session && !recapHidden && (
+          <SessionRecap session={session} wide={wide} onDismiss={() => toggleRecap(true)} onStartPractice={onStartPractice} />
+        )}
         <header className="lesson-intro">
-          <p className="lesson-eyebrow">YOUR DAILY PRACTICE</p>
+          {!session && <p className="lesson-eyebrow">YOUR DAILY PRACTICE</p>}
           <h1>Choose your lesson</h1>
-          <p className="lesson-greeting">A little practice, every day.</p>
-          {wide && <CoachFox pose="ready" />}
+          {session && recapHidden && (
+            <button type="button" className="recap-restore" onClick={() => toggleRecap(false)}>
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 8a7.4 7.4 0 1 1 .8 6M2.5 3.5V8h4.8M10 6v4l2.8 2" />
+              </svg>
+              Show recap
+            </button>
+          )}
+          {!session && <p className="lesson-greeting">A little practice, every day.</p>}
+          {!session && wide && <CoachFox pose="ready" />}
         </header>
         {children}
         <div className="difficulty-filters" role="group" aria-label="Filter by difficulty">
           <button
             type="button"
+            aria-label="All levels"
             aria-pressed={selectedDifficulty === null}
             onClick={() => onDifficultyChange(null)}
           >
-            All levels
+            {session ? "All" : "All levels"}
           </button>
           <button
             type="button"
@@ -88,13 +118,13 @@ export default function LessonSelectionPage({
           </button>
         </div>
         <section className="passages">
-          {!wide && cards.length > 0 && <h2>Featured lesson</h2>}
+          {!wide && !session && cards.length > 0 && <h2>Featured lesson</h2>}
           {cards.map((passage, index) => (
             <LessonCard
               key={passage.id}
               passage={passage}
               wide={wide}
-              showExcerpt={wide && cards.length > 1}
+              showExcerpt={wide ? cards.length > 1 : !!session}
               featured={index === 0}
               onStartPractice={onStartPractice}
             />
@@ -179,7 +209,7 @@ type LessonCardProps = {
 };
 
 function LessonCard({ passage, wide, showExcerpt, featured, onStartPractice }: LessonCardProps) {
-  const Heading = wide ? "h2" : "h3";
+  const Heading = wide || showExcerpt ? "h2" : "h3";
   return (
     <article className="lesson-card">
       <img className="lesson-card-image" src={`/images/${passage.image}`} alt="" />

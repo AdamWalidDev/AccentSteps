@@ -29,6 +29,8 @@ type PassageRecorderProps = {
     uploadsEnabled: boolean
     hasFeedback: boolean
     cue?: string
+    listeningHint?: string
+    onCompletedTake: () => void
     passage: string
     status: RecorderStatus
     selectAudio: (audio: HTMLAudioElement | null) => void
@@ -39,7 +41,8 @@ type PassageRecorderProps = {
 }
 
 export default function PassageRecorder({
-    passage, status, uploadsEnabled, hasFeedback, cue, selectAudio, onTakeStart, onStatusChange, onWordScores, children,
+    passage, status, uploadsEnabled, hasFeedback, cue, listeningHint, selectAudio,
+    onTakeStart, onCompletedTake, onStatusChange, onWordScores, children,
 }: PassageRecorderProps) {
     const count = useContext(PracticeActivity)
     const recorderRef = useRef<ReturnType<typeof startRecording> | null>(null)
@@ -103,7 +106,10 @@ export default function PassageRecorder({
                 }
 
                 // Only a completed take replaces the last recording and its feedback.
-                if (!timedOut) void count?.(completedTake(!!recording && !recording.checked, !!cue))
+                if (!timedOut) {
+                    onCompletedTake()
+                    void count?.(completedTake(!!recording && !recording.checked, !!recording && !!cue))
+                }
                 onWordScores([])
                 const tooLarge = audio.size > maxUploadBytes
                 const eligible = uploadsEnabled && !timedOut && !tooLarge
@@ -235,7 +241,7 @@ export default function PassageRecorder({
                 </>
             ) : (
                 <>
-                    <RecorderControl retake={retake} cue={cue} status={status} stream={microphoneStream}
+                    <RecorderControl retake={retake} cue={cue} listeningHint={listeningHint} status={status} stream={microphoneStream}
                         onStart={handleStartRecording} onStop={() => recorderRef.current?.stop()}
                         onCancel={handleCancelRecording} uploadsEnabled={uploadsEnabled}
                         preview={preview ? playback : null} action={action} onCheck={analyseRecording}>

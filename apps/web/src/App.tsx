@@ -13,6 +13,7 @@ import PracticeSummary from './features/practice/PracticeSummary'
 import { useDesktopLayout } from './features/practice/useDesktopLayout'
 import type { AccountAction } from './features/practice/MobileMenu'
 import type { Passage } from './features/practice/passage'
+import type { PracticeSession, SoundFocus } from './features/practice/Lessons/practiceSession'
 
 const uploadsConfigured = import.meta.env.DEV || import.meta.env.VITE_ENABLE_UPLOAD === 'true'
 
@@ -27,7 +28,9 @@ function readGuestMode() {
 }
 
 export default function App() {
-	const [selectedPassageId, setSelectedPassageId] = useState<number | null>(null)
+	const [practice, setPractice] = useState<{ id: number; target?: SoundFocus }>()
+	const [session, setSession] = useState<PracticeSession>()
+	const [recapHidden, setRecapHidden] = useState(false)
 	const [selectedDifficulty, setSelectedDifficulty] = useState<Passage['difficulty'] | null>(null)
 	const [user, setUser] = useState<CurrentUser | null>()
 	const [authError, setAuthError] = useState('')
@@ -74,6 +77,8 @@ export default function App() {
 	// Only explicit navigation changes this preference. A late /auth/me must
 	// never opt a guest into sending their next recording for assessment.
 	function setGuestMode(enabled: boolean) {
+		setSession(undefined)
+		setRecapHidden(false)
 		setGuest(enabled)
 		try {
 			if (enabled) sessionStorage.setItem(guestKey, '1')
@@ -97,14 +102,24 @@ export default function App() {
 		}
 	}
 
-	function handleStartPractice(passageId: number) {
+	function handleStartPractice(id: number, target?: SoundFocus) {
 		lessonsScrollY.current = window.scrollY
-		setSelectedPassageId(passageId)
+		setPractice({ id, target })
+	}
+
+	function returnToLessons(result?: PracticeSession) {
+		// Bring a new recap into view. Simply browsing restores the previous scroll and dismissal.
+		if (result && result !== session) {
+			setSession(result)
+			setRecapHidden(false)
+			lessonsScrollY.current = 0
+		}
+		setPractice(undefined)
 	}
 
 	useLayoutEffect(() => {
-		window.scrollTo(0, selectedPassageId === null ? lessonsScrollY.current : 0)
-	}, [selectedPassageId])
+		window.scrollTo(0, practice ? 0 : lessonsScrollY.current)
+	}, [practice])
 
 	if (invitation) {
 		return (
@@ -116,7 +131,7 @@ export default function App() {
 				sessionError={user === undefined ? authError : ''}
 				onLogin={current => {
 					setInvitation(null)
-					setSelectedPassageId(null)
+					setPractice(undefined)
 					setSignInEmail('')
 					setAuthError('')
 					setGuestMode(false)
@@ -126,7 +141,7 @@ export default function App() {
 				}}
 				onDone={email => {
 					setInvitation(null)
-					setSelectedPassageId(null)
+					setPractice(undefined)
 					setSignInEmail(email)
 					setGuestMode(!email && (guestMode || !user))
 				}}
@@ -154,7 +169,7 @@ export default function App() {
 	}
 
 	function leaveGuestMode() {
-		setSelectedPassageId(null)
+		setPractice(undefined)
 		setGuestMode(false)
 		lessonsScrollY.current = 0
 		window.scrollTo(0, 0)
@@ -164,19 +179,21 @@ export default function App() {
 	const account: AccountAction | undefined = uploadsConfigured && guestMode
 		? { label: guestLabel, run: leaveGuestMode }
 		: user && !signingOut
-			? { label: "Sign out", run: () => { setSelectedPassageId(null); void signOut() } }
+			? { label: "Sign out", run: () => { setPractice(undefined); void signOut() } }
 			: undefined
 
-	return selectedPassageId !== null
+	return practice
 		? (
 			<PracticeActivity.Provider value={countPractice}>
 				<PracticePage
-					key={selectedPassageId}
-					initialPassageId={selectedPassageId}
+					key={practice.id}
+					initialPassageId={practice.id}
+					initialTarget={practice.target}
+					session={session}
 					selectedDifficulty={selectedDifficulty}
 					account={account}
 					uploadsEnabled={uploadsEnabled}
-					onBack={() => setSelectedPassageId(null)}
+					onBack={returnToLessons}
 				/>
 			</PracticeActivity.Provider>
 		)
@@ -186,6 +203,9 @@ export default function App() {
 				selectedDifficulty={selectedDifficulty}
 				onDifficultyChange={setSelectedDifficulty}
 				onStartPractice={handleStartPractice}
+				session={session}
+				recapHidden={recapHidden}
+				onRecapHidden={setRecapHidden}
 			>
 				{authError && <p role="alert">{authError}</p>}
 				{uploadsConfigured && guestMode && (

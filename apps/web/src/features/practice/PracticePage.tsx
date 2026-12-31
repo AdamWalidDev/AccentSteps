@@ -6,10 +6,11 @@ import LessonArtwork from "./LessonArtwork"
 import { FeedbackLimitError, fetchFeedback, type CoachingTip } from "./feedback"
 import WordComparison from "./WordComparison"
 import { PracticeActivity } from "./practiceActivity"
-import { nextPracticeWord, reviewTake, reviewThreshold, splitPassage, type AssessedTake, type PracticeTarget } from "./focusWord"
+import { nextPracticeWord, reviewTake, reviewThreshold, splitPassage, validTiming, type AssessedTake, type PracticeTarget } from "./focusWord"
+import { addImprovements, completeTake, type PracticeSession, type SoundFocus } from "./Lessons/practiceSession"
 import { comparisonClips } from "./comparisonClips"
 import { listeningCue } from "./listeningCue"
-import { practicePrompt, retakeCue, tipText, weakestSound } from "./coachingSound"
+import { practicePrompt, retakeCue, soundName, tipText, weakestSound } from "./coachingSound"
 import { nextPassageIndex, passages, type Passage } from "./passage"
 import { useDesktopLayout } from "./useDesktopLayout"
 import PassageRecorder, { type RecorderStatus, type WordScore } from "./PassageRecorder"
@@ -20,7 +21,9 @@ type PracticePageProps = {
 	uploadsEnabled: boolean
 	initialPassageId: number
 	selectedDifficulty: Passage["difficulty"] | null
-	onBack: () => void
+	session?: PracticeSession
+	initialTarget?: SoundFocus
+	onBack: (session?: PracticeSession) => void
 }
 
 type Review = ReturnType<typeof reviewTake>
@@ -32,7 +35,11 @@ type FeedbackResult =
 
 type WordFeedback = FeedbackResult & { source: WordScore }
 
-export default function PracticePage({ account, initialPassageId, onBack, selectedDifficulty, uploadsEnabled }: PracticePageProps) {
+export default function PracticePage({
+	account, initialPassageId, initialTarget, session, onBack, selectedDifficulty, uploadsEnabled,
+}: PracticePageProps) {
+	const sessionRef = useRef(session)
+	const [suggestion, setSuggestion] = useState(initialTarget)
 	const [status, setStatus] = useState<RecorderStatus>("idle")
 	const [slowExamples, setSlowExamples] = useState(false)
 	const activeAudio = useRef<HTMLAudioElement | null>(null)
@@ -49,7 +56,7 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 	const feedbackController = useRef<AbortController | null>(null)
 	const feedbackCard = useRef<HTMLElement>(null)
 	const firstTake = useRef<AssessedTake | undefined>(undefined)
-	const [retakeTarget, setRetakeTarget] = useState<PracticeTarget & { cue: string }>()
+	const [retakeTarget, setRetakeTarget] = useState<PracticeTarget & { cue: string; sound?: string }>()
 	const count = useContext(PracticeActivity)
 	const comparisonReported = useRef(false)
 	const [passageIndex, setPassageIndex] = useState(() =>
@@ -68,7 +75,10 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 		index: focusIndex,
 		accuracy: selected.accuracy,
 		cue: retakeCue(parts[focusIndex], target),
+		sound: feedback && validTiming(feedback.source) && validTiming(selected) ? target : undefined,
 	} : retakeTarget
+	const suggestedIndex = suggestion ? parts.indexOf(suggestion.word) : -1
+	const suggestedSound = soundName(suggestion?.sound)
 	const prompt = focusWord && practicePrompt(parts[focusIndex], target)
 	const clips = review && focusWord && comparisonClips(parts, focusIndex, focusWord, passage.exampleWords,
 		review.latest, review.first)
@@ -140,6 +150,10 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 		}
 
 		const result = reviewTake(parts, scores, take, firstTake.current, retakeTarget)
+		setSuggestion(undefined)
+		if (sessionRef.current && result.improved.size) {
+			sessionRef.current = addImprovements(sessionRef.current, parts, result.improved)
+		}
 		comparisonReported.current = false
 		// Keep just the first matched assessment and the current take for this passage.
 		if (!firstTake.current && result.latest.matched.size) firstTake.current = result.latest
@@ -154,6 +168,11 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 		comparisonReported.current = true
 		void count?.("comparisonReady")
 	}, [count])
+
+	function handleCompletedTake() {
+		const focus = guide?.sound ? { word: parts[guide.index], sound: guide.sound } : suggestion
+		sessionRef.current = completeTake(sessionRef.current, passage.id, focus)
+	}
 
 	function handleTakeStart() {
 		setCelebrating(false)
@@ -189,6 +208,7 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 		setFeedbackByIndex({})
 		firstTake.current = undefined
 		setRetakeTarget(undefined)
+		setSuggestion(undefined)
 		handleWordScores([])
 		setPassageIndex(index)
 		window.scrollTo(0, 0)
@@ -199,7 +219,7 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 			discardDialog.current?.showModal()
 			return
 		}
-		onBack()
+		onBack(sessionRef.current)
 	}
 
 	return (
@@ -257,7 +277,7 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 						<h2 id="discard-title">Discard this recording?</h2>
 						<p id="discard-description">You’ll lose this take if you go back to lessons.</p>
 						<button type="submit" className="keep-recording">Keep recording</button>
-						<button type="button" className="discard-recording" onClick={onBack}>
+						<button type="button" className="discard-recording" onClick={() => onBack(sessionRef.current)}>
 							Discard recording
 						</button>
 					</form>
@@ -288,7 +308,7 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 					</header>
 					<p className="practice-text">
 						{parts.map((part, index) => {
-							if (!hasFeedback && index === guide?.index) return <mark key={index} className="retake-target">{part}</mark>
+							if (!hasFeedback && index === (guide?.index ?? suggestedIndex)) return <mark key={index} className="retake-target">{part}</mark>
 							const word = showReview && review?.highlights.get(index)
 							if (!word) return part
 							const progress = review?.improved.has(index)
@@ -316,7 +336,10 @@ export default function PracticePage({ account, initialPassageId, onBack, select
 				<PassageRecorder
 					key={passageIndex}
 					hasFeedback={hasFeedback}
-					cue={guide?.cue}
+					cue={guide?.cue ?? (suggestion && retakeCue(suggestion.word, suggestion.sound))}
+					listeningHint={suggestion && suggestedSound
+						? `Listen for the ${suggestedSound} at the start of “${suggestion.word}”.` : undefined}
+					onCompletedTake={handleCompletedTake}
 					passage={passage.text}
 					uploadsEnabled={uploadsEnabled}
 					status={status}

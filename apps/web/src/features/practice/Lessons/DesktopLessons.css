@@ -258,3 +258,28 @@
     margin-bottom: .75em;
   }
 }
+
+@media (min-width: 800px) {
+  .lesson-selection[data-session] .lesson-card {
+    background: white;
+    border-color: #e9dbca;
+  }
+
+  .lesson-selection[data-session] .lesson-card:not(:only-child) h2 {
+    margin: var(--card-padding) var(--card-padding) 0;
+    font-size: clamp(1.2rem, 2.22vw, 1.65rem);
+  }
+
+  .lesson-selection[data-session] .lesson-card:not(:only-child) .lesson-card-meta {
+    grid-row: auto;
+    margin-block: 4px 10px;
+  }
+
+  .lesson-selection[data-session] .lesson-preview {
+    font-size: clamp(.9375rem, 1.7vw, 1.125rem);
+  }
+
+  .lesson-selection[data-session] .lesson-card:not(:first-child) .practise-passage {
+    border-color: #e4d7c6;
+  }
+}

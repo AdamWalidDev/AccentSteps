@@ -1,0 +1,119 @@
+.session-recap {
+    position: relative;
+    display: grid;
+    grid-template-columns: clamp(54px, 17vw, 68px) minmax(0, 1fr);
+    grid-template-areas: "fox title" "gain gain" "next next";
+    align-items: center;
+    column-gap: 11px;
+    padding: 13px clamp(11px, 4vw, 16px) 3px;
+    border-radius: 19px;
+    border: 1px solid #b6dfcf;
+    background: linear-gradient(112deg, #f1faf6, #e8f6f0 80%);
+    font-size: .9375rem;
+    line-height: 1.4;
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
+}
+
+.session-recap .coach-fox { grid-area: fox; width: 100%; }
+
+/* The score change already celebrated on the practice screen. Keep the smile here. */
+.session-recap .coach-fox[data-pose] [class] { animation: none; }
+
+.recap-heading { grid-area: title; padding-right: 20px; }
+
+.recap-heading h2 {
+    margin: 0 0 3px;
+    color: inherit;
+    font: 750 clamp(1.125rem, 5.6vw, 1.4rem)/1.16 var(--sans);
+    letter-spacing: -.042em;
+}
+
+.recap-heading span, .recap-next > span {
+    font-size: .875rem;
+    font-weight: 500;
+    color: #3e655e;
+}
+
+.session-recap .recap-progress {
+    grid-area: gain;
+    display: flex;
+    gap: 8px;
+    margin: 8px 0 12px;
+}
+
+.recap-progress svg { flex: none; margin-top: 1px; }
+.recap-progress strong { color: #0d675e; }
+.recap-next { grid-area: next; border-top: 1px solid #b6dfcf; }
+
+.session-recap button, .lesson-intro .recap-restore {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    border: 0;
+    border-radius: 8px;
+    padding: 0;
+    color: #0d675e;
+    background: transparent;
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+}
+
+.recap-next button { width: 100%; justify-content: space-between; }
+.recap-next button svg { flex: none; }
+
+.recap-next button:hover, .lesson-intro .recap-restore:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.session-recap .recap-close {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 44px;
+    justify-content: center;
+    color: #3e655e;
+    border-radius: 50%;
+}
+
+.lesson-intro .recap-restore { font-size: .875rem; }
+
+@media (min-width: 800px) {
+    .session-recap {
+        grid-template-columns: clamp(72px, 9vw, 98px) minmax(0, 1fr) min(30vw, 310px);
+        grid-template-areas: "fox title next" "fox gain next";
+        column-gap: clamp(16px, 2vw, 26px);
+        padding: 16px 40px 16px 2vw;
+    }
+
+    .recap-heading {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        align-self: end;
+        gap: 4px 16px;
+        padding: 0;
+    }
+
+    .session-recap .recap-progress { margin: 7px 0 0; align-self: start; }
+
+    .recap-next {
+        border: 0;
+        border-left: 1px solid #b6dfcf;
+        padding-left: clamp(16px, 2.7vw, 30px);
+    }
+
+    .recap-next button { justify-content: start; font-size: 1.08rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .session-recap { animation: recap-arrive .28s ease-out; }
+}
+
+@keyframes recap-arrive {
+    from { opacity: 0; transform: translateY(-5px); }
+}
