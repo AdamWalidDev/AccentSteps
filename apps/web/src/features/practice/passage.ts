@@ -53,6 +53,62 @@ export const passages: Passage[] = [
       ["hum", 6065, 6270], ["of", 6270, 6370], ["life", 6370, 6900],
     ],
   },
+  {
+    id: 4,
+    title: "Ordering coffee",
+    difficulty: "Beginner",
+    text: "Good morning! Could I get a large coffee with a little cream, please? And a blueberry muffin to go.",
+    image: "ordering_coffee.jpg",
+    audio: "/audio/ordering_coffee.mp3",
+    exampleWords: [
+      ["Good", 120, 360], ["morning", 360, 1000], ["Could", 1440, 1630],
+      ["I", 1630, 1900], ["get", 1900, 2380], ["a", 2380, 2620],
+      ["large", 2620, 3165], ["coffee", 3165, 3825], ["with", 3825, 4195],
+      ["a", 4195, 4300], ["little", 4300, 4620], ["cream", 4620, 5040],
+      ["please", 5040, 5700], ["And", 6030, 6470], ["a", 6470, 6620],
+      ["blueberry", 6620, 7210], ["muffin", 7210, 7860], ["to", 7970, 8145],
+      ["go", 8145, 8510],
+    ],
+  },
+  {
+    id: 5,
+    title: "Making an appointment",
+    difficulty: "Intermediate",
+    text: "Hi, I need to make an appointment for Thursday afternoon. Do you have anything around three thirty? I can come in earlier if that helps.",
+    image: "making_an_appointment.jpg",
+    audio: "/audio/making_an_appointment.mp3",
+    exampleWords: [
+      ["Hi", 100, 610], ["I", 810, 970], ["need", 970, 1240],
+      ["to", 1240, 1360], ["make", 1360, 1630], ["an", 1630, 1710],
+      ["appointment", 1710, 2380], ["for", 2380, 2585], ["Thursday", 2585, 3160],
+      ["afternoon", 3160, 3880], ["Do", 4450, 4580], ["you", 4580, 4770],
+      ["have", 4770, 5020], ["anything", 5020, 5460], ["around", 5460, 6000],
+      ["three", 6000, 6355], ["thirty", 6355, 6900], ["I", 7490, 7660],
+      ["can", 7660, 7825], ["come", 7825, 8060], ["in", 8060, 8250],
+      ["earlier", 8250, 8845], ["if", 8845, 9050], ["that", 9050, 9270],
+      ["helps", 9270, 9940],
+    ],
+  },
+  {
+    id: 6,
+    title: "Giving a work update",
+    difficulty: "Advanced",
+    text: "We finished the first round of tests this morning. The results look promising, but two issues still need attention. Our next step is to fix both before Friday's launch.",
+    image: "work_update.jpg",
+    audio: "/audio/work_update.mp3",
+    exampleWords: [
+      ["We", 120, 292], ["finished", 292, 620], ["the", 620, 710],
+      ["first", 710, 1040], ["round", 1040, 1200], ["of", 1200, 1315],
+      ["tests", 1315, 1770], ["this", 1770, 1930], ["morning", 1930, 2300],
+      ["The", 2880, 2970], ["results", 2970, 3370], ["look", 3370, 3550],
+      ["promising", 3550, 4170], ["but", 4410, 4550], ["two", 4550, 4800],
+      ["issues", 4800, 5190], ["still", 5190, 5420], ["need", 5420, 5610],
+      ["attention", 5610, 6190], ["Our", 6790, 6940], ["next", 6940, 7130],
+      ["step", 7130, 7510], ["is", 7510, 7690], ["to", 7690, 7790],
+      ["fix", 7790, 8090], ["both", 8090, 8440], ["before", 8440, 8770],
+      ["Friday's", 8770, 9190], ["launch", 9190, 9600],
+    ],
+  },
 ]
 
 export type Passage = {
@@ -65,3 +121,12 @@ export type Passage = {
   // Boundaries in the example MP3, in reading order (including repeated words).
   exampleWords: [word: string, startMs: number, endMs: number][];
 };
+
+// The menu can jump outside the selected level. Resume that level in catalog order.
+export function nextPassageIndex(current: number, difficulty: Passage["difficulty"] | null) {
+  for (let offset = 1; offset < passages.length; offset++) {
+    const index = (current + offset) % passages.length
+    if (!difficulty || passages[index].difficulty === difficulty) return index
+  }
+  return current
+}

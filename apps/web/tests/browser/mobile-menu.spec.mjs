@@ -21,6 +21,7 @@ test("mobile navigation tracks the active lesson and keeps the selected filter",
     await expect(menu.locator(".coach-fox")).toBeVisible();
     await expect(menu.getByRole("navigation").getByRole("button")).toHaveText([
         "Lessons", "A rainy day", "The mountain hike", "The city at night",
+        "Ordering coffee", "Making an appointment", "Giving a work update",
     ]);
     await expect(button(menu, "Lessons")).toHaveAttribute("aria-current", "page");
     await button(menu, "Close menu").tap();
@@ -62,6 +63,13 @@ test("guest navigation honours reduced motion and protects a live recording", as
     const menu = await start(page, true);
     await expect(menu.locator(".menu-panel")).toHaveCSS("transition-duration", "0s");
     await expect(menu.locator(".coach-fox")).toHaveScreenshot("mobile-menu.png");
+    await expect(button(menu, "Giving a work update")).toBeInViewport({ ratio: 1 });
+    await expect(button(menu, "Sign in")).toBeInViewport({ ratio: 1 });
+    await button(menu, "Making an appointment").tap();
+    await expect(page.getByRole("heading", { name: "Making an appointment" })).toBeVisible();
+    await button(page, "Open menu").tap();
+    await expect(button(menu, "Making an appointment")).toHaveAttribute("aria-current", "page");
+    expect(await menu.locator(".menu-panel").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await button(menu, "A rainy day").tap();
     await button(page, "Start recording").tap();
     await expect(button(page, "Stop recording")).toBeVisible();

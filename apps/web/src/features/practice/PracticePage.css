@@ -516,6 +516,23 @@ html:has(.discard-dialog[open]) {
     }
 }
 
+@media (width < 800px) {
+    .lesson-banner:is([data-image="ordering_coffee.jpg"], [data-image="making_an_appointment.jpg"], [data-image="work_update.jpg"]) {
+        --scene-height: min(34vw, 184px);
+
+        h1 {
+            max-width: 53vw;
+            text-wrap: balance;
+            font-size: min(6vw, 1.75rem);
+            letter-spacing: -.04em;
+        }
+
+        .lesson-art::after {
+            background: linear-gradient(90deg, #fff6eb 32%, #fff6ebeb 43%, transparent 64%);
+        }
+    }
+}
+
 @media (width < 366px) {
     .lesson-banner { padding: 10px 16px 12px; }
     .lesson-banner .practice-eyebrow { font-size: .75rem; }

@@ -8,6 +8,9 @@ export function sceneFor(image: string): Scene | undefined {
         case "rainy_day.jpg": return rainyDay
         case "mountain_hike.jpg": return mountainHike
         case "city_at_night.jpg": return cityAtNight
+        case "ordering_coffee.jpg": return orderingCoffee
+        case "making_an_appointment.jpg": return makingAnAppointment
+        case "work_update.jpg": return workUpdate
     }
 }
 
@@ -209,4 +212,44 @@ function cityAtNight(ctx: Brush, t: number) {
     reflection(ctx, t, 1418, 608, 54, "#ff913d")
     reflection(ctx, t, 1555, 613, 29, "#ffb840")
     reflection(ctx, t, 1676, 611, 31, "#ffdc8c")
+}
+
+function orderingCoffee(ctx: Brush, t: number) {
+    // Thin curls drift from the cup and dissolve below the pendant light.
+    for (let i = 0; i < 3; i++) {
+        const rise = (t / 4 + i / 3) % 1
+        const x = 1656 + i * 58 + 12 * Math.sin(t * 2 + i)
+        const y = 355 - rise * 124
+        ctx.globalAlpha = .48 * Math.sin(rise * Math.PI)
+        ctx.strokeStyle = "#fff8de"
+        ctx.lineWidth = 6 + 6 * rise
+        ctx.beginPath()
+        ctx.moveTo(x, y)
+        ctx.bezierCurveTo(x + 33, y - 25, x - 27, y - 48, x, y - 82)
+        ctx.stroke()
+    }
+    glow(ctx, 1702, 134, 129, .35 + .07 * Math.cos(t * 2))
+}
+
+function makingAnAppointment(ctx: Brush, t: number) {
+    // Sunlight on the river behind the phone.
+    for (let i = 0; i < 12; i++) {
+        const wave = .5 + .5 * Math.sin(t * 2 + i * 4)
+        const x = 1325 + i * 37 % 80
+        const y = 286 + i * 6
+        line(ctx, x + wave * 10, y, 7 + wave * 15, 0, 3, "#fffbd7", wave * .9)
+    }
+    glow(ctx, 1460, 305, 96, .29 + .19 * Math.sin(t * 1.3))
+}
+
+const officeWindows = [[985, 281], [1023, 322], [1137, 286], [1191, 237],
+    [1297, 219], [1360, 303], [1428, 346], [1456, 397]]
+
+function workUpdate(ctx: Brush, t: number) {
+    glow(ctx, 1417, 199, 157, .38 + .12 * Math.sin(t * 1.1))
+    officeWindows.forEach(([x, y], i) => {
+        const light = (.5 + .5 * Math.sin(t * 1.6 + i * 4)) ** 3
+        glow(ctx, x, y, 30, light * .85)
+        line(ctx, x, y, 0, 7, 5, "#ffedbb", light)
+    })
 }

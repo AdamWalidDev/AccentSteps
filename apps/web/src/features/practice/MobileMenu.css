@@ -135,6 +135,7 @@ html:has(.mobile-menu[open]) { overflow: hidden; }
 
 .menu-panel nav { display: grid; padding: 21px 15px; gap: 6px; }
 .menu-panel button[aria-current] { background: #ffead6; color: #ae3d00; font-weight: 740; }
+.menu-panel button > svg, .menu-panel button[aria-current]::after { flex: none; }
 .menu-panel button[aria-current]::after {
     content: "";
     margin-left: auto;
@@ -152,3 +153,19 @@ html:has(.mobile-menu[open]) { overflow: hidden; }
 }
 
 .menu-panel footer button { width: 100%; }
+
+@media (height < 780px) {
+    .menu-brand { min-height: 52px; }
+    .menu-greeting { min-height: 112px; }
+    .menu-panel nav { padding-block: 12px; gap: 2px; }
+    .menu-panel nav button { min-height: 46px; }
+    .menu-panel footer { padding-block: 4px max(8px, env(safe-area-inset-bottom)); }
+}
+
+@media (width < 380px) {
+    .menu-panel nav button {
+        gap: 9px;
+        padding-inline: 10px;
+        font-size: .9375rem;
+    }
+}

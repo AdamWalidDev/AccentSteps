@@ -7,7 +7,7 @@ import { waveformBars } from "../src/features/practice/waveformBars.ts"
 
 test("example timings match the text and are ordered for every passage", () => {
     for (const { text, exampleWords } of passages) {
-        const words = text.match(/[a-z]+/gi)
+        const words = text.match(/[a-z]+(?:'[a-z]+)*/gi)
         assert.deepEqual(exampleWords.map(([word]) => word), words)
         let previousEnd = 0
         for (const [word, start, end] of exampleWords) {

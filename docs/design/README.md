@@ -87,4 +87,35 @@ list and keep navigation at the bottom.
 
 From 800px wide, show three illustrated cards per row with navigation across
 the top. Keep the practice buttons aligned and the grid centred up to 1440px.
-When only one passage matches, show its illustration beside the full text.
+For a single difficulty, center the two matching cards. When only one
+passage matches, show its illustration beside the full text.
+
+**Next passage** cycles through the selected level, or the whole catalog
+under **All levels**. The mobile menu lists all six lessons. Jumping to a
+different level there preserves the filter. **Next passage** resumes that
+filter in catalog order.
+
+## Everyday English
+
+Each level pairs a story with a practical script. **Ordering coffee** gives
+learners practice with “r” and “l”. **Making an appointment** includes the
+“th” in “Thursday”, “three” and “thirty”. **Giving a work update** uses
+consonant clusters in connected speech, including “first round of tests”
+and “next step”.
+
+The three scripts use pre-recorded, AI-generated American English examples.
+The illustrations and MP3s ship with the app. If a reading changes, realign
+the word boundaries in `passage.ts` against the final audio and listen to the
+individual cuts and comparison phrases. Include a listening cue for each
+new word when no phoneme information is available.
+
+### Beta check
+
+Let learners choose between the story and the everyday script at their
+level. After a week, ask which passage they would use again, which phrase
+they tried twice, and whether any example sounded cut short. Collect
+written feedback without requesting recordings.
+
+Use the existing 30-day practice summary to track how many testers return
+on another day, record again or play a comparison. The totals cover all
+lessons. Use learner feedback to identify which scripts were helpful.

@@ -115,6 +115,11 @@
   cursor: pointer;
 }
 
+/* The focal point is on the right of each panoramic lesson painting. */
+.lesson-selection :is(.lesson-row-thumbnail, .lesson-card-image) {
+  object-position: right center;
+}
+
 .lesson-selection .lesson-row-thumbnail {
   display: block;
   width: 80px;
