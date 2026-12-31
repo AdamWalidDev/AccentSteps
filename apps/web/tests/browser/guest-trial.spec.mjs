@@ -1,0 +1,95 @@
+import { test, expect } from "@playwright/test"
+
+const button = (page, name) => page.getByRole("button", { name, exact: true })
+const word = { word: "rainy", accuracy: 61, startMs: 30, durationMs: 260, phonemes: [{ phoneme: "r", accuracy: 56 }] }
+
+async function setup(page) {
+    await page.context().grantPermissions(["microphone"])
+    const calls = []
+    page.on("request", request => {
+        if (request.method() === "POST") calls.push(new URL(request.url()).pathname)
+    })
+    await page.route("**/auth/me", route => route.fulfill({ status: 401 }))
+    await page.route("**/antiforgery-token", route => route.fulfill({ json: { token: "csrf" } }))
+    return calls
+}
+
+async function record(page, start = "Start recording") {
+    await button(page, start).click()
+    await expect(page.getByRole("timer")).toContainText("/ 0:20")
+    await page.waitForTimeout(750)
+    await button(page, "Stop recording").click()
+    await expect(page.getByRole("heading", { name: "Your recording" })).toBeVisible()
+}
+
+test("a direct guest link works during cold start and sends only one explicit check", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    const calls = await setup(page)
+    let status = "available"
+    const ready = Promise.withResolvers()
+    await page.route("**/guest/usage", async route => {
+        await ready.promise
+        await route.fulfill({ json: { status } })
+    })
+    await page.route("**/guest/check", route => {
+        expect(route.request().headers().requestverificationtoken).toBe("csrf")
+        status = "used"
+        return route.fulfill({ json: { message: "Pronunciation score: 76/100.", assessment: { words: [word] } } })
+    })
+    await page.goto("/?try=1")
+    await expect(page.locator("h1")).toHaveText("A rainy day")
+    await expect(page.getByText(/Checking availability/)).toBeVisible()
+    await record(page)
+    expect(calls).toEqual([])
+    ready.resolve()
+    await expect(page.locator("#check-cost")).toContainText("Azure Speech")
+    await record(page, "Record again")
+    expect(calls).toEqual([])
+    await button(page, "Check pronunciation").click()
+    await expect(page.getByText("Word score 61%")).toBeVisible()
+    await expect(page.getByText(/Practise the “r”/)).toBeVisible()
+    await expect(page.getByText(/Lift your tongue slightly/)).toBeVisible()
+    await button(page, "Play your recording of “rainy”").click()
+    await button(page, "Play the example of “rainy”").click()
+    await expect(button(page, "Check pronunciation")).toHaveCount(0)
+    await expect(page.locator("body")).toContainText("Free check used")
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+    await record(page, "Record again")
+    await expect(button(page, "Check pronunciation")).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByText(/You’ve used your free check/)).toBeVisible()
+    await button(page, "Back to lessons").click()
+    await expect(page.locator("h1")).toHaveText("Choose your lesson")
+    expect(calls).toEqual(["/guest/check"])
+})
+
+test("login offers the sample without registration and a spent daily budget keeps audio local", async ({ page }) => {
+    const calls = await setup(page)
+    await page.route("**/guest/usage", route => route.fulfill({ json: { status: "daily" } }))
+    await page.goto("/")
+    await button(page, "Try a free pronunciation check").click()
+    await expect(page.getByText(/Today’s free checks are all taken/)).toBeVisible()
+    await record(page)
+    await expect(button(page, "Check pronunciation")).toHaveCount(0)
+    await expect(button(page, "Play recording")).toBeVisible()
+    await button(page, "Next passage").click()
+    await expect(page.getByText(/Your audio stays in this browser/)).toBeVisible()
+    expect(calls).toEqual([])
+})
+
+test("a lost response refreshes availability without resending guest audio", async ({ page }) => {
+    const calls = await setup(page)
+    let status = "available"
+    await page.route("**/guest/usage", route => route.fulfill({ json: { status } }))
+    await page.route("**/guest/check", route => {
+        status = "used"
+        return route.abort()
+    })
+    await page.goto("/?try=1")
+    await record(page)
+    await button(page, "Check pronunciation").click()
+    await expect(page.getByText(/couldn’t confirm your check/)).toBeVisible()
+    await expect(button(page, "Retry check")).toHaveCount(0)
+    await expect(button(page, "Check pronunciation")).toHaveCount(0)
+    expect(calls).toEqual(["/guest/check"])
+})

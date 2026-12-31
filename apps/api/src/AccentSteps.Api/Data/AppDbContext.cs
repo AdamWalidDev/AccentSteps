@@ -16,6 +16,8 @@ namespace AccentSteps.Api.Data
 
 		public DbSet<RecordingCheck> RecordingChecks => Set<RecordingCheck>();
 
+		public DbSet<GuestTrial> GuestTrials => Set<GuestTrial>();
+
 		public DbSet<DailyRecordingUsage> DailyRecordingUsages =>
 			Set<DailyRecordingUsage>();
 

@@ -3,6 +3,7 @@ import "./PracticePage.css"
 import CoachFox from "./CoachFox"
 import RecorderControl, { MicrophoneIcon } from "./RecorderControl"
 import RecordingPlayback from "./RecordingPlayback"
+import { checkSample, guestSeconds, guestBytes, useGuestTrial } from "./guestTrial"
 import { useCheckAllowance } from "./useCheckAllowance"
 import { maxRecordingSeconds, maxUploadBytes, prefetchToken, requestAssessment, startRecording, type CheckAction } from "./recording"
 import { completedTake, PracticeActivity } from "./practiceActivity"
@@ -27,6 +28,7 @@ type Recording = {
 }
 type PassageRecorderProps = {
     uploadsEnabled: boolean
+    guestTrial: boolean
     hasFeedback: boolean
     cue?: string
     listeningCard?: ReactNode
@@ -41,7 +43,7 @@ type PassageRecorderProps = {
 }
 
 export default function PassageRecorder({
-    passage, status, uploadsEnabled, hasFeedback, cue, listeningCard, selectAudio,
+    passage, status, guestTrial, uploadsEnabled, hasFeedback, cue, listeningCard, selectAudio,
     onTakeStart, onTakeCaptured, onStatusChange, onWordScores, children,
 }: PassageRecorderProps) {
     const count = useContext(PracticeActivity)
@@ -50,6 +52,9 @@ export default function PassageRecorder({
     const assessmentRef = useRef<AbortController | null>(null)
     const againRef = useRef<HTMLButtonElement>(null)
     const { remaining, afterCheck } = useCheckAllowance(uploadsEnabled)
+    const guest = useGuestTrial(guestTrial)
+    const maxSeconds = guestTrial ? guestSeconds : maxRecordingSeconds
+    const canCheck = uploadsEnabled || (guestTrial && guest.status === "available")
     const [retake, setRetake] = useState<RetakeOrigin | null>(null)
     const [recording, setRecording] = useState<Recording | null>(null)
     const [microphoneStream, setMicrophoneStream] = useState<MediaStream | null>(null)
@@ -59,7 +64,7 @@ export default function PassageRecorder({
     const showReview = recording && status !== "analysing" && status !== "recording"
     const action = recording?.action
     const outOfChecks = action === "check" && remaining === 0
-    const preview = !!showReview && uploadsEnabled && !!action && !outOfChecks
+    const preview = !!showReview && canCheck && !!action && !outOfChecks
     const playback = showReview && (
         <RecordingPlayback key={recording.url} audioBlob={recording.audio} audioUrl={recording.url}
             compact={preview} disabled={status !== "idle"} selectAudio={selectAudio}>
@@ -108,19 +113,19 @@ export default function PassageRecorder({
                 // Only a completed take replaces the last recording and its feedback.
                 onTakeCaptured(timedOut)
                 if (!timedOut) void count?.(completedTake(!!recording && !recording.checked, !!recording && !!cue))
-                const tooLarge = audio.size > maxUploadBytes
-                const eligible = uploadsEnabled && !timedOut && !tooLarge
+                const tooLarge = audio.size > (guestTrial ? guestBytes : maxUploadBytes)
+                const eligible = (uploadsEnabled || guestTrial) && !timedOut && !tooLarge
                 setRecording({
                     audio, url: URL.createObjectURL(audio), takeId: crypto.randomUUID(),
                     action: eligible ? "check" : undefined, checked: false, token: pendingToken,
                 })
                 setNotice(timedOut
-                    ? `Recording stopped at ${maxRecordingSeconds} seconds. This take stayed in your browser.`
-                    : uploadsEnabled && tooLarge ? "This recording is over 5 MiB. Record a shorter take to check it." : "")
+                    ? `Recording stopped at ${maxSeconds} seconds. This take stayed in your browser.`
+                    : (uploadsEnabled || guestTrial) && tooLarge ? `This recording is over ${guestTrial ? 2 : 5} MiB. Record a shorter take to check it.` : "")
                 setRetake(null)
                 onStatusChange("idle")
-            })
-            if (uploadsEnabled) pendingToken = prefetchToken(capture.signal)
+            }, maxSeconds)
+            if (canCheck) pendingToken = prefetchToken(capture.signal)
             void count?.(recording ? "retake" : "record", pendingToken)
             // Measure only after permission succeeds, before removing playback and feedback.
             const button = againRef.current?.getBoundingClientRect()
@@ -185,6 +190,16 @@ export default function PassageRecorder({
             const transition = window.matchMedia("(prefers-reduced-motion: reduce)").matches
                 ? undefined
                 : new Promise(resolve => window.setTimeout(resolve, 300))
+            if (guestTrial) {
+                const result = await checkSample(audio, controller.signal, token).finally(() => transition)
+                if (controller.signal.aborted) return
+                guest.setStatus(result.status)
+                onWordScores(result.assessment?.words ?? [], audio)
+                setRecording({ ...recording, checked: result.status === "used", token: undefined,
+                    action: result.status === "busy" ? "check" : undefined })
+                setNotice(result.status === "busy" ? "" : result.message)
+                return
+            }
             const result = await requestAssessment(audio, passage, controller.signal, { action, takeId, token })
                 .finally(() => transition)
             if (controller.signal.aborted) return
@@ -198,6 +213,12 @@ export default function PassageRecorder({
             setNotice(result.exhausted ? "" : result.message)
         } catch {
             if (!controller.signal.aborted) {
+                if (guestTrial) {
+                    guest.refresh()
+                    setRecording({ ...recording, token: undefined })
+                    setNotice("We couldn’t confirm your check. Your audio won’t be resent automatically.")
+                    return
+                }
                 afterCheck(false)
                 setRecording({ ...recording, token: undefined })
                 setNotice("We couldn’t send this take. No new check used. Please try again.")
@@ -240,12 +261,13 @@ export default function PassageRecorder({
                 <>
                     <RecorderControl retake={retake} cue={cue} listeningCard={listeningCard} status={status} stream={microphoneStream}
                         onStart={handleStartRecording} onStop={() => recorderRef.current?.stop()}
-                        onCancel={handleCancelRecording} uploadsEnabled={uploadsEnabled}
+                        onCancel={handleCancelRecording} uploadsEnabled={canCheck} maxSeconds={maxSeconds}
                         preview={preview ? playback : null} action={action} onCheck={analyseRecording}>
                         {preview && (
                             <div className="preview-actions">
                                 <div className="check-cost" id="check-cost">
-                                    {action === "recover" ? "Won’t resend audio or use a check"
+                                    {guestTrial ? "Free check · Audio and text go to Azure Speech"
+                                        : action === "recover" ? "Won’t resend audio or use a check"
                                         : action === "retry" ? "Resends audio · No extra check"
                                         : remaining === null ? "Admin · No daily limit" : "Uses 1 check"}
                                     {action === "check" && typeof remaining === "number" && ` · ${remaining} left today`}
@@ -257,7 +279,19 @@ export default function PassageRecorder({
                     {!showReview && (status === "idle" || status === "starting") && (
                         <div className="recorder-navigation" aria-hidden={status !== "idle"} inert={status !== "idle"}>
                             {children}
-                            {uploadsEnabled ? (
+                            {guestTrial ? (
+                                <div className="assessment-note">
+                                    <p>Stop within {guestSeconds} seconds. Only <strong>Check pronunciation</strong> sends
+                                        your audio and the sample to Microsoft Azure Speech.</p>
+                                    <details className="recording-privacy">
+                                        <summary>How the free check works</summary>
+                                        <p>Record and replay locally as often as you like. Once sent for assessment, the
+                                            check is used even if no speech is detected or the service fails.</p>
+                                        <p>We delete temporary audio after processing. A one-year cookie and a server record
+                                            of its random ID, time and outcome limit repeat checks. Admins see totals only.</p>
+                                    </details>
+                                </div>
+                            ) : uploadsEnabled ? (
                                 <div className="assessment-note">
                                     <p>Your take stays in this browser until you select <strong>Check pronunciation</strong>. Up to {maxRecordingSeconds} seconds and 5 MiB.</p>
                                     <details className="recording-privacy">
@@ -283,6 +317,17 @@ export default function PassageRecorder({
                         </div>
                     )}
                 </>
+            )}
+            {guestTrial && !hasFeedback && status === "idle" && !preview && (
+                <div className="assessment-note" role="status">
+                    {(!notice || guest.status === "loading") && guest.message}
+                    {(guest.status === "busy" || guest.status === "offline") && (
+                        <button className="retry-feedback" type="button" onClick={() => {
+                            setNotice("")
+                            guest.refresh()
+                        }}>Check availability</button>
+                    )}
+                </div>
             )}
             {!hasFeedback && (
                 <div className="assessment-status" role="status" aria-atomic="true">

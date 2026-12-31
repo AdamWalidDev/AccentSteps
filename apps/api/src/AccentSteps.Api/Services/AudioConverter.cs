@@ -6,7 +6,6 @@ public sealed class AudioConverter
 {
 	public const int MaxDurationSeconds = 60;
 	private const int SampleRate = 16000;
-	private const int MaxSamples = SampleRate * MaxDurationSeconds;
 
 	private readonly string ffmpeg;
 
@@ -17,7 +16,8 @@ public sealed class AudioConverter
 		ffmpeg = configuration["FFmpeg:Path"] ?? (File.Exists(localPath) ? localPath : executable);
 	}
 
-	public async Task ConvertToWavAsync(string inputPath, string wavPath, CancellationToken cancellationToken)
+	public async Task ConvertToWavAsync(string inputPath, string wavPath, CancellationToken cancellationToken,
+		int maxSeconds = MaxDurationSeconds)
 	{
 		// Select the decoder from the server-generated filename, never the uploaded filename.
 		var format = Path.GetExtension(inputPath) switch
@@ -40,7 +40,7 @@ public sealed class AudioConverter
 				"-protocol_whitelist", "file", "-f", format, "-i", inputPath,
 				"-map", "0:a:0", "-map_metadata", "-1", "-ac", "1",
 				// Decode one extra sample to distinguish an overlong take from an exact fit.
-				"-af", $"aresample={SampleRate},atrim=end_sample={MaxSamples + 1}",
+				"-af", $"aresample={SampleRate},atrim=end_sample={SampleRate * maxSeconds + 1}",
 				"-c:a", "pcm_s16le", "-f", "wav", wavPath
 			}
 		};
@@ -70,7 +70,7 @@ public sealed class AudioConverter
 		}
 	}
 
-	public static bool ExceedsDurationLimit(string wavPath)
+	public static bool ExceedsDurationLimit(string wavPath, int maxSeconds = MaxDurationSeconds)
 	{
 		// Read the mono PCM data chunk written by FFmpeg. WAV header lengths vary.
 		using var file = File.OpenRead(wavPath);
@@ -81,7 +81,7 @@ public sealed class AudioConverter
 			var chunk = reader.ReadBytes(4);
 			var length = reader.ReadUInt32();
 			if (chunk.AsSpan().SequenceEqual("data"u8))
-				return length > MaxSamples * sizeof(short);
+				return length > SampleRate * maxSeconds * sizeof(short);
 			file.Position += length + (length & 1);
 		}
 		throw new InvalidDataException("Missing PCM audio data.");

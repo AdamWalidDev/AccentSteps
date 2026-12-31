@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 
 if (args is ["prepare-admin-recovery"])
 {
@@ -40,6 +41,24 @@ builder.Services.AddScoped<FeedbackLimitService>();
 builder.Services.AddScoped<RecordingLimitService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<RecordingCheckService>();
+builder.Services.AddScoped<GuestTrialService>();
+builder.Services.AddRateLimiter(options =>
+{
+	options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+	options.AddFixedWindowLimiter("guest-usage", limiter =>
+	{
+		limiter.PermitLimit = 120;
+		limiter.Window = TimeSpan.FromMinutes(1);
+		limiter.QueueLimit = 0;
+	});
+	// Bound uploads and decoding even when all clients share the Render proxy.
+	options.AddFixedWindowLimiter("guest-uploads", limiter =>
+	{
+		limiter.PermitLimit = 20;
+		limiter.Window = TimeSpan.FromMinutes(1);
+		limiter.QueueLimit = 0;
+	});
+});
 
 var initializeBeta = builder.Configuration.GetValue<bool>("Beta:Initialize");
 if (initializeBeta && (!builder.Environment.IsProduction() || !builder.Configuration.GetValue<bool>("RENDER")))
@@ -215,6 +234,7 @@ if (initializeBeta)
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
@@ -231,6 +251,7 @@ app.MapGet("/antiforgery-token", (IAntiforgery antiforgery, HttpContext context)
 app.MapAuthEndpoints();
 app.MapAdminEndpoints();
 app.MapRecordingsEndpoints();
+app.MapGuestTrialEndpoints();
 app.MapFeedbackEndpoints();
 app.MapPracticeActivityEndpoints();
 

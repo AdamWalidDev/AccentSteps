@@ -148,3 +148,19 @@ export function listeningCue(word: string, original: WordScore, phoneme = weakes
 	}
 	return `Listen to the vowel in “${word}”. Compare its length in each take.`
 }
+
+// Short local guidance for the guest sample, with no paid coaching call.
+export function sampleTip(word: string, score: WordScore, sound = weakestSound(score)) {
+	switch (sound) {
+		case "r":
+		case "ɹ": return "Lift your tongue slightly without touching the roof of your mouth. Try the word slowly."
+		case "ð": return "Let the tip of your tongue peek between your teeth and hum gently as you blow air out."
+		case "w": return "Round your lips, then open them as you move into the vowel."
+		case "ʃ": return "Round your lips slightly and let the air flow out in a soft “sh”."
+		case "f": return "Touch your top teeth lightly to your lower lip and let the air flow through."
+		case "eɪ": return "Say “ay” slowly. Feel your jaw close a little as the vowel glides."
+		default: return soundName(sound)
+			? listeningCue(word, score, sound)
+			: exampleCue(word)
+	}
+}

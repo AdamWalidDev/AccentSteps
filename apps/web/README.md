@@ -93,6 +93,7 @@ Set `CHROMIUM_PATH` to an installed Chromium executable if needed.
 
 Pocket Coach is the entry screen for signed-out visitors when authentication
 is configured (development or `VITE_ENABLE_UPLOAD=true`). Local-only builds
-continue directly to the lessons. Browser guest mode never enables paid
-assessment or coaching, including if session restoration finishes after the
-visitor chooses Browse lessons.
+continue directly to the lessons. **Browse lessons** starts local practice,
+even if account restoration finishes later. **Try a free pronunciation check**
+or `/?try=1` opens the sample without waiting for session restoration. Only
+the sample allows a guest upload. See [guest limits](../api/README.md#public-sample-and-azure-budget).

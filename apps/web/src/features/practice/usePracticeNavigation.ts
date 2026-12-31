@@ -13,9 +13,11 @@ function newVisit(practice?: Practice, overlay?: Visit): Visit {
     return { key, practice, menu: !!overlay, pageKey: overlay?.pageKey ?? key }
 }
 
-export function usePracticeNavigation() {
-    const [visit, setVisit] = useState(() => newVisit())
-    const entries = useRef([{ visit, scrollY: 0 }])
+export function usePracticeNavigation(initialPassage?: number) {
+    const [root] = useState(() => newVisit())
+    const [visit, setVisit] = useState(() => initialPassage ? newVisit({ id: initialPassage }) : root)
+    const entries = useRef(visit === root ? [{ visit, scrollY: 0 }]
+        : [{ visit: root, scrollY: 0 }, { visit, scrollY: 0 }])
     const wide = useDesktopLayout()
     const [status, setStatus] = useState<RecorderStatus>("idle")
     const [discardTo, setDiscardTo] = useState<Visit>()
@@ -123,7 +125,12 @@ export function usePracticeNavigation() {
     useLayoutEffect(() => {
         const previous = history.scrollRestoration
         history.scrollRestoration = "manual"
-        history.replaceState({ accentSteps: entries.current[0].visit.key }, "")
+        // A shared sample opens directly, with Lessons one step behind it.
+        const [home, sample] = entries.current
+        if (history.state?.accentSteps !== sample?.visit.key || !sample) {
+            history.replaceState({ accentSteps: home.visit.key }, "")
+            if (sample) history.pushState({ accentSteps: sample.visit.key }, "")
+        }
         const pop = (event: PopStateEvent) => onPop(event)
         window.addEventListener("popstate", pop)
         return () => {
