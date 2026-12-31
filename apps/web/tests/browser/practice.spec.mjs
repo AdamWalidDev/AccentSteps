@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { passages } from "../../src/features/practice/passage.ts";
 
 test.use({hasTouch: true});
 
@@ -96,38 +97,49 @@ test("desktop content grows with the window and stays centred at 1440px", async 
     expect(await page.locator(".passages").boundingBox()).toMatchObject({x: 560, width: 1440});
 });
 
-test("the desktop lesson grid fits a laptop and keeps the selected level on return", async ({page}) => {
+test("the six lessons form two desktop rows and a level filter shows a matching pair", async ({page}) => {
     await page.setViewportSize({width: 1366, height: 768});
     await page.route("**/auth/me", route => route.fulfill({json: beta}));
     await page.goto("/");
     const cards = page.getByRole("article");
-    await expect(cards).toHaveCount(3);
+    await expect(cards).toHaveCount(6);
     await expect(cards.first()).toContainText("Featured");
+    await expect(cards.getByRole("heading")).toHaveText([
+        "A rainy day", "The mountain hike", "The city at night",
+        "Ordering coffee", "Making an appointment", "Giving a work update",
+    ]);
     await page.locator(".lesson-card-image").evaluateAll(images => Promise.all(images.map(image => image.decode())));
     const first = await cards.first().boundingBox();
-    for (const [index, title] of ["A rainy day", "The mountain hike", "The city at night"].entries()) {
-        const box = await cards.nth(index).boundingBox();
-        expect(box.y).toBe(first.y);
-        expect(box.width).toBeCloseTo(first.width, 1);
-        expect(box.x).toBeGreaterThanOrEqual(first.x + index * first.width);
-        await expect(button(page, `Practise passage: ${title}`)).toBeInViewport({ratio: 1});
+    const secondRow = await cards.nth(3).boundingBox();
+    expect(secondRow.y).toBeGreaterThanOrEqual(first.y + first.height);
+    for (let column = 0; column < 3; column++) {
+        const top = await cards.nth(column).boundingBox();
+        const bottom = await cards.nth(column + 3).boundingBox();
+        expect(top.y).toBe(first.y);
+        expect(top.width).toBeCloseTo(first.width, 1);
+        expect(top.x).toBeGreaterThanOrEqual(first.x + column * first.width);
+        expect(bottom).toMatchObject({x: top.x, width: top.width, y: secondRow.y});
     }
     await page.setViewportSize({width: 1280, height: 640});
-    for (const action of await cards.getByRole("button").all()) {
-        await expect(action).toBeInViewport({ratio: 1});
+    for (let column = 0; column < 3; column++) {
+        await expect(cards.nth(column).getByRole("button")).toBeInViewport({ratio: 1});
     }
 
     await button(page, "Advanced").click();
-    await expect(cards).toHaveCount(1);
-    await expect(cards).toContainText("21 words");
-    expect((await cards.boundingBox()).width).toBe((await page.locator(".passages").boundingBox()).width);
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toContainText("21 words");
+    await expect(cards.last()).toContainText("29 words");
     await button(page, "Practise passage: The city at night").click();
+    await expect(page.getByRole("heading", {name: "The city at night"})).toBeVisible();
+    await page.locator(".next-passage").click();
+    await expect(page.getByRole("heading", {name: "Giving a work update"})).toBeVisible();
+    await page.locator(".next-passage").click();
     await expect(page.getByRole("heading", {name: "The city at night"})).toBeVisible();
     await button(page, "Back to lessons").click();
     await expect(button(page, "Advanced")).toHaveAttribute("aria-pressed", "true");
-    await expect(cards).toHaveCount(1);
+    await expect(cards).toHaveCount(2);
     await button(page, "All levels").click();
-    await expect(cards).toHaveCount(3);
+    await expect(cards).toHaveCount(6);
 });
 
 test("lessons switch between the compact list and the desktop grid at 800px", async ({page}) => {
@@ -136,16 +148,60 @@ test("lessons switch between the compact list and the desktop grid at 800px", as
     await page.goto("/");
     const more = page.getByRole("region", {name: "More lessons"});
     await expect(page.getByRole("heading", {name: "Featured lesson"})).toBeVisible();
-    await expect(more.getByRole("button")).toHaveCount(2);
+    await expect(more.getByRole("button")).toHaveCount(5);
     await page.setViewportSize({width: 800, height: 844});
     await expect(more).toBeHidden();
-    await expect(page.getByRole("article")).toHaveCount(3);
+    await expect(page.getByRole("article")).toHaveCount(6);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(800);
     await page.setViewportSize({width: 390, height: 844});
     await expect(page.getByRole("article")).toHaveCount(1);
-    await expect(more.getByRole("button")).toHaveCount(2);
-    await button(page, "Practise passage: The mountain hike").click();
+    await expect(more.getByRole("button")).toHaveCount(5);
+    await button(page, "Beginner").tap();
+    await expect(more.getByRole("button")).toHaveCount(1);
+    await button(page, "Practise passage: Ordering coffee").tap();
+    await expect(page.getByRole("heading", {name: "Ordering coffee"})).toBeVisible();
+    await page.locator(".next-passage").tap();
+    await expect(page.getByRole("heading", {name: "A rainy day"})).toBeVisible();
+    await page.locator(".next-passage").tap();
+    await expect(page.getByRole("heading", {name: "Ordering coffee"})).toBeVisible();
+});
+
+test("all levels cycles through every lesson with a playable example covering its final word", async ({page}) => {
+    await practice(page, {guest: true});
+    for (const {title, audio, exampleWords} of passages) {
+        await expect(page.getByRole("heading", {name: title})).toBeVisible();
+        const player = page.locator(".example-controls audio");
+        await expect(player).toHaveAttribute("src", audio);
+        await button(page, "Listen to example").click();
+        await expect.poll(() => player.evaluate(element => element.currentTime)).toBeGreaterThan(0);
+        const duration = await player.evaluate(element => element.duration);
+        expect(duration * 1000).toBeGreaterThanOrEqual(exampleWords.at(-1)[2]);
+        await page.locator(".next-passage").click();
+    }
+    await expect(page.getByRole("heading", {name: passages[0].title})).toBeVisible();
+});
+
+test("a new lesson pairs the right example phrase and clears it on a level-matched switch", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const appointment = score => ["around", "three", "thirty"].map((word, i) => ({
+        word, startMs: 120 * i, durationMs: 110, accuracy: i === 1 ? score : 92,
+        phonemes: [{phoneme: "θ", accuracy: 61}],
+    }));
+    const calls = await practice(page, {lesson: "The mountain hike", takes: [appointment(60), appointment(90)]});
+    await button(page, "Back to lessons").click();
+    await button(page, "Intermediate").click();
+    await button(page, "Practise passage: Making an appointment").click();
+    await submitTake(page);
+    const example = page.locator(".word-player audio").last();
+    await expect.poll(() => example.evaluate(a => a.duration)).toBeCloseTo(0.355, 2);
+    await submitTake(page, "Record again");
+    await expect(page.locator(".comparison-phrase")).toHaveText("around three thirty");
+    await expect.poll(() => example.evaluate(a => a.duration)).toBeCloseTo(1.44, 2);
+    await expect(button(page, "Play both")).toBeEnabled();
+    await page.locator(".next-passage").click();
     await expect(page.getByRole("heading", {name: "The mountain hike"})).toBeVisible();
+    await expect(page.locator("#coach-feedback")).toHaveCount(0);
+    expect(calls).toEqual(["recording", "tip", "recording"]);
 });
 
 test("desktop keeps the passage in place as the recording panel becomes feedback", async ({page}) => {

@@ -9,7 +9,7 @@ import { nextPracticeWord, reviewTake, reviewThreshold, splitPassage, type Asses
 import { comparisonClips } from "./comparisonClips"
 import { listeningCue } from "./listeningCue"
 import { practicePrompt, tipText, weakestSound } from "./coachingSound"
-import { passages } from "./passage"
+import { nextPassageIndex, passages, type Passage } from "./passage"
 import { useDesktopLayout } from "./useDesktopLayout"
 import PassageRecorder, { type RecorderStatus, type WordScore } from "./PassageRecorder"
 import "./DesktopPractice.css"
@@ -18,6 +18,7 @@ type PracticePageProps = {
 	account?: AccountAction
 	uploadsEnabled: boolean
 	initialPassageId: number
+	selectedDifficulty: Passage["difficulty"] | null
 	onBack: () => void
 }
 
@@ -30,7 +31,7 @@ type FeedbackResult =
 
 type WordFeedback = FeedbackResult & { source: WordScore }
 
-export default function PracticePage({ account, initialPassageId, onBack, uploadsEnabled }: PracticePageProps) {
+export default function PracticePage({ account, initialPassageId, onBack, selectedDifficulty, uploadsEnabled }: PracticePageProps) {
 	const [status, setStatus] = useState<RecorderStatus>("idle")
 	const [slowExamples, setSlowExamples] = useState(false)
 	const activeAudio = useRef<HTMLAudioElement | null>(null)
@@ -311,7 +312,7 @@ export default function PracticePage({ account, initialPassageId, onBack, upload
 					<button
 						className="next-passage"
 						disabled={status !== "idle"}
-						onClick={() => changePassage((passageIndex + 1) % passages.length)}
+						onClick={() => changePassage(nextPassageIndex(passageIndex, selectedDifficulty))}
 					>
 						Next passage <span aria-hidden="true">→</span>
 					</button>

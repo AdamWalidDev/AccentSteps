@@ -173,6 +173,7 @@ export default function App() {
 				<PracticePage
 					key={selectedPassageId}
 					initialPassageId={selectedPassageId}
+					selectedDifficulty={selectedDifficulty}
 					account={account}
 					uploadsEnabled={uploadsEnabled}
 					onBack={() => setSelectedPassageId(null)}

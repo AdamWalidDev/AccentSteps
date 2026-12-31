@@ -165,7 +165,9 @@ function LessonMeta({ passage, wide = false }: { passage: Passage; wide?: boolea
 
 function excerpt(text: string) {
   const start = text.split(/\s+/).slice(0, 14).join(" ");
-  return start === text || /[.!?]$/.test(start) ? start : `${start}…`;
+  // Prefer a complete sentence over a preview ending in a few words of the next one.
+  const complete = start.match(/^.*[.!?](?=\s|$)/)?.[0];
+  return complete ?? (start === text ? start : `${start}…`);
 }
 
 type LessonCardProps = {

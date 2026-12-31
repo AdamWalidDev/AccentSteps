@@ -40,6 +40,13 @@
         transform: translateY(-50%);
     }
 
+    /* Keep the presenter's face and the chart in the shallow desktop banner. */
+    .lesson-banner[data-image="work_update.jpg"] .lesson-picture {
+        top: 0;
+        transform: translateY(-9%);
+        width: min(81%, 5 * var(--scene-height));
+    }
+
     /* The passage stays in the same track when playback joins it on review. */
     .practice-pair { display: contents; }
 
