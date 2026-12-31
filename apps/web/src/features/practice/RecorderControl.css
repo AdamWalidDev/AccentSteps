@@ -156,7 +156,13 @@
     filter: saturate(.35);
 }
 
-.record-pill:active:enabled::before {
+/* Only tint the fill. Keep the hit area and label stationary. */
+.record-pill[data-pressed]::before,
+.recorder-control:is([data-state="starting"], [data-state="recording"]) .record-pill:disabled::before {
+    filter: brightness(.84);
+}
+
+.recorder-control[data-state="preview"] .record-pill:active:enabled::before {
     filter: brightness(.92);
 }
 
@@ -310,12 +316,12 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .recorder-control:is([data-state="recording"], [data-state="analysing"]) .record-pill::before {
+    .recorder-control[data-state="analysing"] .record-pill::before {
         transition: width 180ms var(--ease);
     }
 
-    .recorder-control:not([data-retake])[data-state="recording"] .record-pill::before {
-        animation: mic-press 230ms var(--ease);
+    .recorder-control[data-state="recording"] .record-pill:enabled:not([data-pressed])::before {
+        transition: filter 100ms ease;
     }
 
     .recorder-navigation { transition: opacity 150ms ease; }
@@ -328,11 +334,11 @@
     }
 
     .recorder-control[data-state="recording"] .recording-timer {
-        animation: control-in 160ms ease 60ms backwards;
+        animation: control-in 120ms ease backwards;
     }
 
     .recorder-control[data-state="recording"] .pill-start {
-        animation: mic-centre 165ms var(--ease);
+        animation: mic-centre 120ms var(--ease);
     }
 
     .recorder-control[data-state="recording"] .pill-start span {
@@ -340,20 +346,15 @@
     }
 
     .recorder-control[data-state="recording"] .pill-recording {
-        transition: opacity 90ms ease 35ms;
+        transition: opacity 80ms ease-out;
     }
 
     .recorder-control[data-state="recording"] .live-waveform {
-        transition: transform 170ms var(--ease) 35ms;
-    }
-
-    .recorder-control[data-state="recording"] .pill-stop {
-        animation: control-in 90ms ease 35ms backwards;
+        transition: transform 145ms ease-out;
     }
 
     .recorder-control[data-retake][data-state="recording"] .pill-stop {
-        animation-duration: 160ms;
-        animation-delay: 0ms;
+        animation: control-in 160ms ease backwards;
     }
 
     .recorder-control[data-retake][data-state="recording"] .recording-timer {
@@ -368,7 +369,7 @@
         transition: opacity 90ms ease;
     }
 
-    .recorder-control[data-state="preview"] .pill-check,
+    .recorder-control[data-state="preview"] .pill-check { animation: control-in 90ms ease-out backwards; }
     .preview-actions { animation: control-in 135ms ease 30ms backwards; }
     .preview-title { animation: control-in 180ms ease 55ms backwards; }
     .preview-player .play-pause { animation: control-in 125ms ease 50ms backwards; }
@@ -388,11 +389,6 @@
 
 @keyframes recording-pulse {
     to { opacity: .4; }
-}
-
-@keyframes mic-press {
-    0%, 100% { max-width: 100%; }
-    47% { max-width: 86%; }
 }
 
 @keyframes mic-centre {
