@@ -102,8 +102,11 @@ Place the difficulty filters below **Choose your lesson**. Feature the first
 matching passage on a peach card with an illustration, difficulty level, word
 count, short preview and an orange **Practise passage** button.
 
-On mobile, stack the featured passage above the compact **More lessons**
-list and keep navigation at the bottom.
+On mobile, use the same illustrated card on the first visit and after
+practice. Fade the image into peach behind the title and serif excerpt,
+keeping the focal point on the right. Keep **Practise passage** inside the
+card and stack the compact **More lessons** list below it. Place account
+details after the list so the lesson stays in view on small screens.
 
 From 800px wide, show three illustrated cards per row with navigation across
 the top. Keep the practice buttons aligned and the grid centred up to 1440px.
