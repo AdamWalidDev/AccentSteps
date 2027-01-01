@@ -147,6 +147,136 @@ namespace AccentSteps.Api.Migrations
                     b.ToTable("RecordingChecks");
                 });
 
+            modelBuilder.Entity("AccentSteps.Api.Data.SoundAssessment", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("TakeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("WordId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phoneme")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Passed")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("UserId", "TakeId", "WordId", "Phoneme");
+
+                    b.HasIndex("UserId", "Phoneme");
+
+                    b.ToTable("SoundAssessments");
+                });
+
+            modelBuilder.Entity("AccentSteps.Api.Data.SoundProgress", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TargetLocale")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phoneme")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly?>("LastAdvancedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("LastAssessedOn")
+                        .IsConcurrencyToken()
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("LastMissedOn")
+                        .HasColumnType("date");
+
+                    b.Property<int>("MissedDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("NextReviewDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("ReviewStage")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "TargetLocale", "Phoneme");
+
+                    b.HasIndex("UserId", "TargetLocale", "NextReviewDate");
+
+                    b.ToTable("SoundProgress", t =>
+                        {
+                            t.HasCheckConstraint("CK_SoundProgress_MissedDays", "(\"MissedDays\" > 0 AND \"LastMissedOn\" <= \"LastAssessedOn\")");
+
+                            t.HasCheckConstraint("CK_SoundProgress_ReviewSchedule", "(\"ReviewStage\" BETWEEN 0 AND 3 AND \"NextReviewDate\" IS NOT NULL AND \"NextReviewDate\" > \"LastAssessedOn\") OR (\"ReviewStage\" = 4 AND \"NextReviewDate\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("AccentSteps.Api.Data.WordAssessment", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("TakeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("WordId")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("AssessedOn")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("Passed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("TargetLocale")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("UserId", "TakeId", "WordId");
+
+                    b.HasIndex("UserId", "TargetLocale", "WordId", "AssessedOn");
+
+                    b.ToTable("WordAssessments");
+                });
+
+            modelBuilder.Entity("AccentSteps.Api.Data.WordProgress", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TargetLocale")
+                        .HasColumnType("text");
+
+                    b.Property<string>("WordId")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly?>("LastAdvancedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("LastAssessedOn")
+                        .IsConcurrencyToken()
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("NextReviewDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("ReviewStage")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "TargetLocale", "WordId");
+
+                    b.HasIndex("UserId", "TargetLocale", "NextReviewDate");
+
+                    b.ToTable("WordProgress", t =>
+                        {
+                            t.HasCheckConstraint("CK_WordProgress_ReviewSchedule", "(\"ReviewStage\" BETWEEN 0 AND 3 AND \"NextReviewDate\" IS NOT NULL AND \"NextReviewDate\" > \"LastAssessedOn\") OR (\"ReviewStage\" = 4 AND \"NextReviewDate\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
                 {
                     b.Property<int>("Id")
@@ -384,6 +514,50 @@ namespace AccentSteps.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("AccentSteps.Api.Data.SoundAssessment", b =>
+                {
+                    b.HasOne("AccentSteps.Api.Data.WordAssessment", "WordAssessment")
+                        .WithMany("Sounds")
+                        .HasForeignKey("UserId", "TakeId", "WordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("WordAssessment");
+                });
+
+            modelBuilder.Entity("AccentSteps.Api.Data.SoundProgress", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("AccentSteps.Api.Data.WordAssessment", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("AccentSteps.Api.Data.WordProgress", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -433,6 +607,11 @@ namespace AccentSteps.Api.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AccentSteps.Api.Data.WordAssessment", b =>
+                {
+                    b.Navigation("Sounds");
                 });
 #pragma warning restore 612, 618
         }

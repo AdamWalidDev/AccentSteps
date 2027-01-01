@@ -155,8 +155,8 @@ of the invitation.
 ## What happens on upload
 
 1. When uploads are enabled, **Check pronunciation** sends the completed take,
-   passage and browser-generated `takeId` to `POST /recordings`. Discarded
-   takes stay off the server.
+   passage, browser-generated `takeId` and local UTC offset in minutes
+   to `POST /recordings`. Discarded takes stay off the server.
 2. The API temporarily stores the original audio and a 16 kHz, mono, 16-bit PCM
    WAV in `Recordings/<recordingId>/`. The passage stays in memory.
 3. If configured, the API sends the WAV and passage to Azure Speech for
@@ -208,7 +208,7 @@ Azure and never uploads audio. Responses are marked private and no-store.
 | --- | --- |
 | 200 | Show the completed result, including any no-speech or provider failure message. |
 | 202 | Still processing. The learner can check the result again. |
-| 404 | No receipt for this account. The learner can submit the same ID explicitly. |
+| 404 | No receipt or word history for this account and take. The learner can submit the same ID explicitly. |
 | 410 | The result is no longer available. Keep local playback and retakes available. |
 
 A duplicate POST with the same ID returns the pending or completed result.
@@ -275,6 +275,67 @@ clip timings. There is no event log or browser identifier. A successful
 write removes rows older than the window, and deleting an account removes
 its counters. `GET /admin/practice-activity` returns only group totals,
 even if expired rows still await cleanup.
+
+## Word and sound review schedules
+
+Apply `AddWordProgress`, `AddWordAssessments` and `AddSoundProgress` in order
+before starting the updated API. A completed signed-in pronunciation check
+writes one pass or miss per eligible catalog word and take. Local practice,
+guest checks, coaching requests and result recovery do not write history.
+Existing word history stays intact. Only new checks with phoneme scores
+can add sound history.
+
+Use the speech recognizer’s target locale (currently `en-US`) and the learner’s
+local day at submission. The browser sends `utcOffsetMinutes` east of UTC
+(−720 to +840). Older clients default to UTC. A provider retry keeps the
+original day. Usage limits still follow UTC.
+
+Match timed, scored words to both the submitted passage and the catalog
+in `WordAssessmentService`. Keep this vocabulary in sync with `passage.ts`.
+As in the practice screen, 80 or above passes. Skip invalid scores, missing
+timings, insertions, omissions and conflicting results for a repeated word.
+Word history stores the account, take ID, locale, catalog word ID, local
+date and outcome. It contains no numeric scores, audio or transcript.
+Deleting an account removes its history and schedules.
+
+The first miss starts a schedule for tomorrow. A successful due review
+advances to 3, 7 and 14 days, then retires the word. A later miss brings
+it back tomorrow. Early retries cannot advance the schedule. A first pass
+goes into history without starting a schedule.
+
+History and schedules commit together. Once history exists for a take, its
+ID cannot spend another check even after the 24-hour receipt expires.
+If saving fails, the API logs a warning and returns the completed speech
+result without offering another paid attempt.
+
+### How sound evidence affects practice
+
+Each `SoundAssessment` belongs to a `WordAssessment` and records a target
+IPA sound and a pass or miss. The sound score must reach 80 to pass,
+independently of the word score. A low score cannot tell us which other
+sound the learner produced. Missing, invalid or unsupported phonemes leave
+the word result usable. Keep `PracticeSounds` aligned with the American
+English sounds in `coachingSound.ts`.
+
+For each word, keep one result per sound. Skip the sound if repetitions
+disagree. If different words in the same take disagree about a sound,
+keep their individual results and leave its schedule unchanged.
+
+`SoundProgress` follows the word review intervals independently for each
+account, target locale and sound. Two misses on /θ/ in **three** and
+**thirty** in one take keep both word examples and schedule one review.
+`MissedDays` counts distinct local days with a miss in the current review
+cycle. Only treat a difficulty as recurring after at least two such days.
+After retirement, the next miss starts a new cycle at one.
+
+### Checking the schedules
+
+Run the schedule and database checks with the same prerequisites and
+Release build as the tests below.
+
+```sh
+node --test apps/api/tests/wordProgress.test.mjs
+```
 
 ## Offline upload, feedback and analytics tests
 

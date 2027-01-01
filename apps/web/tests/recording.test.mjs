@@ -76,6 +76,7 @@ test("assessment sends the completed take and passage once with the antiforgery 
     assert.equal(upload[1].signal, signal)
     assert.equal(upload[1].headers.RequestVerificationToken, "test-token")
     assert.equal(upload[1].body.get("takeId"), check.takeId)
+    assert.equal(upload[1].body.get("utcOffsetMinutes"), String(-new Date().getTimezoneOffset()))
     assert.equal(upload[1].body.has("retry"), false)
     assert.equal(upload[1].body.get("passage"), "Rain falls.")
     assert.equal(await upload[1].body.get("audio").text(), "take")

@@ -118,6 +118,7 @@ export async function requestAssessment(
     body.append("audio", audio, "recording")
     body.append("passage", passage)
     body.append("takeId", check.takeId)
+    body.append("utcOffsetMinutes", String(-new Date().getTimezoneOffset()))
     if (check.action === "retry") body.append("retry", "true")
     try {
         const response = await fetch("/recordings", {

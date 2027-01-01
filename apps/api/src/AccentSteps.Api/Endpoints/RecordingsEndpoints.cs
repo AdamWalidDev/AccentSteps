@@ -42,7 +42,8 @@ public static class RecordingsEndpoints
 		.DisableCookieRedirect();
 
 		app.MapPost("/recordings", async (IFormFile? audio, [FromForm] string? passage,
-			[FromForm] Guid? takeId, [FromForm] bool? retry, HttpResponse response,
+			[FromForm] Guid? takeId, [FromForm] bool? retry, [FromForm] int? utcOffsetMinutes,
+			HttpResponse response,
 			AudioConverter converter,
 			SpeechRecognitionService speech,
 			ClaimsPrincipal user,
@@ -55,6 +56,9 @@ public static class RecordingsEndpoints
 			if (takeId == Guid.Empty || (retry == true && takeId is null))
 				return Results.BadRequest("Please provide a valid take ID.");
 
+			if (utcOffsetMinutes is < -720 or > 840)
+				return Results.BadRequest("Please provide a valid UTC offset.");
+
 			if (string.IsNullOrWhiteSpace(passage))
 			{
 				return Results.BadRequest("Please provide the passage text.");
@@ -65,7 +69,7 @@ public static class RecordingsEndpoints
 				MaxAudioBytes, AudioConverter.MaxDurationSeconds, cancellationToken,
 				(recordingId, wavPath, file) => checks.SubmitAsync(userId, user.IsInRole("Admin"),
 					takeId ?? Guid.NewGuid(), retry == true, recordingId, file, passage,
-					token => speech.AssessPassageAsync(wavPath, passage, token), cancellationToken));
+					token => speech.AssessPassageAsync(wavPath, passage, token), cancellationToken, utcOffsetMinutes ?? 0));
 		})
 		.WithMetadata(new RequestSizeLimitAttribute(MaxRequestBytes))
 		.RequireAuthorization("BetaAccess")
