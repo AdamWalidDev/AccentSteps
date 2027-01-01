@@ -6,7 +6,7 @@ import type { CheckAction } from "./recording"
 import type { RecorderStatus } from "./PassageRecorder"
 import "./RecorderControl.css"
 
-const stopTransitionMs = 345
+const checkGuardMs = 345
 
 type ControlProps = {
     retake: RetakeOrigin | null
@@ -140,7 +140,8 @@ export default function RecorderControl({
         // Ignore the rest of the Stop gesture. The timer only enables a new press.
         pressedCheck.current = false
         setSettling(true)
-        stopTimer.current = window.setTimeout(() => setSettling(false), stopTransitionMs)
+        window.clearTimeout(stopTimer.current)
+        stopTimer.current = window.setTimeout(() => setSettling(false), checkGuardMs)
         waveOrigin.current = pill.current?.querySelector(".live-waveform")?.getBoundingClientRect()
         onStop()
     }
@@ -159,7 +160,7 @@ export default function RecorderControl({
         const motion = wave.animate([
             { transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width}, ${from.height / to.height})`, color: "white" },
             { transform: "none", color: "#f34708" },
-        ], { duration: stopTransitionMs, easing: "cubic-bezier(.44, 0, .2, 1)" })
+        ], { duration: 180, easing: "cubic-bezier(.44, 0, .2, 1)" })
         return () => motion.cancel()
     }, [state])
 
@@ -172,7 +173,7 @@ export default function RecorderControl({
                         {preview || (recording ? <RecordingTimer cue={cue} maxSeconds={maxSeconds} /> : (
                             <>
                                 <strong role="status">
-                                    {analysing ? checking : starting ? "Starting microphone…" : "Ready when you are!"}
+                                    {analysing ? checking : starting ? "Speak when the timer starts" : "Ready when you are!"}
                                 </strong>
                                 {analysing || starting ? (
                                     <span className="coach-dots" aria-hidden="true"><i /><i /><i /></span>
@@ -189,7 +190,8 @@ export default function RecorderControl({
                     </div>
                 </div>
             )}
-            <button ref={pill} type="button" className="record-pill" disabled={starting || analysing || settling || (!!preview && preparingCheck)}
+            <button ref={pill} type="button" className="record-pill"
+                disabled={starting || status === "stopping" || analysing || (!!preview && (settling || preparingCheck))}
                 onPointerDown={event => {
                     // Show contact immediately, even when mobile :active is delayed.
                     if (event.button !== 0 || event.currentTarget.disabled) return
@@ -225,16 +227,17 @@ export default function RecorderControl({
                         </svg>
                         {checkLabel}
                     </span>
-                ) : !retake && (
+                ) : starting || recording ? (
+                    <span className="pill-recording" aria-hidden="true">
+                        <LiveWaveform stream={stream} fox={fox} />
+                        <span className="pill-stop">{starting ? "Starting…" : "Stop"}</span>
+                    </span>
+                ) : (
                     <span className="pill-start" aria-hidden="true">
                         <MicrophoneIcon />
-                        <span>{starting ? "Starting…" : "Start recording"}</span>
+                        <span>Start recording</span>
                     </span>
                 )}
-                <span className="pill-recording" aria-hidden="true">
-                    <LiveWaveform stream={stream} fox={fox} />
-                    <span className="pill-stop">Stop</span>
-                </span>
                 {analysing && (
                     <svg className="pill-spinner" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
                         <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" strokeWidth="3"

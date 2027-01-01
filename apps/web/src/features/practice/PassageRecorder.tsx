@@ -10,7 +10,7 @@ import { completedTake, PracticeActivity } from "./practiceActivity"
 import type { RetakeOrigin } from "./retake"
 import type { WordTiming } from "./wordAudio"
 
-export type RecorderStatus = "idle" | "starting" | "recording" | "analysing"
+export type RecorderStatus = "idle" | "starting" | "recording" | "stopping" | "analysing"
 export type WordScore = WordTiming & {
     word: string
     accuracy: number
@@ -61,14 +61,16 @@ export default function PassageRecorder({
     const [notice, setNotice] = useState("")
 
     const audioUrl = recording?.url
-    const showReview = recording && status !== "analysing" && status !== "recording"
-    const action = recording?.action
+    // Keep the previous take for cancellation or failure, never for a pending player.
+    const stopping = status === "stopping"
+    const take = status === "idle" || status === "starting" ? recording : null
+    const showReview = stopping || !!take
+    const action = stopping ? "check" : recording?.action
     const outOfChecks = action === "check" && remaining === 0
     const preparingCheck = guestTrial && guest.status === "loading"
-    const preview = !!showReview && (canCheck || preparingCheck) && !!action && !outOfChecks
+    const preview = showReview && (canCheck || preparingCheck) && !!action && !outOfChecks
     const playback = showReview && (
-        <RecordingPlayback key={recording.url} audioBlob={recording.audio} audioUrl={recording.url}
-            compact={preview} disabled={status !== "idle"} selectAudio={selectAudio}>
+        <RecordingPlayback take={take} compact={preview} disabled={status !== "idle"} selectAudio={selectAudio}>
             <div className="recording-review">
                 {!hasFeedback && <CoachFox pose="resting" />}
                 <h2>Your recording</h2>
@@ -146,6 +148,12 @@ export default function PassageRecorder({
         }
     }
 
+    function handleStopRecording() {
+        if (!recorderRef.current) return
+        onStatusChange("stopping")
+        recorderRef.current.stop()
+    }
+
     function handleCancelRecording() {
         if (!recorderRef.current) return
         captureRef.current?.abort()
@@ -179,7 +187,7 @@ export default function PassageRecorder({
     }, [])
 
     async function analyseRecording() {
-        if (!preview || !canCheck || status !== "idle" || assessmentRef.current) return
+        if (!recording || !preview || !canCheck || status !== "idle" || assessmentRef.current) return
 
         const controller = new AbortController()
         const { audio, token, takeId } = recording
@@ -237,7 +245,7 @@ export default function PassageRecorder({
     const actions = (
         <>
             <button ref={againRef} type="button" className={preview ? undefined : "start-recording"}
-                onClick={handleStartRecording} disabled={status === "starting"}>
+                onClick={handleStartRecording} disabled={status !== "idle"}>
                 {preview ? (
                     <svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor"
                         strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -263,7 +271,7 @@ export default function PassageRecorder({
             ) : (
                 <>
                     <RecorderControl retake={retake} cue={cue} listeningCard={listeningCard} status={status} stream={microphoneStream}
-                        onStart={handleStartRecording} onStop={() => recorderRef.current?.stop()}
+                        onStart={handleStartRecording} onStop={handleStopRecording}
                         onCancel={handleCancelRecording} uploadsEnabled={canCheck} maxSeconds={maxSeconds}
                         preparingCheck={preparingCheck}
                         preview={preview ? playback : null} action={action} onCheck={analyseRecording}>

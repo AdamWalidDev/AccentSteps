@@ -10,11 +10,15 @@ banner and passage in place so the learner can find the word they just read.
 - **Before recording**, keep **Start recording** available beneath CoachFox
   and the listening controls. Keep **Next passage** and the upload notice
   below the orange pill.
+- **Start recording** shows a static waveform and **Starting…** immediately.
+  Wait for microphone access and capture before starting the timer and live meter.
 - **While recording**, show elapsed time above the same button. A white
   microphone waveform and **■ Stop** share the pill. Tapping anywhere on it
   stops the take. **Cancel take** releases the microphone without submitting audio
   and returns to the previous review if there was one.
-- **Stop** releases the microphone and keeps the recording in browser memory.
+- **Stop** switches to the player immediately. Keep playback, seeking and
+  actions disabled until the browser delivers the final audio. Never preview
+  the previous take while waiting. Release the microphone and keep the take in browser memory.
   For an eligible take, lift the waveform into the coach bubble for optional
   playback and seeking. Change the pill to **Check pronunciation** in place.
   Show the cost and remaining daily checks below it. **Record again** and

@@ -2,8 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import Waveform from "./Waveform"
 
 type PlaybackProps = {
-    audioBlob: Blob
-    audioUrl: string
+    take: { audio: Blob; url: string } | null
     selectAudio: (audio: HTMLAudioElement | null) => void
     disabled: boolean
     compact?: boolean
@@ -19,7 +18,7 @@ function formatTime(seconds: number, showTenths: boolean): string {
     return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`
 }
 
-export default function RecordingPlayback({ audioBlob, audioUrl, selectAudio, disabled, compact, children }: PlaybackProps) {
+export default function RecordingPlayback({ take, selectAudio, disabled, compact, children }: PlaybackProps) {
     const audioRef = useRef<HTMLAudioElement>(null)
     const [isPlaying, setIsPlaying] = useState(false)
     const [currentTime, setCurrentTime] = useState(0)
@@ -28,7 +27,7 @@ export default function RecordingPlayback({ audioBlob, audioUrl, selectAudio, di
     const progress = duration > 0 ? currentTime / duration : 0
     const showTenths = duration > 0 && duration < 1
     const elapsedLabel = formatTime(currentTime, showTenths)
-    const durationLabel = formatTime(duration, showTenths)
+    const durationLabel = duration > 0 ? formatTime(duration, showTenths) : "--:--"
 
     // A balance refresh can move the same take between compact and full playback.
     useEffect(() => {
@@ -61,12 +60,12 @@ export default function RecordingPlayback({ audioBlob, audioUrl, selectAudio, di
                     <span>{isPlaying || currentTime > 0 ? elapsedLabel : durationLabel}</span>
                 </div>
             ) : children}
-            <div className={compact ? "preview-player" : "playback-row"}>
+            <div className={compact ? "preview-player" : "playback-row"} aria-busy={!take}>
                 <button
                     type="button"
                     className="play-pause"
                     onClick={handlePlayPause}
-                    disabled={disabled}
+                    disabled={disabled || !take}
                     aria-label={isPlaying ? "Pause recording" : "Play recording"}
                 >
                     <svg
@@ -87,7 +86,7 @@ export default function RecordingPlayback({ audioBlob, audioUrl, selectAudio, di
                     </svg>
                 </button>
                 <div className="recording-waveform">
-                    <Waveform audioBlob={audioBlob} progress={progress} onDuration={setDuration} compact={compact} />
+                    <Waveform audioBlob={take?.audio} progress={progress} onDuration={setDuration} compact={compact} />
                     <input type="range" min="0" max={duration} step="0.1" value={currentTime}
                         disabled={duration <= 0 || disabled}
                         aria-label="Seek in your recording" title="Tap to jump"
@@ -107,7 +106,7 @@ export default function RecordingPlayback({ audioBlob, audioUrl, selectAudio, di
                     if (Number.isFinite(seconds)) setDuration(seconds)
                 }}
                 ref={audioRef}
-                src={audioUrl}
+                src={take?.url}
                 onLoadStart={() => setIsPlaying(false)}
                 onPlay={() => setIsPlaying(true)}
                 data-playing={isPlaying}

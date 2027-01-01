@@ -60,7 +60,7 @@ export default function PracticePage({
 	// Green words belong to the review. Only its initial presentation celebrates.
 	const [celebrating, setCelebrating] = useState(false)
 	const [exitTop, setExitTop] = useState<number>()
-	const showReview = status !== "recording" && status !== "analysing"
+	const showReview = status === "idle" || status === "starting"
 	const wide = useDesktopLayout()
 	const hasFeedback = showReview && !!review
 	const [focusIndex, setFocusIndex] = useState(-1)
@@ -237,7 +237,7 @@ export default function PracticePage({
 					aria-label="Back to lessons"
 					aria-haspopup={status === "recording" ? "dialog" : undefined}
 					onClick={navigation.lessons}
-					disabled={status === "starting" || status === "analysing"}
+					disabled={status !== "idle" && status !== "recording"}
 				>
 					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 						strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -4,7 +4,7 @@ import { waveformBars } from "./waveformBars"
 
 type WaveformProps = {
     compact?: boolean
-    audioBlob: Blob
+    audioBlob?: Blob
     progress: number
     onDuration: (duration: number) => void
 }
@@ -13,6 +13,7 @@ export default function Waveform({ audioBlob, progress, onDuration, compact }: W
     const [bars, setBars] = useState<number[]>([])
 
     useEffect(() => {
+        if (!audioBlob) return
         const audioContext = new AudioContext()
         let active = true
 
@@ -35,7 +36,7 @@ export default function Waveform({ audioBlob, progress, onDuration, compact }: W
         }
     }, [audioBlob, onDuration, compact])
 
-    const heights = compact && !bars.length ? microphoneBarHeights : bars
+    const heights = bars.length ? bars : microphoneBarHeights
     return <WaveformGraphic bars={heights} progress={progress} color={compact && !progress ? "currentColor" : undefined} />
 }
 

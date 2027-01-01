@@ -147,6 +147,106 @@ test("an expired session can be refreshed without another recording or automatic
 test.describe("guest touch controls", () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 740 } })
 
+    // Hold permission and the final stop event independently of the real recorder.
+    async function delayCapture(page) {
+        await page.evaluate(() => {
+            const mic = Promise.withResolvers()
+            const finished = Promise.withResolvers()
+            window.allowMic = mic.resolve
+            window.finishTake = finished.resolve
+            const getStream = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+            navigator.mediaDevices.getUserMedia = constraints => mic.promise.then(() => getStream(constraints))
+            window.MediaRecorder = class extends MediaRecorder {
+                constructor(stream) {
+                    super(stream)
+                    this.addEventListener("stop", event => {
+                        event.stopImmediatePropagation()
+                        finished.promise.then(failed => {
+                            if (failed) this.dispatchEvent(new Event("error"))
+                            this.dispatchEvent(new Event("stop"))
+                        })
+                    }, { once: true })
+                }
+            }
+        })
+    }
+
+    for (const status of ["available", "daily"]) {
+        test(`Start and Stop switch layouts before audio is ready (${status})`, async ({ page }) => {
+            const calls = await setup(page)
+            await page.route("**/guest/usage", route => route.fulfill({ json: { status } }))
+            await page.goto("/try")
+            await expect(page.getByText(status === "available" ? /One free pronunciation/ : /all taken/)).toBeVisible()
+            await delayCapture(page)
+
+            const start = button(page, "Start recording")
+            await start.scrollIntoViewIfNeeded()
+            const before = await start.boundingBox()
+            await start.tap()
+            const starting = button(page, "Starting microphone")
+            await expect(starting).toBeDisabled()
+            await expect(starting.locator(".live-waveform")).toBeVisible()
+            await expect(starting.locator(".pill-recording")).toHaveCSS("opacity", "1")
+            await expect(page.getByRole("timer")).toHaveCount(0)
+            await expect(button(page, "Stop recording")).toHaveCount(0)
+            expect(await starting.boundingBox()).toEqual(before)
+            await page.evaluate(() => window.allowMic())
+            await expect(page.getByRole("timer")).toBeVisible()
+            await page.waitForTimeout(750)
+            await button(page, "Stop recording").tap()
+
+            const play = button(page, "Play recording")
+            const check = button(page, "Check pronunciation")
+            await expect(page.getByRole("timer")).toHaveCount(0)
+            await expect(play).toBeVisible()
+            await expect(page.getByRole("slider", { name: "Seek in your recording" })).toBeDisabled()
+            await expect(button(page, "Record again")).toBeDisabled()
+            await expect(button(page, "Next passage")).toBeDisabled()
+            // Even after the double-tap guard expires, there is no usable take yet.
+            await page.waitForTimeout(400)
+            await expect(play).toBeDisabled()
+            if (status === "available") {
+                await expect(check).toBeDisabled()
+                expect(await check.boundingBox()).toEqual(before)
+            } else {
+                await expect(check).toHaveCount(0)
+            }
+            const playerPosition = await play.boundingBox()
+            await page.evaluate(() => window.finishTake())
+            await expect(play).toBeEnabled()
+            expect(await play.boundingBox()).toEqual(playerPosition)
+            await expect(button(page, "Record again")).toBeEnabled()
+            if (status === "available") await expect(check).toBeEnabled()
+            else await expect(check).toHaveCount(0)
+            await play.tap()
+            await expect(button(page, "Pause recording")).toBeVisible()
+            expect(calls).toEqual([])
+        })
+    }
+
+    test("a failed retake restores the original audio only after finalization", async ({ page }) => {
+        const calls = await setup(page)
+        await page.route("**/guest/usage", route => route.fulfill({ json: { status: "available" } }))
+        await page.goto("/try")
+        await record(page)
+        const player = page.locator(".recorder-section audio")
+        const play = button(page, "Play recording")
+        await expect(play).toBeEnabled()
+        const original = await player.getAttribute("src")
+        await delayCapture(page)
+        await button(page, "Record again").tap()
+        await expect(play).toBeDisabled()
+        await page.evaluate(() => window.allowMic())
+        await button(page, "Stop recording").tap()
+        await expect(play).toBeDisabled()
+        await expect(player).not.toHaveAttribute("src")
+        await page.evaluate(() => window.finishTake(true))
+        await expect(page.getByText(/couldn’t capture your recording/)).toBeVisible()
+        await expect(player).toHaveAttribute("src", original)
+        await expect(play).toBeEnabled()
+        expect(calls).toEqual([])
+    })
+
     test("Start and Stop show touch feedback before release and ignore cancelled touches", async ({ page }) => {
         const calls = await setup(page)
         await page.route("**/guest/usage", route => route.fulfill({ json: { status: "available" } }))
