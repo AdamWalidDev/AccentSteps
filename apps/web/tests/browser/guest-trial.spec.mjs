@@ -14,12 +14,12 @@ async function setup(page) {
     return calls
 }
 
-async function record(page, start = "Start recording") {
+async function record(page, start = "Start recording", heading = "Your recording") {
     await button(page, start).click()
     await expect(page.getByRole("timer")).toContainText("/ 0:20")
     await page.waitForTimeout(750)
     await button(page, "Stop recording").click()
-    await expect(page.getByRole("heading", { name: "Your recording" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible()
 }
 
 test("a direct guest link works during cold start and sends only one explicit check", async ({ page }) => {
@@ -47,7 +47,7 @@ test("a direct guest link works during cold start and sends only one explicit ch
     await record(page, "Record again")
     expect(calls).toEqual([])
     await button(page, "Check pronunciation").click()
-    await expect(page.getByText("Word score 61%")).toBeVisible()
+    await expect(page.getByText("Take 2 · 61% accuracy")).toBeVisible()
     await expect(page.getByText(/Practise the “r”/)).toBeVisible()
     await expect(page.getByText(/Lift your tongue slightly/)).toBeVisible()
     await button(page, "Play your recording of “rainy”").click()
@@ -55,7 +55,7 @@ test("a direct guest link works during cold start and sends only one explicit ch
     await expect(button(page, "Check pronunciation")).toHaveCount(0)
     await expect(page.locator("body")).toContainText("Free check used")
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
-    await record(page, "Record again")
+    await record(page, "Record again", "New recording")
     await expect(button(page, "Check pronunciation")).toHaveCount(0)
     await page.reload()
     await expect(page.getByText(/You’ve used your free check/)).toBeVisible()
@@ -317,8 +317,11 @@ test.describe("guest touch controls", () => {
                 }
                 await checkPressFeedback(page, session, again)
                 await expect(player).toHaveAttribute("src", original)
-                // Capture the first layout before any short-lived fades or transforms can finish.
-                const scroll = await page.evaluate(() => {
+                const inPlace = reviewed && width < 800
+                const scroll = await page.evaluate(() => window.scrollY)
+                const before = await again.boundingBox()
+                // Other retakes still return to the large recording pill.
+                if (!inPlace) await page.evaluate(() => {
                     const section = document.querySelector(".recorder-section")
                     const observer = new MutationObserver(() => {
                         if (!section.querySelector(".cancel-take")) return
@@ -331,13 +334,17 @@ test.describe("guest touch controls", () => {
                         }
                     })
                     observer.observe(section, { subtree: true, childList: true })
-                    return window.scrollY
                 })
                 await again.tap()
                 await expect(cancel).toBeInViewport()
-                expect(await page.evaluate(() => window.retakeFrame)).toEqual({
-                    transform: "", fades: ["none", "none", "none"], feedback: false,
-                })
+                if (inPlace) {
+                    expect(await button(page, "Stop recording").boundingBox()).toEqual(before)
+                    await expect(page.locator(".practice-text")).toBeInViewport()
+                } else {
+                    expect(await page.evaluate(() => window.retakeFrame)).toEqual({
+                        transform: "", fades: ["none", "none", "none"], feedback: false,
+                    })
+                }
                 await checkPressFeedback(page, session, cancel)
                 await expect(page.getByRole("timer")).toBeVisible()
                 await cancel.tap()
@@ -348,6 +355,84 @@ test.describe("guest touch controls", () => {
             }
         })
     }
+
+    test("a scored retake keeps the passage, feedback and actions in place through Cancel and Stop", async ({ page }) => {
+        const calls = await setup(page)
+        await page.route("**/guest/usage", route => route.fulfill({ json: { status: "available" } }))
+        await page.route("**/guest/check", route => route.fulfill({
+            json: { message: "Pronunciation score: 76/100.", assessment: { words: [word] } },
+        }))
+        await page.goto("/try")
+        await record(page)
+        await button(page, "Check pronunciation").tap()
+        const feedback = page.locator("#coach-feedback")
+        const clip = feedback.locator(".play-word").first()
+        const again = button(page, "Record again")
+        const play = button(page, "Play recording")
+        const player = page.locator(".recorder-section audio")
+        await expect(clip).toBeEnabled()
+        const original = await player.getAttribute("src")
+        await delayCapture(page)
+
+        // A final position alone misses a one-frame jump followed by scroll restoration.
+        await page.evaluate(async () => {
+            window.scrollTo({ top: 60, behavior: "instant" })
+            await new Promise(requestAnimationFrame)
+            const layout = () => [window.scrollY, ...Array.from(document.querySelectorAll(
+                ".practice-text, .recorder-section, #coach-feedback, .recorder-actions button",
+            ), el => {
+                const { x, y, width, height } = el.getBoundingClientRect()
+                return [x, y, width, height].map(Math.round)
+            })]
+            const before = layout()
+            function watch() {
+                const current = layout()
+                if (JSON.stringify(current) !== JSON.stringify(before)) window.retakeJump = { before, current }
+                else requestAnimationFrame(watch)
+            }
+            requestAnimationFrame(watch)
+        })
+        const primary = await again.boundingBox()
+        const secondary = await button(page, "Next passage").boundingBox()
+        await again.tap()
+        await expect(play).toBeDisabled()
+        await expect(player).toHaveAttribute("src", original)
+        await expect(page.getByRole("timer")).toHaveCount(0)
+        await page.evaluate(() => window.allowMic())
+        const cancel = page.getByRole("button", { name: /Cancel take/ })
+        const stop = button(page, "Stop recording")
+        await expect(page.getByRole("timer")).toBeVisible()
+        await expect(page.locator(".live-waveform")).toBeVisible()
+        expect(await stop.boundingBox()).toEqual(primary)
+        expect(await cancel.boundingBox()).toEqual(secondary)
+        await expect(clip).toBeDisabled()
+        await expect(feedback).toContainText(/(first|previous) take/i)
+        await cancel.tap()
+        await expect(again).toBeFocused()
+        // A second tap in the same slot must not discard the restored review via Next passage.
+        await page.touchscreen.tap(secondary.x + secondary.width / 2, secondary.y + secondary.height / 2)
+        await expect(player).toHaveAttribute("src", original)
+        await expect(clip).toBeEnabled()
+        await expect(page.locator(".recorder-section")).toContainText("76/100")
+
+        await again.tap()
+        await expect(stop).toBeEnabled()
+        await page.waitForTimeout(750)
+        await stop.tap()
+        await expect(play).toBeDisabled()
+        await expect(player).not.toHaveAttribute("src")
+        await page.evaluate(() => window.finishTake())
+        await page.touchscreen.tap(primary.x + primary.width / 2, primary.y + primary.height / 2)
+        await expect(play).toBeEnabled()
+        await expect(again).toBeEnabled()
+        await expect(player).not.toHaveAttribute("src", original)
+        await expect(page.locator(".recorder-section")).not.toContainText("76/100")
+        await expect(feedback).toContainText(/(first|previous) take/i)
+        await expect(feedback).toContainText("61%")
+        await expect(button(page, "Check pronunciation")).toHaveCount(0)
+        expect(await page.evaluate(() => window.retakeJump)).toBeUndefined()
+        expect(calls).toEqual(["/guest/check"])
+    })
 
     test("holding Cancel take pauses only the waveform on first takes and retakes", async ({ page }) => {
         const calls = await setup(page)
@@ -463,7 +548,7 @@ test.describe("guest touch controls", () => {
         await tap()
         await expect.poll(() => calls).toEqual(["/guest/check"])
         result.resolve()
-        await expect(page.getByText("Word score 61%")).toBeVisible()
+        await expect(page.getByText("First take · 61% accuracy")).toBeVisible()
         expect(calls).toEqual(["/guest/check"])
     })
 })

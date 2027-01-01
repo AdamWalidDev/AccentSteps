@@ -61,17 +61,20 @@ async function expectActivity(events, ...actions) {
 async function recordTake(page, start = "Start recording", cue) {
     await button(page, start).click();
     await expect(button(page, "Stop recording")).toBeVisible();
-    if (cue) await expect(page.locator(".recorder-caption strong")).toHaveText(cue);
+    if (cue) {
+        if (await page.locator(".stop-retake").count()) await expect(button(page, "Stop recording")).toHaveAccessibleDescription(cue);
+        else await expect(page.locator(".recorder-caption strong")).toHaveText(cue);
+    }
     // Give the fake microphone enough samples for the complete word clip.
     await page.waitForTimeout(750);
     await button(page, "Stop recording").click();
-    await expect(page.getByRole("heading", {name: "Your recording"})).toBeVisible();
+    await expect(page.getByRole("heading", {name: /^(Your|New) recording$/})).toBeVisible();
 }
 
 async function submitTake(page, start, cue) {
     await recordTake(page, start, cue);
     await button(page, "Check pronunciation").click();
-    await expect(page.locator(".recording-review")).toBeVisible();
+    await expect(page.locator(".recording-review h2")).toHaveText("Your recording");
 }
 
 for (const width of [390, 1280]) {
@@ -360,8 +363,9 @@ test("local takes do not replace the first assessed take or consume the last che
     await submitTake(page);
     await recordTake(page, "Record again");
     await expect(page.locator(".check-cost")).toContainText("1 left today");
-    await expect(page.locator("#coach-feedback, .focus-word")).toHaveCount(0);
-    await expect(page.locator(".preview-player")).toBeVisible();
+    await expect(page.locator(".focus-word")).toHaveCount(0);
+    await expect(page.locator("#coach-feedback")).toContainText("First take");
+    await expect(page.locator(".playback-row")).toBeVisible();
     await expect(page.locator(".retake-target")).toHaveText("rainy");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await submitTake(page, "Record again");
@@ -780,7 +784,8 @@ test("cancel releases the mic without a check and a cancelled retake restores th
     await expect(tip).toBeVisible();
     await button(page, "Record again").click();
     await expect(cancel).toBeInViewport();
-    await expect(page.locator("#coach-feedback")).toHaveCount(0);
+    await expect(tip).toBeVisible();
+    await expect(button(page, "Play your recording of “rainy”")).toBeDisabled();
     await cancel.click();
     await expect(button(page, "Record again")).toBeFocused();
     await expect(page.locator(".recorder-section audio")).toHaveAttribute("src", original);
@@ -1065,8 +1070,10 @@ test("guided retakes follow the chosen word through local playback without more 
     await submitTake(page);
     await expect(page.locator(".feedback-word")).toHaveText("through");
 
+    const originalButtons = await again.boundingBox();
     await again.click();
     await expect(stop).toHaveAccessibleDescription("Focus on the “th” in “through”");
+    expect(await stop.boundingBox()).toEqual(originalButtons);
     await expect(target).toHaveText("through");
     await expect(target).toHaveCSS("text-decoration-line", "underline");
     await expect(page.getByRole("timer")).toBeVisible();
@@ -1085,10 +1092,13 @@ test("guided retakes follow the chosen word through local playback without more 
     await stop.click();
     const check = button(page, "Check pronunciation");
     await expect(check).toBeEnabled();
-    expect(await check.boundingBox()).toEqual(before);
+    expect(await again.boundingBox()).toEqual(before);
+    const checkBox = await check.boundingBox();
+    expect(checkBox.y + checkBox.height).toBeLessThanOrEqual(before.y);
     await button(page, "Play recording").click();
     await expect(target).toHaveText("challenging");
-    await expect(page.locator("#coach-feedback")).toHaveCount(0);
+    await expect(page.locator("#coach-feedback")).toContainText("First take");
+    await expect(page.locator(".recording-review h2")).toHaveText("New recording");
     await again.click();
     await expect(stop).toHaveAccessibleDescription("Focus on the “ch” in “challenging”");
     await cancel.click();

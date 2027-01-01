@@ -2,12 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import CoachFox from "./CoachFox"
 import { microphoneBarHeights, startMicrophoneWaveform } from "./microphoneWaveform"
 import { animateRetake, type RetakeOrigin } from "./retake"
-import { instantRecorder, pressFeedback } from "./recorderInteraction"
+import { instantRecorder, pressFeedback, type useCheckGuard } from "./recorderInteraction"
 import type { CheckAction } from "./recording"
 import type { RecorderStatus } from "./PassageRecorder"
 import "./RecorderControl.css"
-
-const checkGuardMs = 345
 
 type ControlProps = {
     retake: RetakeOrigin | null
@@ -21,7 +19,7 @@ type ControlProps = {
     children: ReactNode
     action?: CheckAction
     preparingCheck: boolean
-    onCheck: () => void
+    check: ReturnType<typeof useCheckGuard>
     onCancel: () => void
     uploadsEnabled: boolean
     maxSeconds: number
@@ -41,7 +39,7 @@ function clock(seconds: number) {
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 }
 
-function RecordingTimer({ cue, maxSeconds }: { cue?: string; maxSeconds: number }) {
+function RecordingTimer({ maxSeconds }: { maxSeconds: number }) {
     const [seconds, setSeconds] = useState(0)
 
     useEffect(() => {
@@ -53,18 +51,15 @@ function RecordingTimer({ cue, maxSeconds }: { cue?: string; maxSeconds: number 
     }, [])
 
     return (
-        <>
-            {cue ? <strong id="retake-cue">{cue}</strong> : <strong>I’m listening</strong>}
-            <span className="recording-timer" role="timer" aria-label="Recording time">
-                {clock(seconds)} / {clock(maxSeconds)}
-            </span>
-        </>
+        <span className="recording-timer" role="timer" aria-label="Recording time">
+            {clock(seconds)} / {clock(maxSeconds)}
+        </span>
     )
 }
 
 function LiveWaveform({ stream, fox, cancelButton }: {
     stream: MediaStream | null
-    fox: RefObject<SVGSVGElement | null>
+    fox?: RefObject<SVGSVGElement | null>
     cancelButton: RefObject<HTMLButtonElement | null>
 }) {
     const svg = useRef<SVGSVGElement>(null)
@@ -73,7 +68,7 @@ function LiveWaveform({ stream, fox, cancelButton }: {
         if (!stream || !svg.current) return
         const reduced = window.matchMedia("(prefers-reduced-motion: reduce)")
         const bars = svg.current.querySelectorAll("rect")
-        const coach = fox.current
+        const coach = fox?.current
         let stop: (() => void) | undefined
         let lastLevel = -1
 
@@ -117,18 +112,61 @@ function LiveWaveform({ stream, fox, cancelButton }: {
     )
 }
 
+type MobileReviewProps = Pick<ControlProps, "cue" | "stream" | "maxSeconds" | "onStop" | "onCancel" | "uploadsEnabled"> & {
+    takeNumber: number
+}
+
+// Keep the same two rows and fixed action slots as the scored player.
+export function MobileRetake({ cue, stream, maxSeconds, onStop, onCancel, uploadsEnabled, takeNumber }: MobileReviewProps) {
+    const stopButton = useRef<HTMLButtonElement>(null)
+    const cancelButton = useRef<HTMLButtonElement>(null)
+
+    useLayoutEffect(() => {
+        stopButton.current?.focus({ preventScroll: true })
+    }, [])
+
+    return (
+        <>
+            <div className="recording-review">
+                <h2 className="live-title">Recording</h2>
+                <span>Take {takeNumber}</span>
+            </div>
+            <div className="playback-row live-row">
+                <div className="live-mic"><MicrophoneIcon /></div>
+                <div className="recording-waveform" aria-hidden="true">
+                    <LiveWaveform stream={stream} cancelButton={cancelButton} />
+                </div>
+                <RecordingTimer maxSeconds={maxSeconds} />
+            </div>
+            <div className="recorder-actions has-recording">
+                <button type="button" ref={stopButton} className="start-recording stop-retake" {...pressFeedback}
+                    onClick={onStop} aria-label="Stop recording" aria-description={cue}>
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <rect x="4" y="4" width="16" height="16" rx="3" />
+                    </svg>
+                    Stop
+                </button>
+                <button type="button" ref={cancelButton} className="cancel-take" {...pressFeedback}
+                    onClick={onCancel} aria-label={uploadsEnabled ? "Cancel take (won’t use a check)" : undefined}>
+                    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                        <path d="M4 4l10 10M14 4 4 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                    </svg>
+                    Cancel take
+                </button>
+            </div>
+        </>
+    )
+}
+
 export default function RecorderControl({
     retake, cue, listeningCard, status, stream, onStart, onStop, onCancel, uploadsEnabled, maxSeconds, preview, action,
-    preparingCheck, onCheck, children,
+    preparingCheck, check, children,
 }: ControlProps) {
     const pill = useRef<HTMLButtonElement>(null)
     const cancelButton = useRef<HTMLButtonElement>(null)
     const fox = useRef<SVGSVGElement>(null)
     const waveOrigin = useRef<DOMRect | undefined>(undefined)
     const caption = useRef<HTMLDivElement>(null)
-    const [settling, setSettling] = useState(false)
-    const stopTimer = useRef<number | undefined>(undefined)
-    const pressedCheck = useRef(false)
     const checkLabel = preview && preparingCheck ? "Preparing check…"
         : action === "recover" ? "Get result" : action === "retry" ? "Retry check" : "Check pronunciation"
     const checking = action === "recover" ? "Getting your result" : "Checking your take"
@@ -143,14 +181,7 @@ export default function RecorderControl({
         return animateRetake(pill.current, retake)
     }, [retake])
 
-    useEffect(() => () => window.clearTimeout(stopTimer.current), [])
-
     function stop() {
-        // Ignore the rest of the Stop gesture. The timer only enables a new press.
-        pressedCheck.current = false
-        setSettling(true)
-        window.clearTimeout(stopTimer.current)
-        stopTimer.current = window.setTimeout(() => setSettling(false), checkGuardMs)
         // On touchscreens, render the wave in the player without measuring or crossing the button.
         waveOrigin.current = instantRecorder.matches ? undefined
             : pill.current?.querySelector(".live-waveform")?.getBoundingClientRect()
@@ -181,7 +212,12 @@ export default function RecorderControl({
                 <div className="recorder-coach">
                     <CoachFox ref={fox} pose={preview ? "resting" : recording ? "listening" : analysing || starting ? "thinking" : "ready"} />
                     <div ref={caption} className="recorder-caption">
-                        {preview || (recording ? <RecordingTimer cue={cue} maxSeconds={maxSeconds} /> : (
+                        {preview || (recording ? (
+                            <>
+                                {cue ? <strong id="retake-cue">{cue}</strong> : <strong>I’m listening</strong>}
+                                <RecordingTimer maxSeconds={maxSeconds} />
+                            </>
+                        ) : (
                             <>
                                 <strong role="status">
                                     {analysing ? checking : starting ? "Speak when the timer starts" : "Ready when you are!"}
@@ -202,24 +238,10 @@ export default function RecorderControl({
                 </div>
             )}
             <button ref={pill} type="button" className="record-pill"
-                disabled={starting || status === "stopping" || analysing || (!!preview && (settling || preparingCheck))}
-                {...(preview ? {
-                    onPointerDown: event => {
-                        pressedCheck.current = event.button === 0 && !event.currentTarget.disabled
-                    },
-                    onPointerCancel: () => { pressedCheck.current = false },
-                } : pressFeedback)}
+                disabled={starting || status === "stopping" || analysing || (!!preview && (check.settling || preparingCheck))}
+                {...(preview ? check.handlers : { ...pressFeedback, onClick: recording ? stop : onStart })}
                 onKeyDown={event => {
                     if (event.repeat && event.key === "Enter") event.preventDefault()
-                }}
-                onClick={event => {
-                    if (recording) stop()
-                    else if (preview) {
-                        // Require a fresh press on Check, or keyboard/assistive activation.
-                        const activated = pressedCheck.current || event.detail === 0
-                        pressedCheck.current = false
-                        if (activated) onCheck()
-                    } else onStart()
                 }}
                 aria-describedby={preview ? "check-cost" : recording && cue ? "retake-cue" : undefined}
                 aria-label={preview ? checkLabel : starting ? "Starting microphone"

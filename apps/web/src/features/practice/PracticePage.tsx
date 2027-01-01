@@ -34,7 +34,7 @@ type PracticePageProps = {
 	onSlowChange: (slow: boolean) => void
 }
 
-type Review = ReturnType<typeof reviewTake>
+type Review = ReturnType<typeof reviewTake> & { takeNumber: number }
 type FeedbackResult =
 	| { status: "loading" }
 	| { status: "ready"; tip: CoachingTip | null }
@@ -59,9 +59,13 @@ export default function PracticePage({
 	const [review, setReview] = useState<Review>()
 	// Green words belong to the review. Only its initial presentation celebrates.
 	const [celebrating, setCelebrating] = useState(false)
-	const showReview = status === "idle" || status === "starting"
+	// A new local take can keep the last assessment as a reference, never as its own score.
+	const [localRetake, setLocalRetake] = useState(false)
+	const showReview = !localRetake && (status === "idle" || status === "starting")
 	const wide = useDesktopLayout()
 	const hasFeedback = showReview && !!review
+	const mobileReview = !wide && !!review
+	const keepFeedback = hasFeedback || mobileReview
 	const [focusIndex, setFocusIndex] = useState(-1)
 	const [feedbackByIndex, setFeedbackByIndex] = useState<Partial<Record<number, WordFeedback>>>({})
 	const feedbackController = useRef<AbortController | null>(null)
@@ -134,6 +138,13 @@ export default function PracticePage({
 		card.scrollIntoView({ block: "nearest", behavior: reduced ? "instant" : "smooth" })
 	}, [review])
 
+	useEffect(() => {
+		if (!mobileReview || status !== "recording") return
+		// The footer is fixed. Reveal only the part of the reading that scrolled off screen.
+		const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+		reading.current?.scrollIntoView({ block: "nearest", behavior: reduced ? "instant" : "smooth" })
+	}, [mobileReview, status])
+
 	// The API coaches a word and sound. Keep that target and its tip for this
 	// passage position across retakes, even if a different sound scores lower.
 	async function loadFeedback(index: number, word: WordScore) {
@@ -161,7 +172,8 @@ export default function PracticePage({
 		if (word && word.accuracy < reviewThreshold && !feedbackByIndex[index]) void loadFeedback(index, word)
 	}
 
-	function handleWordScores(scores: WordScore[], take?: Blob) {
+	function handleWordScores(scores: WordScore[], take?: Blob, takeNumber = 1) {
+		setLocalRetake(false)
 		if (!scores.length || !take) {
 			setReview(undefined)
 			setCelebrating(false)
@@ -169,7 +181,7 @@ export default function PracticePage({
 			return
 		}
 
-		const result = reviewTake(parts, scores, take, firstTake.current, retakeTarget)
+		const result = { ...reviewTake(parts, scores, take, firstTake.current, retakeTarget), takeNumber }
 		setSuggestion(undefined)
 		if (session && result.improved.size) {
 			onSessionChange(addImprovements(session, parts, result.improved))
@@ -192,7 +204,8 @@ export default function PracticePage({
 	function handleTakeCaptured(timedOut: boolean) {
 		setPreparing(false)
 		setListeningIndex(undefined)
-		handleWordScores([])
+		if (mobileReview) setLocalRetake(true)
+		else handleWordScores([])
 		if (timedOut) return
 		const focus = guide?.sound ? { word: parts[guide.index], sound: guide.sound } : suggestion
 		onSessionChange(completeTake(session, passage.id, focus))
@@ -217,7 +230,7 @@ export default function PracticePage({
 	}
 
 	return (
-		<main className="main-content">
+		<main className="main-content" data-mobile-review={mobileReview ? (uploadsEnabled ? "beta" : "guest") : undefined}>
 			<header className="practice-header">
 				<img src="/images/accentsteps-wordmark.svg" alt="AccentSteps" />
 				<img src="/images/us-flag.svg" width="24" height="16" alt={wide ? "" : "American English"} />
@@ -318,6 +331,9 @@ export default function PracticePage({
 									{parts[index + 1]?.trimEnd()}
 								</span>
 							)
+							if (mobileReview && !hasFeedback && review.highlights.has(index)) {
+								return <span key={index} className={index === guide?.index ? "retake-word retake-target" : "retake-word"}>{part}</span>
+							}
 							if (!hasFeedback && index === (guide?.index ?? listening?.index)) return <mark key={index} className="retake-target">{part}</mark>
 							const word = showReview && review?.highlights.get(index)
 							if (!word) return part
@@ -332,6 +348,7 @@ export default function PracticePage({
 									aria-pressed={index === focusIndex}
 									aria-label={`${part}, ${progress ? "improved, " : ""}${word.accuracy}% accuracy`}
 									aria-controls="coach-feedback"
+									disabled={status !== "idle"}
 									onClick={() => selectWord(index)}
 								>
 									{part}
@@ -340,7 +357,7 @@ export default function PracticePage({
 						})}
 					</p>
 					<audio className="listening-clip" {...audio.playerProps} />
-					{!hasFeedback && targets.size > 0 && (
+					{!keepFeedback && targets.size > 0 && (
 						<p className="tap-hint" aria-hidden={!canListen}>
 							<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 								strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -349,12 +366,13 @@ export default function PracticePage({
 							Tap any word to hear it
 						</p>
 					)}
-					{showReview && review && review.highlights.size > 1 && (
-						<p className="word-hint">Select a highlighted word for feedback.</p>
+					{keepFeedback && review && review.highlights.size > 1 && (
+						<p className="word-hint" aria-hidden={!hasFeedback}>Select a highlighted word for feedback.</p>
 					)}
 				</section>
 				<PassageRecorder
 					hasFeedback={hasFeedback}
+					mobileReview={mobileReview}
 					guestTrial={guestTrial}
 					cue={guide?.cue ?? (listening && retakeCue(parts[listening.index], suggestion?.sound))}
 					listeningCard={canListen && listening ? (
@@ -373,18 +391,11 @@ export default function PracticePage({
 					onStatusChange={navigation.onStatusChange}
 					onTakeStart={handleTakeStart}
 					onWordScores={handleWordScores}
-				>
-					<button
-						className="next-passage"
-						disabled={status !== "idle"}
-						onClick={() => navigation.startPractice(passages[nextPassageIndex(passageIndex, selectedDifficulty)].id)}
-					>
-						Next passage <span aria-hidden="true">→</span>
-					</button>
-				</PassageRecorder>
+					onNext={() => navigation.startPractice(passages[nextPassageIndex(passageIndex, selectedDifficulty)].id)}
+				/>
 			</div>
 
-			{review && showReview && (
+			{review && keepFeedback && (
 				<section ref={feedbackCard} id="coach-feedback" className="focus-word-card" data-improved={improved || undefined} aria-labelledby="feedback-title"
 					tabIndex={-1}>
 					<div className="feedback-intro">
@@ -400,7 +411,7 @@ export default function PracticePage({
 										</>
 									)}
 								</svg>
-								{heading}
+								{mobileReview && !hasFeedback && (original || !focusWord) ? "Last check" : heading}
 							</h2>
 							{focusWord && (
 								<>
@@ -408,8 +419,9 @@ export default function PracticePage({
 									<p className="focus-word-accuracy" role="status" aria-label={original
 										? `Word score, first take ${original.accuracy}%, latest take ${focusWord.accuracy}%`
 										: undefined}>
-										Word score {original && <span>{original.accuracy}% → </span>}
-										{focusWord.accuracy}%
+										{mobileReview && !original
+											? `${review.takeNumber === 1 ? "First take" : "Take " + review.takeNumber} · ${focusWord.accuracy}% accuracy`
+											: <>Word score {original && <span>{original.accuracy}% → </span>}{focusWord.accuracy}%</>}
 									</p>
 								</>
 							)}
@@ -436,7 +448,7 @@ export default function PracticePage({
 							{uploadsEnabled && feedback?.status === "error" && (
 								<>
 									<p>We couldn’t load your pronunciation tip.</p>
-									<button type="button" className="retry-feedback" onClick={() => loadFeedback(focusIndex, feedback.source)}>
+									<button type="button" className="retry-feedback" disabled={status !== "idle"} onClick={() => loadFeedback(focusIndex, feedback.source)}>
 										Try again
 									</button>
 								</>
@@ -460,10 +472,10 @@ export default function PracticePage({
 					)}
 					{guestTrial && account && (
 						<p className="assessment-note">Free check used. Have a beta account?{" "}
-							<button type="button" className="retry-feedback" onClick={account.run}>{account.label}</button></p>
+							<button type="button" className="retry-feedback" disabled={status !== "idle"} onClick={account.run}>{account.label}</button></p>
 					)}
 					{nextWord && (
-						<button type="button" className="next-practice-word" disabled={status !== "idle"}
+						<button type="button" className="next-practice-word" disabled={status !== "idle" || !hasFeedback}
 							onClick={() => selectWord(nextWord.index, true)}>
 							Ready to practise <strong>“{parts[nextWord.index]}”</strong>? <span aria-hidden="true">→</span>
 						</button>
