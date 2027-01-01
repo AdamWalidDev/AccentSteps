@@ -19,8 +19,10 @@ banner and passage in place so the learner can find the word they just read.
 - **Stop** switches to the player immediately. Keep playback, seeking and
   actions disabled until the browser delivers the final audio. Never preview
   the previous take while waiting. Release the microphone and keep the take in browser memory.
-  For an eligible take, lift the waveform into the coach bubble for optional
-  playback and seeking. Change the pill to **Check pronunciation** in place.
+  For an eligible take, show the waveform inside the coach bubble for playback
+  and seeking. On touchscreens, narrow layouts and with reduced motion, place
+  it there immediately so it never covers the button. On other desktops it
+  lifts from the pill. Change the pill to **Check pronunciation** in place.
   Show the cost and remaining daily checks below it. **Record again** and
   **Next passage** use no checks and require no confirmation.
 - **Check pronunciation** submits the take. Keep the passage and button centre

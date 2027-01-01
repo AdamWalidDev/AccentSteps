@@ -224,6 +224,36 @@ test.describe("guest touch controls", () => {
         })
     }
 
+    for (const [width, height] of [[360, 740], [844, 390]]) {
+        test(`the playback wave stays above the button from the first frame at ${width}px`, async ({ page }) => {
+            await page.setViewportSize({ width, height })
+            const calls = await setup(page)
+            await page.route("**/guest/usage", route => route.fulfill({ json: { status: "available" } }))
+            await page.goto("/try")
+            await button(page, "Start recording").tap()
+            const stop = button(page, "Stop recording")
+            await expect(stop).toBeEnabled()
+            await page.waitForTimeout(750)
+
+            // A locator assertion after tap can miss a wave crossing the button before paint.
+            await page.evaluate(() => {
+                const control = document.querySelector(".recorder-control")
+                const observer = new MutationObserver(() => {
+                    if (control.dataset.state !== "preview") return
+                    observer.disconnect()
+                    const wave = control.querySelector(".recording-waveform svg")
+                    const pill = control.querySelector(".record-pill")
+                    window.firstWaveGap = pill.getBoundingClientRect().top - wave.getBoundingClientRect().bottom
+                })
+                observer.observe(control, { attributes: true, attributeFilter: ["data-state"] })
+            })
+            await stop.tap()
+            await expect(button(page, "Play recording")).toBeEnabled()
+            expect(await page.evaluate(() => window.firstWaveGap)).toBeGreaterThan(0)
+            expect(calls).toEqual([])
+        })
+    }
+
     test("a failed retake restores the original audio only after finalization", async ({ page }) => {
         const calls = await setup(page)
         await page.route("**/guest/usage", route => route.fulfill({ json: { status: "available" } }))

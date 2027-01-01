@@ -7,6 +7,8 @@ import type { RecorderStatus } from "./PassageRecorder"
 import "./RecorderControl.css"
 
 const checkGuardMs = 345
+// Landscape phones can be wider than the desktop breakpoint.
+const instantStop = window.matchMedia("(width < 800px), (any-pointer: coarse), (prefers-reduced-motion: reduce)")
 
 type ControlProps = {
     retake: RetakeOrigin | null
@@ -142,7 +144,9 @@ export default function RecorderControl({
         setSettling(true)
         window.clearTimeout(stopTimer.current)
         stopTimer.current = window.setTimeout(() => setSettling(false), checkGuardMs)
-        waveOrigin.current = pill.current?.querySelector(".live-waveform")?.getBoundingClientRect()
+        // On touchscreens, render the wave in the player without measuring or crossing the button.
+        waveOrigin.current = instantStop.matches ? undefined
+            : pill.current?.querySelector(".live-waveform")?.getBoundingClientRect()
         onStop()
     }
 
@@ -150,7 +154,7 @@ export default function RecorderControl({
     useLayoutEffect(() => {
         const from = waveOrigin.current
         waveOrigin.current = undefined
-        if (!from || state !== "preview" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+        if (!from || state !== "preview") return
         const wave = caption.current?.querySelector(".recording-waveform svg")
         if (!wave) return
         const to = wave.getBoundingClientRect()
