@@ -14,8 +14,9 @@ banner and passage in place so the learner can find the word they just read.
   Wait for microphone access and capture before starting the timer and live meter.
 - **While recording**, show elapsed time above the same button. A white
   microphone waveform and **■ Stop** share the pill. Tapping anywhere on it
-  stops the take. **Cancel take** releases the microphone without submitting audio
-  and returns to the previous review if there was one.
+  stops the take. Holding **Cancel take** freezes the waveform while recording
+  continues. An interrupted tap resumes the waveform. A completed tap releases
+  the microphone without submitting audio and restores any previous review.
 - **Stop** switches to the player immediately. Keep playback, seeking and
   actions disabled until the browser delivers the final audio. Never preview
   the previous take while waiting. Release the microphone and keep the take in browser memory.

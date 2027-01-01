@@ -11,6 +11,7 @@ export const microphoneBarHeights = weights.map(weight => 5 + weight * 36)
 export function startMicrophoneWaveform(
     stream: MediaStream,
     onFrame: (heights: readonly number[], voiceLevel: number) => void,
+    isPaused?: () => boolean,
 ): () => void {
     let context: AudioContext | null = null
     let source: MediaStreamAudioSourceNode | null = null
@@ -46,6 +47,11 @@ export function startMicrophoneWaveform(
 
         function draw(time: number) {
             if (stopped) return
+            if (isPaused?.()) {
+                lastTime = null
+                frameId = requestAnimationFrame(draw)
+                return
+            }
 
             const elapsed = lastTime === null ? 16 : Math.min(64, Math.max(1, time - lastTime))
             lastTime = time
