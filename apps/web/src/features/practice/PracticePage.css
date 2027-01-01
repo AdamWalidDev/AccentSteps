@@ -647,17 +647,6 @@ html:has(.discard-dialog[open]) {
     align-items: baseline;
 }
 
-/* Keep the outgoing feedback at its document position as the passage scrolls back. */
-.focus-word-card[inert] {
-    position: absolute;
-    inset-inline: 17px;
-    animation: feedback-exit 260ms ease-in forwards;
-}
-
-@keyframes feedback-exit {
-    to { opacity: 0; }
-}
-
 .recorder-control[data-retake] {
     position: relative;
     z-index: 1;

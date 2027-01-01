@@ -8,6 +8,7 @@ import { useCheckAllowance } from "./useCheckAllowance"
 import { maxRecordingSeconds, maxUploadBytes, prefetchToken, requestAssessment, startRecording, type CheckAction } from "./recording"
 import { completedTake, PracticeActivity } from "./practiceActivity"
 import type { RetakeOrigin } from "./retake"
+import { instantRecorder, pressFeedback } from "./recorderInteraction"
 import type { WordTiming } from "./wordAudio"
 
 export type RecorderStatus = "idle" | "starting" | "recording" | "stopping" | "analysing"
@@ -131,9 +132,12 @@ export default function PassageRecorder({
             }, maxSeconds)
             if (uploadsEnabled) pendingToken = prefetchToken(capture.signal)
             void count?.(recording ? "retake" : "record", pendingToken)
-            // Measure only after permission succeeds, before removing playback and feedback.
-            const button = againRef.current?.getBoundingClientRect()
-            setRetake(button ? { button, scrollY: window.scrollY } : null)
+            // Cancel restores the review scroll even when no animation is needed.
+            const again = againRef.current
+            setRetake(again ? {
+                scrollY: window.scrollY,
+                button: instantRecorder.matches ? undefined : again.getBoundingClientRect(),
+            } : null)
             setMicrophoneStream(stream)
             onTakeStart()
             onStatusChange("recording")
@@ -244,7 +248,7 @@ export default function PassageRecorder({
 
     const actions = (
         <>
-            <button ref={againRef} type="button" className={preview ? undefined : "start-recording"}
+            <button ref={againRef} type="button" className={preview ? undefined : "start-recording"} {...pressFeedback}
                 onClick={handleStartRecording} disabled={status !== "idle"}>
                 {preview ? (
                     <svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor"

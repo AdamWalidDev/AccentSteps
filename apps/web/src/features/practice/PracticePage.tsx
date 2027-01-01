@@ -59,7 +59,6 @@ export default function PracticePage({
 	const [review, setReview] = useState<Review>()
 	// Green words belong to the review. Only its initial presentation celebrates.
 	const [celebrating, setCelebrating] = useState(false)
-	const [exitTop, setExitTop] = useState<number>()
 	const showReview = status === "idle" || status === "starting"
 	const wide = useDesktopLayout()
 	const hasFeedback = showReview && !!review
@@ -202,14 +201,6 @@ export default function PracticePage({
 	function handleTakeStart() {
 		setCelebrating(false)
 		setRetakeTarget(guide)
-		const card = feedbackCard.current
-		// Let the old feedback recede with the page on a scrolled phone.
-		if (review && card && window.scrollY > 0 &&
-			window.matchMedia("(width < 800px) and (prefers-reduced-motion: no-preference)").matches) {
-			setExitTop(card.getBoundingClientRect().top + window.scrollY)
-		} else {
-			setExitTop(undefined)
-		}
 	}
 
 	function selectWord(index: number, moveFocus = false) {
@@ -393,14 +384,9 @@ export default function PracticePage({
 				</PassageRecorder>
 			</div>
 
-			{review && (showReview || (status === "recording" && exitTop !== undefined)) && (
+			{review && showReview && (
 				<section ref={feedbackCard} id="coach-feedback" className="focus-word-card" data-improved={improved || undefined} aria-labelledby="feedback-title"
-					tabIndex={-1} inert={!showReview}
-					style={{ top: showReview ? undefined : exitTop }}
-					onAnimationEnd={event => {
-						if (event.target === event.currentTarget) setExitTop(undefined)
-					}}
-				>
+					tabIndex={-1}>
 					<div className="feedback-intro">
 						<CoachFox pose={feedbackPose} />
 						<div className="feedback-summary">

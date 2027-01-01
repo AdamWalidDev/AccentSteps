@@ -277,6 +277,78 @@ test.describe("guest touch controls", () => {
         expect(calls).toEqual([])
     })
 
+    async function checkPressFeedback(page, session, control) {
+        await expect(control).toBeEnabled()
+        await control.scrollIntoViewIfNeeded()
+        const bounds = await control.boundingBox()
+        const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
+        const appearance = () => control.evaluate(el => {
+            const style = getComputedStyle(el)
+            return [style.backgroundColor, style.filter]
+        })
+        const idle = await appearance()
+        await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] })
+        expect(await appearance()).not.toEqual(idle)
+        expect(await control.boundingBox()).toEqual(bounds)
+        await session.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] })
+        expect(await appearance()).toEqual(idle)
+        await expect(control).toBeEnabled()
+    }
+
+    for (const [width, height] of [[360, 600], [844, 390]]) {
+        test(`Record again and Cancel respond on contact without retake motion at ${width}px`, async ({ page }) => {
+            await page.setViewportSize({ width, height })
+            const calls = await setup(page)
+            await page.route("**/guest/usage", route => route.fulfill({ json: { status: "available" } }))
+            await page.route("**/guest/check", route => route.fulfill({ json: { assessment: { words: [word] } } }))
+            await page.goto("/try")
+            await record(page)
+            const session = await page.context().newCDPSession(page)
+            const again = button(page, "Record again")
+            const cancel = page.getByRole("button", { name: /Cancel take/ })
+            const player = page.locator(".recorder-section audio")
+            await expect(button(page, "Play recording")).toBeEnabled()
+            const original = await player.getAttribute("src")
+            for (const reviewed of [false, true]) {
+                if (reviewed) {
+                    await button(page, "Check pronunciation").tap()
+                    await expect(page.locator("#coach-feedback")).toBeVisible()
+                    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }))
+                }
+                await checkPressFeedback(page, session, again)
+                await expect(player).toHaveAttribute("src", original)
+                // Capture the first layout before any short-lived fades or transforms can finish.
+                const scroll = await page.evaluate(() => {
+                    const section = document.querySelector(".recorder-section")
+                    const observer = new MutationObserver(() => {
+                        if (!section.querySelector(".cancel-take")) return
+                        observer.disconnect()
+                        window.retakeFrame = {
+                            transform: section.querySelector(".record-pill").style.transform,
+                            fades: [...section.querySelectorAll(".recorder-coach, .pill-stop, .cancel-take")]
+                                .map(el => getComputedStyle(el).animationName),
+                            feedback: !!document.querySelector("#coach-feedback"),
+                        }
+                    })
+                    observer.observe(section, { subtree: true, childList: true })
+                    return window.scrollY
+                })
+                await again.tap()
+                await expect(cancel).toBeInViewport()
+                expect(await page.evaluate(() => window.retakeFrame)).toEqual({
+                    transform: "", fades: ["none", "none", "none"], feedback: false,
+                })
+                await checkPressFeedback(page, session, cancel)
+                await expect(page.getByRole("timer")).toBeVisible()
+                await cancel.tap()
+                await expect(again).toBeFocused()
+                await expect(player).toHaveAttribute("src", original)
+                await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scroll)
+                expect(calls).toEqual(reviewed ? ["/guest/check"] : [])
+            }
+        })
+    }
+
     test("Start and Stop show touch feedback before release and ignore cancelled touches", async ({ page }) => {
         const calls = await setup(page)
         await page.route("**/guest/usage", route => route.fulfill({ json: { status: "available" } }))
