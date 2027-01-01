@@ -13,6 +13,7 @@ const paths = [
 export const config = {
     rewrites: [
         { source: "/try", destination: "/index.html" },
+        { source: "/try/", destination: "/index.html" },
         ...(origin ? paths.map(source => ({ source, destination: origin + source })) : []),
     ],
 }
