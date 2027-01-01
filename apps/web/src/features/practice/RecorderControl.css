@@ -96,7 +96,7 @@
     .idle-waveform { max-height: 1.65rem; }
 }
 
-.main-content .record-pill, .recorder-actions button, .preview-options button {
+.main-content .record-pill, .cancel-take, .recorder-actions button, .preview-options button {
     touch-action: manipulation;
 }
 
@@ -158,6 +158,8 @@
 
 /* Only tint the fill. Keep the hit area and label stationary. */
 .record-pill[data-pressed]::before,
+.recorder-actions .start-recording[data-pressed],
+.cancel-take[data-pressed],
 .recorder-control[data-state="starting"] .record-pill::before {
     filter: brightness(.84);
 }
@@ -299,6 +301,10 @@
 }
 
 .main-content .preview-options button:enabled:hover { color: #c73b06; }
+
+.main-content .preview-options button[data-pressed] {
+    background: #ffe5cc;
+}
 
 @media (max-width: 365px) {
     .preview-title, .preview-player { padding-inline: 0; gap: 3px; }

@@ -2,13 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import CoachFox from "./CoachFox"
 import { microphoneBarHeights, startMicrophoneWaveform } from "./microphoneWaveform"
 import { animateRetake, type RetakeOrigin } from "./retake"
+import { instantRecorder, pressFeedback } from "./recorderInteraction"
 import type { CheckAction } from "./recording"
 import type { RecorderStatus } from "./PassageRecorder"
 import "./RecorderControl.css"
 
 const checkGuardMs = 345
-// Landscape phones can be wider than the desktop breakpoint.
-const instantStop = window.matchMedia("(width < 800px), (any-pointer: coarse), (prefers-reduced-motion: reduce)")
 
 type ControlProps = {
     retake: RetakeOrigin | null
@@ -145,7 +144,7 @@ export default function RecorderControl({
         window.clearTimeout(stopTimer.current)
         stopTimer.current = window.setTimeout(() => setSettling(false), checkGuardMs)
         // On touchscreens, render the wave in the player without measuring or crossing the button.
-        waveOrigin.current = instantStop.matches ? undefined
+        waveOrigin.current = instantRecorder.matches ? undefined
             : pill.current?.querySelector(".live-waveform")?.getBoundingClientRect()
         onStop()
     }
@@ -169,7 +168,7 @@ export default function RecorderControl({
     }, [state])
 
     return (
-        <div className="recorder-control" data-state={state} data-retake={retake ? "" : undefined}>
+        <div className="recorder-control" data-state={state} data-retake={retake?.button ? "" : undefined}>
             {listeningCard ?? (
                 <div className="recorder-coach">
                     <CoachFox ref={fox} pose={preview ? "resting" : recording ? "listening" : analysing || starting ? "thinking" : "ready"} />
@@ -196,18 +195,12 @@ export default function RecorderControl({
             )}
             <button ref={pill} type="button" className="record-pill"
                 disabled={starting || status === "stopping" || analysing || (!!preview && (settling || preparingCheck))}
-                onPointerDown={event => {
-                    // Show contact immediately, even when mobile :active is delayed.
-                    if (event.button !== 0 || event.currentTarget.disabled) return
-                    pressedCheck.current = !!preview
-                    if (!preview) event.currentTarget.dataset.pressed = ""
-                }}
-                onPointerUp={event => { delete event.currentTarget.dataset.pressed }}
-                onPointerLeave={event => { delete event.currentTarget.dataset.pressed }}
-                onPointerCancel={event => {
-                    delete event.currentTarget.dataset.pressed
-                    pressedCheck.current = false
-                }}
+                {...(preview ? {
+                    onPointerDown: event => {
+                        pressedCheck.current = event.button === 0 && !event.currentTarget.disabled
+                    },
+                    onPointerCancel: () => { pressedCheck.current = false },
+                } : pressFeedback)}
                 onKeyDown={event => {
                     if (event.repeat && event.key === "Enter") event.preventDefault()
                 }}
@@ -250,7 +243,7 @@ export default function RecorderControl({
                 )}
             </button>
             {recording && (
-                <button type="button" className="cancel-take" onClick={() => {
+                <button type="button" className="cancel-take" {...pressFeedback} onClick={() => {
                     pill.current?.focus({ preventScroll: true })
                     onCancel()
                 }}>

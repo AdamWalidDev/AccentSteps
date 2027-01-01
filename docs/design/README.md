@@ -38,10 +38,12 @@ banner and passage in place so the learner can find the word they just read.
   button, waveform, elapsed time and total duration. Tap the waveform or use
   the arrow keys to seek. Guests, timed-out or oversized takes and
   learners making a new take with no checks left go directly to local review.
-- **Record again** keeps the review visible until the microphone is ready.
-  Expand the tapped button directly into the live waveform over 300 ms, bringing
-  the passage back into view at the same pace. Skip the initial microphone and
-  Start recording label. With reduced motion, switch directly to the live pill.
+- **Record again** and **Cancel take** respond visually on contact. Activate
+  them on release so a cancelled touch leaves the current take alone.
+  Keep the review visible until the microphone is ready. On touchscreens,
+  narrow layouts and with reduced motion, switch directly to the live waveform
+  with Stop and Cancel in view. On other desktops, expand the button into
+  the waveform and bring the passage into view over 300 ms.
 - **Guided retakes** underline the selected word in teal once the microphone
   starts. Use the same passage occurrence and coaching sound as the last
   assessment. The fox says “Focus on the ‘th’ in ‘through’” above the timer.

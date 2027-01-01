@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { animateRetake } from "../src/features/practice/retake.ts"
 
-function setup(t, reduced = false) {
+function setup(t, instant = false) {
     const saved = new Map(["window", "requestAnimationFrame", "cancelAnimationFrame"]
         .map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]))
     t.after(() => {
@@ -16,7 +16,6 @@ function setup(t, reduced = false) {
     globalThis.cancelAnimationFrame = () => { next = undefined }
     globalThis.window = {
         innerHeight: 720, scrollY: 0,
-        matchMedia: () => ({ matches: reduced }),
         scrollTo({ top }) { this.scrollY = top },
     }
     t.mock.method(performance, "now", () => 0)
@@ -25,7 +24,7 @@ function setup(t, reduced = false) {
         closest: () => page, style: {},
         getBoundingClientRect: () => ({ left: 20, top: 500, bottom: 560, width: 320, height: 60 }),
     }
-    const origin = { button: { left: 16, top: 660, width: 160, height: 48 }, scrollY: 300 }
+    const origin = { button: instant ? undefined : { left: 16, top: 660, width: 160, height: 48 }, scrollY: 300 }
     const cancel = animateRetake(pill, origin)
     return { pill, page, cancel, advance: time => next?.(time) }
 }
@@ -60,7 +59,7 @@ test("leaving mid-retake releases the page height and cancels pending scrolls", 
     assert.equal(page.style.minHeight, "100svh")
 })
 
-test("reduced motion goes straight to the live layout", t => {
+test("an instant retake goes straight to the live layout without resizing the button", t => {
     const { pill, page, advance } = setup(t, true)
     assert.equal(window.scrollY, 0)
     assert.equal(page.style.minHeight, "100svh")

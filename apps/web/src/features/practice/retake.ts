@@ -1,20 +1,20 @@
-export type RetakeOrigin = { button: DOMRect; scrollY: number }
+export type RetakeOrigin = { button?: DOMRect; scrollY: number }
 
 // Run before paint, once the review has been replaced by the recording layout.
 export function animateRetake(pill: HTMLButtonElement, origin: RetakeOrigin) {
-    const pageStyle = pill.closest("main")?.style
-    if (!pageStyle) return
-
-    const from = origin.button
-    const to = pill.getBoundingClientRect()
     // Return to the passage while keeping Stop and Cancel reachable on short screens.
     const currentScroll = window.scrollY
-    const bottom = (pill.parentElement?.getBoundingClientRect().bottom ?? to.bottom) + currentScroll
+    const bottom = (pill.parentElement ?? pill).getBoundingClientRect().bottom + currentScroll
     const target = Math.max(0, bottom + 16 - window.innerHeight)
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!origin.button) {
         window.scrollTo({ top: target, behavior: "instant" })
         return
     }
+
+    const pageStyle = pill.closest("main")?.style
+    if (!pageStyle) return
+    const from = origin.button
+    const to = pill.getBoundingClientRect()
 
     // Removing feedback can clamp scrollY immediately. Restore the old scroll
     // range for the duration of the animation, then release the extra space.
