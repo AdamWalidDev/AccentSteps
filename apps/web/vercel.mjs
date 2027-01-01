@@ -7,7 +7,7 @@ if (origin && !/^https:\/\/[a-z0-9-]+\.onrender\.com$/i.test(origin)) {
 
 const paths = [
     "/auth/:path*", "/admin/:path*", "/guest/:path*", "/antiforgery-token",
-    "/recordings/:path*", "/practice-activity", "/feedback",
+    "/recordings/:path*", "/recommendations/:path*", "/practice-activity", "/feedback",
 ]
 
 export const config = {

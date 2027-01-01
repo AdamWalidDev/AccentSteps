@@ -12,6 +12,7 @@ export default defineConfig({
       '/antiforgery-token': 'http://localhost:5071',
       '/practice-activity': 'http://localhost:5071',
       '/recordings': 'http://localhost:5071',
+      '/recommendations': 'http://localhost:5071',
       '/feedback': 'http://localhost:5071',
     },
   },

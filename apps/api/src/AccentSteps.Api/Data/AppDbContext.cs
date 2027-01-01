@@ -14,6 +14,8 @@ namespace AccentSteps.Api.Data
 		public DbSet<DailyPracticeActivity> DailyPracticeActivities =>
 			Set<DailyPracticeActivity>();
 
+		public DbSet<DailyRecommendation> DailyRecommendations => Set<DailyRecommendation>();
+
 		public DbSet<WordAssessment> WordAssessments => Set<WordAssessment>();
 
 		public DbSet<WordProgress> WordProgress => Set<WordProgress>();
@@ -31,6 +33,13 @@ namespace AccentSteps.Api.Data
 
 		public DbSet<DailyFeedbackUsage> DailyFeedbackUsages =>
 			Set<DailyFeedbackUsage>();
+
+		// In the caller's transaction, keep assessment and daily-set updates for
+		// this account in order, even when two browser tabs finish together.
+		internal Task LockPracticeAsync(string userId, CancellationToken token) =>
+			Database.ExecuteSqlAsync($"""
+				SELECT 1 FROM "AspNetUsers" WHERE "Id" = {userId} FOR NO KEY UPDATE
+				""", token);
 
 		protected override void OnModelCreating(ModelBuilder builder)
 		{

@@ -7,6 +7,9 @@ import { readInvitation } from './features/auth/invitations'
 import './features/auth/Invitations.css'
 import './App.css'
 import LessonSelectionPage from './features/practice/Lessons/LessonSelectionPage'
+import PipHome from './features/practice/Pip/PipHome'
+import DailyPractice from './features/practice/Pip/DailyPractice'
+import { useDailyPractice } from './features/practice/Pip/useDailyPractice'
 import PracticePage from './features/practice/PracticePage'
 import { PracticeActivity, createPracticeCounter } from './features/practice/practiceActivity'
 import PracticeSummary from './features/practice/PracticeSummary'
@@ -168,7 +171,8 @@ export default function App() {
 
 	return (
 		<PracticeActivity.Provider value={countPractice}>
-			<PracticeScreens trial={trial} key={trial ? 'trial' : guestMode ? 'guest' : 'account'} account={account} uploadsEnabled={uploadsEnabled}>
+			<PracticeScreens trial={trial} key={trial ? 'trial' : guestMode ? 'guest' : user?.email ?? 'account'}
+				email={user?.email} account={account} uploadsEnabled={uploadsEnabled}>
 				{authError && <p role="alert">{authError}</p>}
 				{uploadsConfigured && guestMode && (
 					<div className="account-bar guest-account">
@@ -202,11 +206,13 @@ export default function App() {
 	)
 }
 
-type PracticeScreensProps = { trial: boolean; account?: AccountAction; uploadsEnabled: boolean; children: ReactNode }
+type PracticeScreensProps = { email?: string | null; trial: boolean; account?: AccountAction; uploadsEnabled: boolean; children: ReactNode }
 
-function PracticeScreens({ trial, account, uploadsEnabled, children }: PracticeScreensProps) {
+function PracticeScreens({ email, trial, account, uploadsEnabled, children }: PracticeScreensProps) {
 	const navigation = usePracticeNavigation(trial ? 1 : undefined)
-	const { practice } = navigation
+	const { practice, daily } = navigation
+	const recommendations = useDailyPractice(uploadsEnabled, !practice, daily?.date)
+	const { plan } = recommendations
 	const [session, setSession] = useState<PracticeSession>()
 	const [recapHidden, setRecapHidden] = useState(false)
 	const [selectedDifficulty, setSelectedDifficulty] = useState<Passage['difficulty'] | null>(null)
@@ -217,6 +223,12 @@ function PracticeScreens({ trial, account, uploadsEnabled, children }: PracticeS
 		setRecapHidden(false)
 		navigation.showRecap()
 	}
+
+	if (uploadsEnabled && daily && plan && daily.date === plan.practiceDate) return (
+		<DailyPractice key={navigation.pageKey} navigation={navigation} plan={plan} initialWord={daily.wordId}
+			onComplete={recommendations.complete} saveError={recommendations.saveError}
+			slow={slowExamples} onSlowChange={setSlowExamples} />
+	)
 
 	if (practice) return (
 		<PracticePage
@@ -237,6 +249,9 @@ function PracticeScreens({ trial, account, uploadsEnabled, children }: PracticeS
 
 	return (
 		<LessonSelectionPage
+			daily={uploadsEnabled && !recommendations.failed && <PipHome email={email} plan={plan}
+				openWord={navigation.startDaily} openLesson={navigation.startPractice} />}
+			onRetryDaily={uploadsEnabled && recommendations.failed ? recommendations.retry : undefined}
 			account={account}
 			menu={navigation.menu}
 			selectedDifficulty={selectedDifficulty}

@@ -41,6 +41,7 @@ builder.Services.AddScoped<FeedbackLimitService>();
 builder.Services.AddScoped<RecordingLimitService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<WordAssessmentService>();
+builder.Services.AddScoped<RecommendationService>();
 builder.Services.AddScoped<RecordingCheckService>();
 builder.Services.AddScoped<GuestTrialService>();
 builder.Services.AddRateLimiter(options =>
@@ -252,6 +253,7 @@ app.MapGet("/antiforgery-token", (IAntiforgery antiforgery, HttpContext context)
 app.MapAuthEndpoints();
 app.MapAdminEndpoints();
 app.MapRecordingsEndpoints();
+app.MapRecommendationEndpoints();
 app.MapGuestTrialEndpoints();
 app.MapFeedbackEndpoints();
 app.MapPracticeActivityEndpoints();

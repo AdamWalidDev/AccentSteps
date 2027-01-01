@@ -8,18 +8,6 @@ public sealed class WordAssessmentService(AppDbContext db)
 	// Match reviewThreshold in focusWord.ts. Do not infer a sound from a word score.
 	private const double ReviewThreshold = 80;
 
-	// Only persist known catalog IDs. Neither the submitted passage nor the speech
-	// transcript is a trusted source of vocabulary. Checked against passage.ts in tests.
-	private static readonly HashSet<string> Catalog = new("""
-		a afternoon alive an and anything appointment around attention before blueberry both broke but
-		can casting challenging city clouds coffee come could cream darkness day do earlier every find
-		finished first fix flickered for friday's from get glow go golden good gray have helps hi hum
-		hurried i if in is issues it landscape large launch life lights little look make morning muffin
-		need next of our over people please promising rain rainy results round shelter sky sounds step
-		still streets sun tests that the thirty this three through thursday to top traffic trail two
-		view was we were wet with worth you
-		""".Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
-
 	private static string WordId(string word) =>
 		word.Trim().Trim('.', ',', '!', '?', ';', ':').Replace('’', '\'').ToLowerInvariant();
 
@@ -33,7 +21,7 @@ public sealed class WordAssessmentService(AppDbContext db)
 		string passage, SpeechAssessment assessment)
 	{
 		var targets = passage.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-			.Select(WordId).Where(Catalog.Contains).ToHashSet();
+			.Select(WordId).Where(PracticeCatalog.WordIds.Contains).ToHashSet();
 		var outcomes = new List<WordAssessment>();
 		foreach (var group in assessment.Words.Where(Reliable).GroupBy(word => WordId(word.Word)))
 		{
@@ -77,9 +65,7 @@ public sealed class WordAssessmentService(AppDbContext db)
 		await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 		// Serialize only the short database writes for this learner, including creation
 		// of a first schedule when two different passages finish at the same time.
-		await db.Database.ExecuteSqlAsync($"""
-			SELECT 1 FROM "AspNetUsers" WHERE "Id" = {userId} FOR NO KEY UPDATE
-			""", cancellationToken);
+		await db.LockPracticeAsync(userId, cancellationToken);
 		if (await db.WordAssessments.AnyAsync(row => row.UserId == userId && row.TakeId == takeId, cancellationToken))
 			return;
 
@@ -98,6 +84,11 @@ public sealed class WordAssessmentService(AppDbContext db)
 		}
 
 		await UpdateSoundsAsync(userId, locale, localDate, outcomes, cancellationToken);
+
+		var daily = await db.DailyRecommendations.SingleOrDefaultAsync(row =>
+			row.UserId == userId && row.TargetLocale == locale && row.PracticeDate == localDate, cancellationToken);
+		if (daily is not null)
+			foreach (var id in ids) daily.MarkPractised(id);
 		await db.SaveChangesAsync(cancellationToken);
 		await transaction.CommitAsync(cancellationToken);
 	}

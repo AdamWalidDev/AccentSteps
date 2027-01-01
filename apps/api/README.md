@@ -278,8 +278,9 @@ even if expired rows still await cleanup.
 
 ## Word and sound review schedules
 
-Apply `AddWordProgress`, `AddWordAssessments` and `AddSoundProgress` in order
-before starting the updated API. A completed signed-in pronunciation check
+Apply `AddWordProgress`, `AddWordAssessments`, `AddSoundProgress` and
+`AddDailyRecommendations` in order before starting the updated API.
+A completed signed-in pronunciation check
 writes one pass or miss per eligible catalog word and take. Local practice,
 guest checks, coaching requests and result recovery do not write history.
 Existing word history stays intact. Only new checks with phoneme scores
@@ -291,7 +292,7 @@ local day at submission. The browser sends `utcOffsetMinutes` east of UTC
 original day. Usage limits still follow UTC.
 
 Match timed, scored words to both the submitted passage and the catalog
-in `WordAssessmentService`. Keep this vocabulary in sync with `passage.ts`.
+in `PracticeCatalog`. Keep this vocabulary in sync with `passage.ts`.
 As in the practice screen, 80 or above passes. Skip invalid scores, missing
 timings, insertions, omissions and conflicting results for a repeated word.
 Word history stores the account, take ID, locale, catalog word ID, local
@@ -328,13 +329,60 @@ account, target locale and sound. Two misses on /θ/ in **three** and
 cycle. Only treat a difficulty as recurring after at least two such days.
 After retirement, the next miss starts a new cycle at one.
 
+### Daily recommendations
+
+For a signed-in learner, request
+`GET /recommendations/daily?utcOffsetMinutes=60&difficulty=Intermediate`.
+Use the same offset as recording checks. The offset defaults to zero.
+The optional difficulty is `Beginner`, `Intermediate` or `Advanced`.
+Omit it to consider every lesson. The server chooses the account and
+target accent. The first request saves one set per account, accent and
+local day. Refreshing or changing filters keeps that set until tomorrow.
+
+The response contains the local `practiceDate`, `targetLocale`, optional
+`phoneme`, an `explanation`, `words` and the recommended `passage`.
+Each word has a stable `wordId`, display text in `word`, a `kind` of
+`review` or `new`, and a `completed` flag. For playback, look up its own
+`passageId` and zero-based `exampleWordIndex` in `passage.ts`. The best
+example for one word can be in a different lesson from the suggested
+passage. No recommendation or completion request calls a speech,
+coaching or synthesis provider.
+
+- Rank due words and sounds by repeated misses on distinct local days
+  in the last 30 days, then earliest due date and stable ID. A single
+  miss can trigger review without establishing a pattern.
+- Choose up to two due words for the same assessed sound. A missed
+  sound in a passing word can supply an example if the word has no
+  schedule. Keep the highest ranked due word unless an unrelated
+  sound has stronger recurring evidence.
+- Add at most one unfamiliar example from the American English sound
+  index. Previously assessed and scheduled words and locally completed
+  new words are ineligible. With only word evidence, return due words
+  without assigning a sound. With nothing due, offer a starter passage.
+- Choose the eligible lesson covering the most distinct target words,
+  breaking ties by the number of matching sound examples and lesson ID.
+
+A completed pronunciation check marks its matching words practised on
+the existing set, regardless of pass or miss. To mark a local exercise,
+send `POST /recommendations/daily/complete` with the antiforgery header
+and a JSON body using the date and ID from the set.
+
+```json
+{"practiceDate":"2027-01-02","wordId":"three","utcOffsetMinutes":60}
+```
+
+Repeated completions return 204. A stale date returns 409 and a word
+outside the learner’s set returns 404. Local completion never changes
+assessment history, mastery or allowances. Account deletion removes
+saved sets.
+
 ### Checking the schedules
 
 Run the schedule and database checks with the same prerequisites and
 Release build as the tests below.
 
 ```sh
-node --test apps/api/tests/wordProgress.test.mjs
+node --test apps/api/tests/wordProgress.test.mjs apps/api/tests/recommendations.test.mjs
 ```
 
 ## Offline upload, feedback and analytics tests

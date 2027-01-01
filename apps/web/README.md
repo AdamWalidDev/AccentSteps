@@ -74,6 +74,22 @@ export default defineConfig([
 
 ```
 
+## Daily practice with Pip
+
+Signed-in testers and admins get a daily plan on the Lessons page. The API
+uses the browser’s local UTC offset to pick the practice date. Apply the
+`AddDailyRecommendations` migration before enabling the API-backed homepage.
+When there are no due words, Pip offers the recommended passage. If the
+service is unavailable, lessons still work and the page offers a retry.
+
+A finished word recording saves the word ID and practice date. Only
+**Check pronunciation** submits audio. Skipping and local retries do not
+advance the review schedule. The examples use the existing timed lesson MP3s.
+
+Run `npm run test:browser -- tests/browser/pip.spec.mjs` for the daily flow.
+Setting `PIP_PREVIEW` to a directory saves mobile and desktop screenshots
+with sample data during this run.
+
 ## Pocket Coach browser regression tests
 
 From `apps/web`:

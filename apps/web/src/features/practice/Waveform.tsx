@@ -6,7 +6,7 @@ type WaveformProps = {
     compact?: boolean
     audioBlob?: Blob
     progress: number
-    onDuration: (duration: number) => void
+    onDuration?: (duration: number) => void
 }
 
 export default function Waveform({ audioBlob, progress, onDuration, compact }: WaveformProps) {
@@ -23,7 +23,7 @@ export default function Waveform({ audioBlob, progress, onDuration, compact }: W
                 if (!active || !audio) return
 
                 // Some MediaRecorder blobs report an infinite media duration until playback ends.
-                onDuration(audio.duration)
+                onDuration?.(audio.duration)
                 setBars(waveformBars(audio.getChannelData(0), compact ? 35 : 60))
             })
             .catch(error => {

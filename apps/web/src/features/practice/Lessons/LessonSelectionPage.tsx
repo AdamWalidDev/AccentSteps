@@ -13,6 +13,8 @@ type LessonSelectionPageProps = {
   menu: PracticeNavigation["menu"];
   account?: AccountAction;
   children?: ReactNode;
+  daily?: ReactNode;
+  onRetryDaily?: () => void;
   selectedDifficulty: Passage["difficulty"] | null;
   onDifficultyChange: (difficulty: Passage["difficulty"] | null) => void;
   session?: PracticeSession;
@@ -25,6 +27,8 @@ export default function LessonSelectionPage({
   account,
   menu,
   children,
+  daily,
+  onRetryDaily,
   session,
   recapHidden,
   onRecapHidden,
@@ -36,6 +40,12 @@ export default function LessonSelectionPage({
   const compact = !wide || !!session;
   const showFeaturedHeading = !wide && !session;
   const main = useRef<HTMLElement>(null);
+
+  function browseLessons() {
+    const title = main.current?.querySelector<HTMLElement>(".lesson-intro h1");
+    title?.focus({ preventScroll: true });
+    title?.scrollIntoView({ block: "start" });
+  }
 
   function toggleRecap(hidden: boolean) {
     onRecapHidden(hidden);
@@ -67,8 +77,10 @@ export default function LessonSelectionPage({
           width="30"
           height="20"
         />
+        {wide && daily && <button type="button" className="pip-browse" onClick={browseLessons}>All lessons</button>}
         {wide ? <span>American English</span> : (
-          <MobileMenu menu={menu} account={account} onPassage={onStartPractice} />
+          <MobileMenu menu={menu} account={account} onPassage={onStartPractice}
+            onLessons={daily ? () => menu.leave(() => requestAnimationFrame(browseLessons)) : undefined} />
         )}
       </header>
       <main
@@ -80,9 +92,10 @@ export default function LessonSelectionPage({
         {session && !recapHidden && (
           <SessionRecap session={session} wide={wide} onDismiss={() => toggleRecap(true)} onStartPractice={onStartPractice} />
         )}
+        {daily}
         <header className="lesson-intro">
-          {!session && <p className="lesson-eyebrow">YOUR DAILY PRACTICE</p>}
-          <h1>Choose your lesson</h1>
+          {!session && !daily && <p className="lesson-eyebrow">YOUR DAILY PRACTICE</p>}
+          <h1 tabIndex={daily ? -1 : undefined}>Choose your lesson</h1>
           {session && recapHidden && (
             <button type="button" className="recap-restore" onClick={() => toggleRecap(false)}>
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor"
@@ -92,8 +105,8 @@ export default function LessonSelectionPage({
               Show recap
             </button>
           )}
-          {!session && <p className="lesson-greeting">A little practice, every day.</p>}
-          {!session && wide && <CoachFox pose="ready" />}
+          {!session && !daily && <p className="lesson-greeting">A little practice, every day.</p>}
+          {!session && !daily && wide && <CoachFox pose="ready" />}
         </header>
         {children}
         <div className="difficulty-filters" role="group" aria-label="Filter by difficulty">
@@ -188,6 +201,11 @@ export default function LessonSelectionPage({
             </section>
           )}
         </section>
+        {onRetryDaily && (
+          <div className="pip-error" aria-live="polite">
+            Today’s practice is unavailable. <button type="button" onClick={onRetryDaily}>Try again</button>
+          </div>
+        )}
       </main>
     </div>
   );

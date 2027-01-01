@@ -94,6 +94,39 @@ namespace AccentSteps.Api.Migrations
                     b.ToTable("DailyPracticeActivities");
                 });
 
+            modelBuilder.Entity("AccentSteps.Api.Data.DailyRecommendation", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TargetLocale")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("PracticeDate")
+                        .HasColumnType("date");
+
+                    b.PrimitiveCollection<string[]>("CompletedWordIds")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("NewWordId")
+                        .HasColumnType("text");
+
+                    b.Property<int>("PassageId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Phoneme")
+                        .HasColumnType("text");
+
+                    b.PrimitiveCollection<string[]>("ReviewWordIds")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.HasKey("UserId", "TargetLocale", "PracticeDate");
+
+                    b.ToTable("DailyRecommendations");
+                });
+
             modelBuilder.Entity("AccentSteps.Api.Data.DailyRecordingUsage", b =>
                 {
                     b.Property<string>("UserId")
@@ -493,6 +526,17 @@ namespace AccentSteps.Api.Migrations
                 });
 
             modelBuilder.Entity("AccentSteps.Api.Data.DailyPracticeActivity", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("AccentSteps.Api.Data.DailyRecommendation", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", "User")
                         .WithMany()
