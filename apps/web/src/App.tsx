@@ -14,11 +14,12 @@ import { useDesktopLayout } from './features/practice/useDesktopLayout'
 import type { AccountAction } from './features/practice/MobileMenu'
 import type { Passage } from './features/practice/passage'
 import { usePracticeNavigation } from './features/practice/usePracticeNavigation'
+import { isTrialLink, withoutTrial } from './features/practice/trialLink'
 import type { PracticeSession } from './features/practice/Lessons/practiceSession'
 
 const uploadsConfigured = import.meta.env.DEV || import.meta.env.VITE_ENABLE_UPLOAD === 'true'
 
-const trialLink = uploadsConfigured && new URLSearchParams(location.search).get("try") === "1"
+const trialLink = uploadsConfigured && isTrialLink(new URL(location.href))
 const guestKey = 'accentsteps.guest'
 
 function readGuestMode() {
@@ -78,9 +79,7 @@ export default function App() {
 		setGuest(enabled)
 		if (!enabled) {
 			setTrial(false)
-			const url = new URL(location.href)
-			url.searchParams.delete("try")
-			history.replaceState(history.state, "", url)
+			history.replaceState(history.state, "", withoutTrial(new URL(location.href)))
 		}
 		try {
 			if (enabled) sessionStorage.setItem(guestKey, '1')

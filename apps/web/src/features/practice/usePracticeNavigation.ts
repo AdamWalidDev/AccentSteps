@@ -2,6 +2,7 @@ import { useEffectEvent, useLayoutEffect, useRef, useState } from "react"
 import type { SoundFocus } from "./Lessons/practiceSession"
 import type { RecorderStatus } from "./PassageRecorder"
 import { useDesktopLayout } from "./useDesktopLayout"
+import { withoutTrial } from "./trialLink"
 
 type Practice = { id: number; target?: SoundFocus }
 type Visit = { key: string; practice?: Practice; menu?: boolean; pageKey?: string }
@@ -128,8 +129,10 @@ export function usePracticeNavigation(initialPassage?: number) {
         // A shared sample opens directly, with Lessons one step behind it.
         const [home, sample] = entries.current
         if (history.state?.accentSteps !== sample?.visit.key || !sample) {
-            history.replaceState({ accentSteps: home.visit.key }, "")
-            if (sample) history.pushState({ accentSteps: sample.visit.key }, "")
+            // Mobile sign-in returns to this entry via history.go().
+            const url = new URL(location.href)
+            history.replaceState({ accentSteps: home.visit.key }, "", sample ? withoutTrial(url) : url)
+            if (sample) history.pushState({ accentSteps: sample.visit.key }, "", url)
         }
         const pop = (event: PopStateEvent) => onPop(event)
         window.addEventListener("popstate", pop)

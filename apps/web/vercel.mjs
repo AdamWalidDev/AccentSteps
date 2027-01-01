@@ -11,5 +11,8 @@ const paths = [
 ]
 
 export const config = {
-    rewrites: origin ? paths.map(source => ({ source, destination: origin + source })) : [],
+    rewrites: [
+        { source: "/try", destination: "/index.html" },
+        ...(origin ? paths.map(source => ({ source, destination: origin + source })) : []),
+    ],
 }
