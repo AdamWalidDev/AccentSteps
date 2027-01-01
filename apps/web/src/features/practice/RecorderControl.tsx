@@ -62,7 +62,11 @@ function RecordingTimer({ cue, maxSeconds }: { cue?: string; maxSeconds: number 
     )
 }
 
-function LiveWaveform({ stream, fox }: { stream: MediaStream | null; fox: RefObject<SVGSVGElement | null> }) {
+function LiveWaveform({ stream, fox, cancelButton }: {
+    stream: MediaStream | null
+    fox: RefObject<SVGSVGElement | null>
+    cancelButton: RefObject<HTMLButtonElement | null>
+}) {
     const svg = useRef<SVGSVGElement>(null)
 
     useEffect(() => {
@@ -89,7 +93,10 @@ function LiveWaveform({ stream, fox }: { stream: MediaStream | null; fox: RefObj
         function updateMotion() {
             stop?.()
             if (reduced.matches) draw(microphoneBarHeights, 0)
-            else if (stream) stop = startMicrophoneWaveform(stream, draw)
+            else if (stream) {
+                // Pause only the meter on contact. An interrupted press leaves the take running.
+                stop = startMicrophoneWaveform(stream, draw, () => cancelButton.current?.hasAttribute("data-pressed") ?? false)
+            }
         }
         updateMotion()
         reduced.addEventListener("change", updateMotion)
@@ -98,7 +105,7 @@ function LiveWaveform({ stream, fox }: { stream: MediaStream | null; fox: RefObj
             reduced.removeEventListener("change", updateMotion)
             coach?.style.removeProperty("--voice")
         }
-    }, [stream, fox])
+    }, [stream, fox, cancelButton])
 
     return (
         <svg className="live-waveform" ref={svg} viewBox="0 -36 238 72" preserveAspectRatio="none" fill="currentColor">
@@ -115,6 +122,7 @@ export default function RecorderControl({
     preparingCheck, onCheck, children,
 }: ControlProps) {
     const pill = useRef<HTMLButtonElement>(null)
+    const cancelButton = useRef<HTMLButtonElement>(null)
     const fox = useRef<SVGSVGElement>(null)
     const waveOrigin = useRef<DOMRect | undefined>(undefined)
     const caption = useRef<HTMLDivElement>(null)
@@ -226,7 +234,7 @@ export default function RecorderControl({
                     </span>
                 ) : starting || recording ? (
                     <span className="pill-recording" aria-hidden="true">
-                        <LiveWaveform stream={stream} fox={fox} />
+                        <LiveWaveform stream={stream} fox={fox} cancelButton={cancelButton} />
                         <span className="pill-stop">{starting ? "Starting…" : "Stop"}</span>
                     </span>
                 ) : (
@@ -243,7 +251,7 @@ export default function RecorderControl({
                 )}
             </button>
             {recording && (
-                <button type="button" className="cancel-take" {...pressFeedback} onClick={() => {
+                <button ref={cancelButton} type="button" className="cancel-take" {...pressFeedback} onClick={() => {
                     pill.current?.focus({ preventScroll: true })
                     onCancel()
                 }}>

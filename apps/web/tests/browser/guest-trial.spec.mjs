@@ -349,6 +349,53 @@ test.describe("guest touch controls", () => {
         })
     }
 
+    test("holding Cancel take pauses only the waveform on first takes and retakes", async ({ page }) => {
+        const calls = await setup(page)
+        await page.route("**/guest/usage", route => route.fulfill({ json: { status: "available" } }))
+        await page.goto("/try")
+        const session = await page.context().newCDPSession(page)
+        const cancel = page.getByRole("button", { name: /Cancel take/ })
+        await page.evaluate(() => {
+            const read = AnalyserNode.prototype.getFloatTimeDomainData
+            AnalyserNode.prototype.getFloatTimeDomainData = function (samples) {
+                window.waveformReads++
+                return read.call(this, samples)
+            }
+            window.MediaRecorder = class extends MediaRecorder {
+                constructor(stream) {
+                    super(stream)
+                    window.waveformReads = 0
+                    window.activeRecorder = this
+                }
+            }
+        })
+        const reads = () => page.evaluate(() => window.waveformReads)
+        for (const action of ["Start recording", "Record again"]) {
+            if (action === "Record again") await record(page)
+            await button(page, action).tap()
+            await cancel.scrollIntoViewIfNeeded()
+            await expect.poll(reads).toBeGreaterThan(0)
+            const recorder = await page.evaluateHandle(() => window.activeRecorder)
+            const bounds = await cancel.boundingBox()
+            const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
+            await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] })
+            const held = await reads()
+            await page.evaluate(async () => {
+                for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+            })
+            expect(await reads()).toBe(held)
+            expect(await recorder.evaluate(r => r.state)).toBe("recording")
+            await session.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] })
+            await expect.poll(reads).toBeGreaterThan(held)
+            expect(await recorder.evaluate(r => r.state)).toBe("recording")
+            await cancel.tap()
+            await expect(button(page, action)).toBeEnabled()
+            expect(await recorder.evaluate(r => r.stream.getAudioTracks()[0].readyState)).toBe("ended")
+            await recorder.dispose()
+        }
+        expect(calls).toEqual([])
+    })
+
     test("Start and Stop show touch feedback before release and ignore cancelled touches", async ({ page }) => {
         const calls = await setup(page)
         await page.route("**/guest/usage", route => route.fulfill({ json: { status: "available" } }))

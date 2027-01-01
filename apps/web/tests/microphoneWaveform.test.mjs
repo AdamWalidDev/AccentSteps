@@ -160,6 +160,34 @@ test("the 35-bar recording pill tapers at both ends and responds on both sides",
     assert.ok(heights[26] > heights[17] + 20)
 })
 
+test("pausing skips microphone analysis and drawing until the same meter resumes", async t => {
+    const audio = audioEnvironment(t)
+    const onFrame = mock.fn()
+    let paused = false
+    const stop = startMicrophoneWaveform(audio.stream, onFrame, () => paused)
+    audio.onCleanup(stop)
+    await flushPromises()
+    const reads = audio.contexts[0].analyser.getFloatTimeDomainData.mock
+    audio.advance()
+    paused = true
+    audio.advance(10)
+    assert.equal(reads.callCount(), 1)
+    assert.equal(onFrame.mock.callCount(), 1)
+
+    paused = false
+    audio.advance()
+    assert.equal(reads.callCount(), 2)
+    assert.equal(onFrame.mock.callCount(), 2)
+    assert.equal(audio.contexts.length, 1)
+    assert.equal(audio.frames.size, 1)
+
+    paused = true
+    audio.advance()
+    stop()
+    assert.equal(audio.frames.size, 0)
+    assert.equal(audio.track.stop.mock.callCount(), 0)
+})
+
 test("cleanup releases analysis without stopping the recorder's microphone stream", async t => {
     const audio = audioEnvironment(t)
     const onFrame = mock.fn()
