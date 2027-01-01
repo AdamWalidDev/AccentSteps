@@ -8,14 +8,14 @@ test("Vercel forwards only the API paths to the configured Render service", asyn
         else process.env.RENDER_API_ORIGIN = original
     })
     delete process.env.RENDER_API_ORIGIN
-    const trial = { source: "/try", destination: "/index.html" }
-    assert.deepEqual((await import("../vercel.mjs?demo")).config.rewrites, [trial])
+    const trial = ["/try", "/try/"].map(source => ({ source, destination: "/index.html" }))
+    assert.deepEqual((await import("../vercel.mjs?demo")).config.rewrites, trial)
     process.env.RENDER_API_ORIGIN = "https://example.onrender.com/"
     const { config } = await import("../vercel.mjs?api")
     const paths = ["/auth/:path*", "/admin/:path*", "/guest/:path*", "/antiforgery-token",
         "/recordings/:path*", "/practice-activity", "/feedback"]
     assert.deepEqual(config.rewrites, [
-        trial,
+        ...trial,
         ...paths.map(source => ({ source, destination: "https://example.onrender.com" + source })),
     ])
     process.env.RENDER_API_ORIGIN = "https://example.onrender.com.invalid"
