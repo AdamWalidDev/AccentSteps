@@ -5,7 +5,8 @@ import { useDesktopLayout } from "./useDesktopLayout"
 import { withoutTrial } from "./trialLink"
 
 type Practice = { id: number; target?: SoundFocus }
-type Visit = { key: string; practice?: Practice; menu?: boolean; pageKey?: string }
+type DailyVisit = { date: string; wordId: string }
+type Visit = { key: string; daily?: DailyVisit; practice?: Practice; menu?: boolean; pageKey?: string }
 
 // Only this opaque key goes into browser history. Keys must also be distinct
 // across reloads, where React component IDs can repeat.
@@ -36,10 +37,11 @@ export function usePracticeNavigation(initialPassage?: number) {
         setVisit(next)
     }
 
-    function open(practice: Practice | undefined, menu = false) {
+    function open(practice: Practice | undefined, menu = false, daily?: DailyVisit) {
         // Selecting a passage in the menu consumes its temporary entry.
         const index = position(visit) + (visit.menu ? 0 : 1)
         const next = newVisit(practice, menu ? visit : undefined)
+        next.daily = daily
         if (visit.menu) history.replaceState({ accentSteps: next.key }, "")
         else history.pushState({ accentSteps: next.key }, "")
 
@@ -153,6 +155,8 @@ export function usePracticeNavigation(initialPassage?: number) {
 
     return {
         practice: visit.practice,
+        daily: visit.daily,
+        startDaily: (date: string, wordId: string) => open(undefined, false, { date, wordId }),
         pageKey: visit.pageKey,
         status, startPractice, lessons,
         onStatusChange(next: RecorderStatus) {

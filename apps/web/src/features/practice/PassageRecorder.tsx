@@ -28,7 +28,22 @@ type Recording = {
     checked: boolean
     token?: ReturnType<typeof prefetchToken>
 }
+export type WordControls = {
+    audio?: Blob
+    notice: string
+    start: () => void
+    stop: () => void
+    cancel: () => void
+    checkButton: ReactNode
+    settling: boolean
+}
+
+function WordLayout({ render, ...controls }: WordControls & { render: (controls: WordControls) => ReactNode }) {
+    return render(controls)
+}
+
 type PassageRecorderProps = {
+    renderWord?: (controls: WordControls) => ReactNode
     uploadsEnabled: boolean
     guestTrial: boolean
     hasFeedback: boolean
@@ -39,14 +54,14 @@ type PassageRecorderProps = {
     passage: string
     status: RecorderStatus
     selectAudio: (audio: HTMLAudioElement | null) => void
-    onTakeStart: () => void
+    onTakeStart?: () => void
     onStatusChange: (status: RecorderStatus) => void
-    onWordScores: (scores: WordScore[], take: Blob, takeNumber: number) => void
-    onNext: () => void
+    onWordScores?: (scores: WordScore[], take: Blob, takeNumber: number) => void
+    onNext?: () => void
 }
 
 export default function PassageRecorder({
-    passage, status, guestTrial, uploadsEnabled, hasFeedback, mobileReview, cue, listeningCard, selectAudio,
+    renderWord, passage, status, guestTrial, uploadsEnabled, hasFeedback, mobileReview, cue, listeningCard, selectAudio,
     onTakeStart, onTakeCaptured, onStatusChange, onWordScores, onNext,
 }: PassageRecorderProps) {
     const count = useContext(PracticeActivity)
@@ -148,7 +163,7 @@ export default function PassageRecorder({
                 button: instantRecorder.matches ? undefined : again.getBoundingClientRect(),
             } : null)
             setMicrophoneStream(stream)
-            onTakeStart()
+            onTakeStart?.()
             onStatusChange("recording")
         } catch (error) {
             capture.abort()
@@ -170,7 +185,7 @@ export default function PassageRecorder({
 
     function handleCancelRecording() {
         if (!recorderRef.current) return
-        if (mobileReview) check.guardRelease("cancel")
+        if (mobileReview || renderWord) check.guardRelease("cancel")
         captureRef.current?.abort()
         captureRef.current = null
         recorderRef.current.discard()
@@ -222,7 +237,7 @@ export default function PassageRecorder({
                 const result = await checkSample(audio, controller.signal, guest.token).finally(() => transition)
                 if (controller.signal.aborted) return
                 guest.setStatus(result.status)
-                onWordScores(result.assessment?.words ?? [], audio, recording.number)
+                onWordScores?.(result.assessment?.words ?? [], audio, recording.number)
                 const renewable = result.status === "busy" || result.status === "session"
                 setRecording({ ...recording, checked: result.status === "used", token: undefined,
                     action: renewable ? "check" : undefined })
@@ -233,7 +248,7 @@ export default function PassageRecorder({
                 .finally(() => transition)
             if (controller.signal.aborted) return
             if (result.accepted && !recording.checked) void count?.("check")
-            onWordScores(result.assessment?.words ?? [], audio, recording.number)
+            onWordScores?.(result.assessment?.words ?? [], audio, recording.number)
             afterCheck(!!result.exhausted)
             setRecording({
                 ...recording, action: result.exhausted ? "check" : result.next,
@@ -294,6 +309,23 @@ export default function PassageRecorder({
             {action === "check" && typeof remaining === "number" && ` · ${remaining} left today`}
         </div>
     )
+    // The daily word layout shares the exact capture, cost, recovery and upload path.
+    if (renderWord) return <WordLayout render={renderWord} audio={recording?.audio}
+        notice={outOfChecks ? "No checks left today. Keep practising locally. Checks reset at midnight UTC." : notice}
+        start={handleStartRecording} stop={handleStopRecording} cancel={handleCancelRecording}
+        settling={check.settling || check.cancelled}
+        checkButton={(preview || status === "analysing") && (
+            <div className="pip-check">
+                <button type="button" aria-describedby="check-cost" {...check.handlers}
+                    disabled={status !== "idle" || check.settling || check.cancelled}>
+                    {status === "analysing" ? "Checking…" : action === "recover" ? "Get result"
+                        : action === "retry" ? "Retry check" : "Check pronunciation"}
+                </button>
+                {checkCost}
+            </div>
+        )}
+    />
+
     const recordingInPlace = mobileReview && status === "recording"
     return (
         <section className="recorder-section">

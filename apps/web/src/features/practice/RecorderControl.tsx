@@ -39,7 +39,7 @@ function clock(seconds: number) {
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 }
 
-function RecordingTimer({ maxSeconds }: { maxSeconds: number }) {
+export function RecordingTimer({ maxSeconds }: { maxSeconds: number }) {
     const [seconds, setSeconds] = useState(0)
 
     useEffect(() => {

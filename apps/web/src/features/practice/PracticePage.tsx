@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
+import DiscardDialog from "./DiscardDialog"
 import ListeningCard from "./ListeningCard"
 import { listeningTargets, type ListeningTarget } from "./listening"
 import { usePracticeAudio } from "./usePracticeAudio"
@@ -42,10 +43,6 @@ type FeedbackResult =
 	| { status: "error" }
 
 type WordFeedback = FeedbackResult & { source: WordScore }
-
-function showDiscardDialog(dialog: HTMLDialogElement | null) {
-	dialog?.showModal()
-}
 
 export default function PracticePage({
 	account, guestTrial, passageId, initialTarget, session, onSessionChange, selectedDifficulty, uploadsEnabled,
@@ -266,31 +263,7 @@ export default function PracticePage({
 				</div>
 			</header>
 
-			{discard && (
-				<dialog
-					ref={showDiscardDialog}
-					onClose={discard.keep}
-					className="discard-dialog"
-					aria-labelledby="discard-title"
-					aria-describedby="discard-description"
-					onClick={event => {
-						if (event.target === event.currentTarget) event.currentTarget.close()
-					}}
-				>
-					<form method="dialog">
-						<svg width="36" height="36" viewBox="0 0 32 32" fill="none" stroke="currentColor"
-							strokeWidth="5" strokeLinecap="round" aria-hidden="true">
-							<path d="M4 14v4M12 9v14M20 4v24M28 12v8" />
-						</svg>
-						<h2 id="discard-title">Discard this recording?</h2>
-						<p id="discard-description">You’ll lose this take if you leave this passage.</p>
-						<button type="submit" className="keep-recording">Keep recording</button>
-						<button type="button" className="discard-recording" onClick={discard.leave}>
-							Discard recording
-						</button>
-					</form>
-				</dialog>
-			)}
+			<DiscardDialog discard={discard} />
 
 			<div className={wide && !hasFeedback ? "practice-pair" : "practice-column"}>
 				<section className="practice-card" data-listening={canListen && listening ? "" : undefined}>

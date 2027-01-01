@@ -13,7 +13,7 @@ test("Vercel forwards only the API paths to the configured Render service", asyn
     process.env.RENDER_API_ORIGIN = "https://example.onrender.com/"
     const { config } = await import("../vercel.mjs?api")
     const paths = ["/auth/:path*", "/admin/:path*", "/guest/:path*", "/antiforgery-token",
-        "/recordings/:path*", "/practice-activity", "/feedback"]
+        "/recordings/:path*", "/recommendations/:path*", "/practice-activity", "/feedback"]
     assert.deepEqual(config.rewrites, [
         ...trial,
         ...paths.map(source => ({ source, destination: "https://example.onrender.com" + source })),

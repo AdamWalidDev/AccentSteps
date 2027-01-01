@@ -149,8 +149,8 @@ export function listeningCue(word: string, original: WordScore, phoneme = weakes
 	return `Listen to the vowel in “${word}”. Compare its length in each take.`
 }
 
-// Short local guidance for the guest sample, with no paid coaching call.
-export function sampleTip(word: string, score: WordScore, sound = weakestSound(score)) {
+// Local American English cues describe a movement to try, never a diagnosis.
+export function articulationCue(sound?: string) {
 	switch (sound) {
 		case "r":
 		case "ɹ": return "Lift your tongue slightly without touching the roof of your mouth. Try the word slowly."
@@ -159,8 +159,39 @@ export function sampleTip(word: string, score: WordScore, sound = weakestSound(s
 		case "ʃ": return "Round your lips slightly and let the air flow out in a soft “sh”."
 		case "f": return "Touch your top teeth lightly to your lower lip and let the air flow through."
 		case "eɪ": return "Say “ay” slowly. Feel your jaw close a little as the vowel glides."
-		default: return soundName(sound)
-			? listeningCue(word, score, sound)
-			: exampleCue(word)
+		case "s": return "Bring your teeth close and send a thin stream of air forward. Keep the hiss steady."
+		case "z": return "Bring your teeth close and let your voice buzz while the air flows."
+		case "v": return "Rest your top teeth on your lower lip. Add a gentle buzz as you breathe out."
+		case "l": return "Touch the tip of your tongue just behind your top teeth. Let air pass around the sides."
+		case "m": return "Close your lips lightly and hum through your nose."
+		case "n": return "Touch your tongue behind your top teeth and hum through your nose."
+		case "ŋ": return "Lift the back of your tongue and let the hum come through your nose."
+		case "p": return "Close your lips, then release them together in a short puff."
+		case "b": return "Close both lips lightly, then let your voice come through as they open."
+		case "t": case "d": return "Touch your tongue to the ridge behind your top teeth, then release it quickly."
+		case "k": case "ɡ": return "Lift the back of your tongue to stop the air briefly, then let it drop."
+		case "h": return "Breathe out softly with your mouth already shaped for the next vowel."
+		case "j": return "Lift the middle of your tongue high, then glide straight into the vowel."
+		case "tʃ": case "dʒ": return "Start with your tongue just behind the ridge above your teeth. Release it into a short rush of air."
+		case "ʒ": return "Round your lips a little. Add a gentle buzz to a soft “sh” sound."
+		case "i": return "Lift the front of your tongue high and let your lips spread a little."
+		case "ɪ": return "Relax your lips and lower your tongue a little from an “ee” position."
+		case "æ": return "Keep your tongue forward and let your jaw drop as you say the vowel."
+		case "ɛ": return "Keep your lips relaxed and open your jaw a little, as in “bed”."
+		case "ə": return "Relax your jaw and tongue. Make the vowel light and quick."
+		case "ɚ": case "ɝ": return "Pull your tongue back slightly. Keep the tip clear of the roof of your mouth."
+		case "ɑ": return "Drop your jaw and keep your lips relaxed as you say “ah”."
+		case "ɔ": return "Open your jaw and round your lips slightly, as in “saw”."
+		case "ʌ": return "Keep your tongue relaxed in the middle of your mouth, as in “sun”."
+		case "u": return "Round your lips and lift the back of your tongue, as in “blue”."
+		case "ʊ": return "Round your lips loosely and keep the vowel short, as in “book”."
+		case "aɪ": return "Start with your jaw open. Lift the front of your tongue as your jaw closes."
+		case "oʊ": return "Round your lips a little, then bring them closer as you finish the vowel."
+		case "aʊ": return "Start with your jaw open and bring your lips into a rounded shape."
+		case "ɔɪ": return "Start with rounded lips, then spread them slightly as you finish the vowel."
 	}
+}
+
+export function sampleTip(word: string, score: WordScore, sound = weakestSound(score)) {
+	return articulationCue(sound) ?? (soundName(sound) ? listeningCue(word, score, sound) : exampleCue(word))
 }
