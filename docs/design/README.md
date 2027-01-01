@@ -41,10 +41,18 @@ banner and passage in place so the learner can find the word they just read.
   learners making a new take with no checks left go directly to local review.
 - **Record again** and **Cancel take** respond visually on contact. Activate
   them on release so a cancelled touch leaves the current take alone.
-  Keep the review visible until the microphone is ready. On touchscreens,
-  narrow layouts and with reduced motion, switch directly to the live waveform
-  with Stop and Cancel in view. On other desktops, expand the button into
-  the waveform and bring the passage into view over 300 ms.
+  Keep the review visible until the microphone is ready.
+- **After a mobile assessment**, keep the passage, coaching card and bottom bar
+  in place. Swap playback for a live meter and timer. **Record again** becomes
+  **Stop** and **Next passage** becomes **Cancel take** in the same two slots.
+  Reveal the passage only if it has scrolled out of view. Pause playback and
+  disable the comparison audio during capture. Cancel restores the review.
+  Stop shows the new local recording and keeps the previous feedback labelled
+  with its source. If another check is available, show its cost and a separate
+  **Check pronunciation** button above the two actions.
+- For other retakes, switch directly to the live waveform on touchscreens,
+  narrow layouts and with reduced motion. On other desktops, expand the
+  button into the waveform and bring the passage into view over 300 ms.
 - **Guided retakes** underline the selected word in teal once the microphone
   starts. Use the same passage occurrence and coaching sound as the last
   assessment. The fox says “Focus on the ‘th’ in ‘through’” above the timer.

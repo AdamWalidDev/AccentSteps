@@ -1,14 +1,14 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import "./PracticePage.css"
 import CoachFox from "./CoachFox"
-import RecorderControl, { MicrophoneIcon } from "./RecorderControl"
+import RecorderControl, { MicrophoneIcon, MobileRetake } from "./RecorderControl"
 import RecordingPlayback from "./RecordingPlayback"
 import { checkSample, guestSeconds, guestBytes, useGuestTrial } from "./guestTrial"
 import { useCheckAllowance } from "./useCheckAllowance"
 import { maxRecordingSeconds, maxUploadBytes, prefetchToken, requestAssessment, startRecording, type CheckAction } from "./recording"
 import { completedTake, PracticeActivity } from "./practiceActivity"
 import type { RetakeOrigin } from "./retake"
-import { instantRecorder, pressFeedback } from "./recorderInteraction"
+import { instantRecorder, pressFeedback, useCheckGuard } from "./recorderInteraction"
 import type { WordTiming } from "./wordAudio"
 
 export type RecorderStatus = "idle" | "starting" | "recording" | "stopping" | "analysing"
@@ -20,6 +20,7 @@ export type WordScore = WordTiming & {
 }
 
 type Recording = {
+    number: number
     audio: Blob
     url: string
     takeId: string
@@ -31,6 +32,7 @@ type PassageRecorderProps = {
     uploadsEnabled: boolean
     guestTrial: boolean
     hasFeedback: boolean
+    mobileReview: boolean
     cue?: string
     listeningCard?: ReactNode
     onTakeCaptured: (timedOut: boolean) => void
@@ -39,13 +41,13 @@ type PassageRecorderProps = {
     selectAudio: (audio: HTMLAudioElement | null) => void
     onTakeStart: () => void
     onStatusChange: (status: RecorderStatus) => void
-    onWordScores: (scores: WordScore[], take?: Blob) => void
-    children?: ReactNode
+    onWordScores: (scores: WordScore[], take: Blob, takeNumber: number) => void
+    onNext: () => void
 }
 
 export default function PassageRecorder({
-    passage, status, guestTrial, uploadsEnabled, hasFeedback, cue, listeningCard, selectAudio,
-    onTakeStart, onTakeCaptured, onStatusChange, onWordScores, children,
+    passage, status, guestTrial, uploadsEnabled, hasFeedback, mobileReview, cue, listeningCard, selectAudio,
+    onTakeStart, onTakeCaptured, onStatusChange, onWordScores, onNext,
 }: PassageRecorderProps) {
     const count = useContext(PracticeActivity)
     const recorderRef = useRef<ReturnType<typeof startRecording> | null>(null)
@@ -60,6 +62,7 @@ export default function PassageRecorder({
     const [recording, setRecording] = useState<Recording | null>(null)
     const [microphoneStream, setMicrophoneStream] = useState<MediaStream | null>(null)
     const [notice, setNotice] = useState("")
+    const check = useCheckGuard(analyseRecording)
 
     const audioUrl = recording?.url
     // Keep the previous take for cancellation or failure, never for a pending player.
@@ -70,12 +73,17 @@ export default function PassageRecorder({
     const outOfChecks = action === "check" && remaining === 0
     const preparingCheck = guestTrial && guest.status === "loading"
     const preview = showReview && (canCheck || preparingCheck) && !!action && !outOfChecks
-    const playback = showReview && (
-        <RecordingPlayback take={take} compact={preview} disabled={status !== "idle"} selectAudio={selectAudio}>
+    const compact = preview && !mobileReview
+    const playback = (showReview || mobileReview) && (
+        <RecordingPlayback key={stopping ? "pending" : audioUrl} take={stopping ? null : recording}
+            compact={compact} disabled={status !== "idle"} selectAudio={selectAudio}>
             <div className="recording-review">
-                {!hasFeedback && <CoachFox pose="resting" />}
-                <h2>Your recording</h2>
-                {hasFeedback && <div role="status">{notice}</div>}
+                {!hasFeedback && !mobileReview && <CoachFox pose="resting" />}
+                <h2>{mobileReview && !hasFeedback ? "New recording" : "Your recording"}</h2>
+                {mobileReview ? (
+                    <span role="status">{hasFeedback ? notice?.replace(/^Pronunciation score: (\d+\/100)\.$/, "Overall $1")
+                        : stopping ? "Preparing playback…" : "Local playback"}</span>
+                ) : hasFeedback && <div role="status">{notice}</div>}
             </div>
         </RecordingPlayback>
     )
@@ -120,6 +128,7 @@ export default function PassageRecorder({
                 const tooLarge = audio.size > (guestTrial ? guestBytes : maxUploadBytes)
                 const eligible = (uploadsEnabled || guestTrial) && !timedOut && !tooLarge
                 setRecording({
+                    number: (recording?.number ?? 0) + 1,
                     audio, url: URL.createObjectURL(audio), takeId: crypto.randomUUID(),
                     action: eligible ? "check" : undefined, checked: false, token: pendingToken,
                 })
@@ -154,12 +163,14 @@ export default function PassageRecorder({
 
     function handleStopRecording() {
         if (!recorderRef.current) return
+        check.guardRelease("stop")
         onStatusChange("stopping")
         recorderRef.current.stop()
     }
 
     function handleCancelRecording() {
         if (!recorderRef.current) return
+        if (mobileReview) check.guardRelease("cancel")
         captureRef.current?.abort()
         captureRef.current = null
         recorderRef.current.discard()
@@ -168,7 +179,10 @@ export default function PassageRecorder({
         setRetake(null)
         onStatusChange("idle")
         requestAnimationFrame(() => {
-            if (retake && againRef.current) window.scrollTo({ top: retake.scrollY, behavior: "instant" })
+            if (retake && againRef.current) {
+                const smooth = mobileReview && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                window.scrollTo({ top: retake.scrollY, behavior: smooth ? "smooth" : "instant" })
+            }
             againRef.current?.focus({ preventScroll: true })
         })
     }
@@ -208,7 +222,7 @@ export default function PassageRecorder({
                 const result = await checkSample(audio, controller.signal, guest.token).finally(() => transition)
                 if (controller.signal.aborted) return
                 guest.setStatus(result.status)
-                onWordScores(result.assessment?.words ?? [], audio)
+                onWordScores(result.assessment?.words ?? [], audio, recording.number)
                 const renewable = result.status === "busy" || result.status === "session"
                 setRecording({ ...recording, checked: result.status === "used", token: undefined,
                     action: renewable ? "check" : undefined })
@@ -219,7 +233,7 @@ export default function PassageRecorder({
                 .finally(() => transition)
             if (controller.signal.aborted) return
             if (result.accepted && !recording.checked) void count?.("check")
-            onWordScores(result.assessment?.words ?? [], audio)
+            onWordScores(result.assessment?.words ?? [], audio, recording.number)
             afterCheck(!!result.exhausted)
             setRecording({
                 ...recording, action: result.exhausted ? "check" : result.next,
@@ -246,11 +260,16 @@ export default function PassageRecorder({
         }
     }
 
+    const nextPassage = (
+        <button type="button" className="next-passage" disabled={status !== "idle" || check.cancelled} onClick={onNext}>
+            Next passage <span aria-hidden="true">→</span>
+        </button>
+    )
     const actions = (
         <>
-            <button ref={againRef} type="button" className={preview ? undefined : "start-recording"} {...pressFeedback}
-                onClick={handleStartRecording} disabled={status !== "idle"}>
-                {preview ? (
+            <button ref={againRef} type="button" className={compact ? undefined : "start-recording"} {...pressFeedback}
+                onClick={handleStartRecording} disabled={status !== "idle" || (mobileReview && check.settling)}>
+                {compact ? (
                     <svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor"
                         strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <path d="M3 10a9 9 0 1 1 2.5 8M3 4v6h6" />
@@ -261,13 +280,47 @@ export default function PassageRecorder({
                     {status === "starting" && <span>Starting…</span>}
                 </span>
             </button>
-            {children}
+            {nextPassage}
         </>
     )
 
+    const checkCost = (
+        <div className="check-cost" id="check-cost">
+            {preparingCheck ? "Waiting for the server. Your recording is safe here."
+                : guestTrial ? "Free check · Audio and text go to Azure Speech"
+                : action === "recover" ? "Won’t resend audio or use a check"
+                : action === "retry" ? "Resends audio · No extra check"
+                : remaining === null ? "Admin · No daily limit" : "Uses 1 check"}
+            {action === "check" && typeof remaining === "number" && ` · ${remaining} left today`}
+        </div>
+    )
+    const recordingInPlace = mobileReview && status === "recording"
     return (
         <section className="recorder-section">
-            {showReview && !preview ? (
+            {mobileReview ? (
+                <>
+                    {/* Preserve the paused player and seek position until the take is discarded or stopped. */}
+                    <div className="retake-playback" hidden={recordingInPlace}>{playback}</div>
+                    {recordingInPlace ? (
+                        <MobileRetake stream={microphoneStream} maxSeconds={maxSeconds} cue={cue}
+                            takeNumber={(recording?.number ?? 0) + 1} uploadsEnabled={canCheck}
+                            onStop={handleStopRecording} onCancel={handleCancelRecording} />
+                    ) : (
+                        <div className="recorder-actions has-recording">
+                            {(preview || status === "analysing") && (
+                                <div className="retake-check">
+                                    <button type="button" aria-describedby="check-cost" {...check.handlers}
+                                        disabled={status !== "idle" || check.settling || preparingCheck}>
+                                        {status === "analysing" ? "Checking…" : "Check pronunciation"}
+                                    </button>
+                                    {checkCost}
+                                </div>
+                            )}
+                            {actions}
+                        </div>
+                    )}
+                </>
+            ) : showReview && !preview ? (
                 <>
                     {playback}
                     <div className="recorder-actions has-recording">{actions}</div>
@@ -278,24 +331,17 @@ export default function PassageRecorder({
                         onStart={handleStartRecording} onStop={handleStopRecording}
                         onCancel={handleCancelRecording} uploadsEnabled={canCheck} maxSeconds={maxSeconds}
                         preparingCheck={preparingCheck}
-                        preview={preview ? playback : null} action={action} onCheck={analyseRecording}>
+                        preview={preview ? playback : null} action={action} check={check}>
                         {preview && (
                             <div className="preview-actions">
-                                <div className="check-cost" id="check-cost">
-                                    {preparingCheck ? "Waiting for the server. Your recording is safe here."
-                                        : guestTrial ? "Free check · Audio and text go to Azure Speech"
-                                        : action === "recover" ? "Won’t resend audio or use a check"
-                                        : action === "retry" ? "Resends audio · No extra check"
-                                        : remaining === null ? "Admin · No daily limit" : "Uses 1 check"}
-                                    {action === "check" && typeof remaining === "number" && ` · ${remaining} left today`}
-                                </div>
+                                {checkCost}
                                 <div className="preview-options">{actions}</div>
                             </div>
                         )}
                     </RecorderControl>
                     {!showReview && (status === "idle" || status === "starting") && (
                         <div className="recorder-navigation" aria-hidden={status !== "idle"} inert={status !== "idle"}>
-                            {children}
+                            {nextPassage}
                             {guestTrial ? (
                                 <div className="assessment-note">
                                     <p>Stop within {guestSeconds} seconds. Only <strong>Check pronunciation</strong> sends
@@ -335,7 +381,7 @@ export default function PassageRecorder({
                     )}
                 </>
             )}
-            {guestTrial && !hasFeedback && status === "idle" && !preview && (
+            {guestTrial && !hasFeedback && !mobileReview && status === "idle" && !preview && (
                 <div className="assessment-note" role="status">
                     {(!notice || guest.status === "loading") && guest.message}
                     {(guest.status === "busy" || guest.status === "offline" || guest.status === "session") && (

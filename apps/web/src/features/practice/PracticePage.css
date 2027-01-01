@@ -966,6 +966,121 @@ html:has(.discard-dialog[open]) {
     .recording-review [role="status"] { margin: 0; font-size: .8125rem; }
 }
 
+/* A scored retake replaces the player in place, keeping the review and footer mounted. */
+.retake-playback:not([hidden]) { display: contents; }
+
+.main-content[data-mobile-review] {
+    --practice-gap: 12px;
+    --practice-inset: max(12px, var(--page-gutter));
+}
+
+[data-mobile-review] .lesson-banner {
+    --scene-height: clamp(105px, 30vw, 155px);
+    padding-block: 8px 14px;
+}
+
+[data-mobile-review] .lesson-banner h1 { font-size: 1.5rem; }
+[data-mobile-review] .lesson-meta { font-size: .8125rem; }
+[data-mobile-review] .practice-eyebrow { font-size: .75rem; }
+[data-mobile-review] .practice-text {
+    font-size: clamp(1.2rem, 5vw, 1.375rem);
+    scroll-margin: 10px 0 calc(5rem + env(safe-area-inset-bottom));
+}
+
+/* Match the inline boxes of the scored word buttons, including line breaks. */
+.practice-text .retake-word { display: inline-block; line-height: 1.15; }
+.word-hint[aria-hidden="true"] { visibility: hidden; }
+[data-mobile-review] .focus-word-accuracy { font-size: .8125rem; }
+[data-mobile-review] .coaching-tip { font-size: .9375rem; }
+[data-mobile-review] .coaching-tip h3 { font-size: 1rem; }
+[data-mobile-review] .assessment-note { font-size: .8125rem; }
+[data-mobile-review] .recording-review { justify-content: space-between; gap: 4px; }
+[data-mobile-review] .recording-review span { font-size: .8125rem; color: #52596b; }
+[data-mobile-review] .recording-review .live-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #c73b06;
+}
+
+.live-title::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #fa5c01;
+}
+
+.live-row .live-mic {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    background: var(--record-gradient);
+    color: white;
+    border-radius: 50%;
+}
+
+.live-row .live-waveform {
+    position: static;
+    width: 100%;
+    height: 34px;
+    color: #f34708;
+}
+
+.live-row .recording-timer { font-weight: 400; }
+.live-row .recording-timer::before { display: none; }
+[data-mobile-review] .recorder-actions.has-recording > button {
+    height: 3rem;
+    padding-block: 0;
+    border-radius: 10px;
+    font-family: inherit;
+}
+
+[data-mobile-review] .recorder-actions .cancel-take {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    font-size: 1rem;
+    line-height: inherit;
+}
+
+[data-mobile-review] .recorder-actions .cancel-take:is([data-pressed], :active) {
+    background: #ffe5cc;
+}
+
+/* A signed-in check has its own hit area above the two fixed actions. */
+.retake-check {
+    position: absolute;
+    inset: auto 0 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    background: white;
+    border-top: 1px solid #d6d3ce;
+}
+
+.main-content .retake-check button {
+    background: #0b132b;
+    min-width: 52%;
+    border-radius: 10px;
+    font: 700 .875rem/1.2 var(--sans);
+    padding-block: 6px;
+}
+
+.retake-check .check-cost { flex: 1; text-align: center; }
+/* Keep the same scroll range when the optional check row disappears. */
+.main-content[data-mobile-review="beta"]:has(.recorder-actions) {
+    padding-bottom: calc(10rem + env(safe-area-inset-bottom));
+}
+
+@media (width < 360px) {
+    [data-mobile-review] .recording-review :is(h2, span) { font-size: .8125rem; }
+    [data-mobile-review] .playback-row { gap: 8px; }
+}
+
 @media (width < 360px) {
     .passage-heading .practice-card-title { font-size: .875rem; }
     .main-content .listen-example { font-size: .8125rem; min-inline-size: 0; gap: 3px; }
