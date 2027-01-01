@@ -95,5 +95,6 @@ Pocket Coach is the entry screen for signed-out visitors when authentication
 is configured (development or `VITE_ENABLE_UPLOAD=true`). Local-only builds
 continue directly to the lessons. **Browse lessons** starts local practice,
 even if account restoration finishes later. **Try a free pronunciation check**
-or `/?try=1` opens the sample without waiting for session restoration. Only
+or `/try` opens the sample without waiting for session restoration. Existing
+`/?try=1` links still work. Only
 the sample allows a guest upload. See [guest limits](../api/README.md#public-sample-and-azure-budget).

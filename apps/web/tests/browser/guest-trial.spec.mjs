@@ -36,7 +36,7 @@ test("a direct guest link works during cold start and sends only one explicit ch
         status = "used"
         return route.fulfill({ json: { message: "Pronunciation score: 76/100.", assessment: { words: [word] } } })
     })
-    await page.goto("/?try=1")
+    await page.goto("/try")
     await expect(page.locator("h1")).toHaveText("A rainy day")
     await expect(page.getByText(/Checking availability/)).toBeVisible()
     await record(page)
@@ -62,6 +62,20 @@ test("a direct guest link works during cold start and sends only one explicit ch
     await button(page, "Back to lessons").click()
     await expect(page.locator("h1")).toHaveText("Choose your lesson")
     expect(calls).toEqual(["/guest/check"])
+})
+
+test("leaving /try for sign-in clears the trial path and preserves campaign parameters", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const calls = await setup(page)
+    await page.route("**/guest/usage", route => route.fulfill({ json: { status: "available" } }))
+    await page.goto("/try/?utm_source=telegram")
+    await expect(page.locator("h1")).toHaveText("A rainy day")
+    await button(page, "Open menu").click()
+    await button(page, "Sign in").click()
+    await expect(page).toHaveURL("/?utm_source=telegram")
+    await page.reload()
+    await expect(button(page, "Try a free pronunciation check")).toBeVisible()
+    expect(calls).toEqual([])
 })
 
 test("login offers the sample without registration and a spent daily budget keeps audio local", async ({ page }) => {

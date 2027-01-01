@@ -26,7 +26,8 @@ retakes keep audio in memory.
 3. `apps/web/vercel.mjs` rewrites only the API paths to that origin. Leave the
    origin unset for a local-only demo. Use a separate test backend for previews.
    The Vite proxy applies only to local development.
-4. Open `/?try=1` on the Vercel domain in a fresh browser. The sample and mic
+4. Open `/try` on the Vercel domain in a fresh browser. Vercel serves
+   `/index.html` at that path. Existing `/?try=1` links still work. The sample and mic
    should render while the background availability and session requests
    wake Render. Verify a secure guest cookie, an antiforgery token and the
    local preview. Only **Check pronunciation** spends a guest slot. Confirm
