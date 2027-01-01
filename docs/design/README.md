@@ -197,6 +197,49 @@ listening cue from CoachFox. The learner controls playback, recording and
 checking. Normal lesson entry still starts unmarked. Without a suitable
 example, offer to practise the last passage again.
 
+## Daily practice with Pip
+
+This design is for personalized practice after the passage-only MVP.
+Pip guides learners through individual sounds and words. CoachFox takes
+over when they open a passage.
+
+[![Pip welcomes Sam to a two-minute practice set, then uses a pinwheel to show the airflow at the start of “three”](accentsteps-pip-daily-practice.png)](accentsteps-pip-daily-practice.png)
+
+### What Pip teaches
+
+Pip is a pocket-sized teal book with a red ribbon bookmark and orange
+trainers. Each illustration makes one part of pronunciation visible.
+For the soft “th” in **three**, the spinning pinwheel shows that air
+keeps moving. The words beside it explain where to put your tongue.
+
+> **Feel the air**
+> Rest your tongue lightly between your teeth. Let air flow as you start “three”.
+
+Choose a gesture or prop that fits the sound. Keep the written cue useful
+on its own, even when the learner can’t see the illustration. Pip models
+what to try. Only describe what a learner said when their assessment
+supports it.
+
+### From yesterday’s words to a passage
+
+1. **Today’s focus.** Greet the learner above an illustrated landscape
+   unfolding from an open book. Show the practice time and explain the
+   choice in one sentence. In the mockup, Sam practised **three** and
+   **thirty** yesterday. **Thursday** starts with the same sound.
+2. **Start practice.** Mark the first two words **Review** and the third
+   **New**. Underline the shared sound and let the learner hear each word.
+   In practice, show one word at a time, its position in the set and a
+   short phrase from the passage, such as “around **three** thirty?”
+3. **Listen and retry.** Highlight **th** in orange. Pair **Example** and
+   **Your take** with Pip’s cue. The speed control slows only the example.
+   **Try again** records locally. Only **Check pronunciation** submits a
+   take for assessment. **Next word** moves on without requiring a check.
+4. **Try it in a passage.** Link to **Making an appointment** in this
+   example. The learner can use all three words to ask about a time.
+
+Keep the cream background, navy serif words, white playback cards and
+orange action buttons. Use teal for listening controls and word underlines.
+
 ## Everyday English
 
 Each level pairs a story with a practical script. **Ordering coffee** gives

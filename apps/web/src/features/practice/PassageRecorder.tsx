@@ -363,8 +363,11 @@ export default function PassageRecorder({
                                             pronunciation. For coaching tips, OpenAI receives a word and its target sound.</p>
                                         <p>Our server deletes temporary audio after processing. Your playback copy stays in this
                                             browser. We keep daily usage counts with your account.</p>
+                                        <p>To plan reviews, we save which lesson words and sounds you passed or need
+                                            to practise, the target accent, local date, take ID and review schedule with your account.
+                                            Deleting your account removes this history.</p>
                                         <p>To recover a lost result, we keep the transcript and scores in server memory for up to
-                                            15 minutes. A take ID protects your check for 24 hours. Only <strong>Retry check</strong>
+                                            15 minutes. A check receipt lasts 24 hours. Only <strong>Retry check</strong>
                                             {" "}resends audio after a speech service failure.</p>
                                         {count && <p>We count starts (including cancellations), completed recordings,
                                             local and guided retakes, checks, example plays and comparisons available or

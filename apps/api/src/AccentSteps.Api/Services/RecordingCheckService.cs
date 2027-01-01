@@ -8,7 +8,7 @@ using Microsoft.Extensions.Primitives;
 namespace AccentSteps.Api.Services;
 
 public sealed class RecordingCheckService(
-	AppDbContext db, RecordingLimitService limits, IMemoryCache cache,
+	AppDbContext db, RecordingLimitService limits, WordAssessmentService words, IMemoryCache cache,
 	IHostApplicationLifetime lifetime, ILogger<RecordingCheckService> logger)
 {
 	private static readonly TimeSpan ResultLifetime = TimeSpan.FromMinutes(15);
@@ -17,11 +17,12 @@ public sealed class RecordingCheckService(
 	// Only the process that reserved the check can run it or its one explicit provider retry.
 	// Keep fingerprints in memory only. Never cache the upload, passage or an assessment task.
 	private sealed record Input(byte[] AudioHash, byte[] PassageHash);
-	private sealed class Entry(Input input)
+	private sealed class Entry(Input input, DateOnly localDate)
 	{
 		private readonly Lock gate = new();
 		private Result? completed;
 		public Input Fingerprint { get; } = input;
+		public DateOnly LocalDate { get; } = localDate;
 
 		public bool Matches(Input other) => Fingerprint.AudioHash.AsSpan().SequenceEqual(other.AudioHash)
 			&& Fingerprint.PassageHash.AsSpan().SequenceEqual(other.PassageHash);
@@ -51,13 +52,15 @@ public sealed class RecordingCheckService(
 	{
 		var exists = await db.RecordingChecks.AnyAsync(
 			row => row.UserId == userId && row.TakeId == takeId, cancellationToken);
-		if (!exists) return Results.NotFound();
+		if (!exists)
+			return await db.WordAssessments.AnyAsync(row => row.UserId == userId && row.TakeId == takeId, cancellationToken)
+				? Results.StatusCode(StatusCodes.Status410Gone) : Results.NotFound();
 		return cache.Get<Entry>((userId, takeId))?.Read() ?? Results.StatusCode(StatusCodes.Status410Gone);
 	}
 
 	public async Task<IResult> SubmitAsync(string userId, bool exempt, Guid takeId, bool retry,
 		string recordingId, IFormFile audio, string passage, Func<CancellationToken, Task<SpeechAssessment?>> assess,
-		CancellationToken cancellationToken)
+		CancellationToken cancellationToken, int utcOffsetMinutes = 0)
 	{
 		byte[] audioHash;
 		await using (var stream = audio.OpenReadStream())
@@ -68,7 +71,8 @@ public sealed class RecordingCheckService(
 		// A retry can only reuse a reservation. It must never create a new one, even after expiry.
 		if (!retry)
 		{
-			entry = new Entry(input);
+			// Keep the original practice day even if a provider retry crosses midnight.
+			entry = new Entry(input, DateOnly.FromDateTime(DateTime.UtcNow.AddMinutes(utcOffsetMinutes)));
 			var response = await ReserveAsync(userId, takeId, exempt, entry, cancellationToken);
 			if (response is not null) return response;
 		}
@@ -104,6 +108,21 @@ public sealed class RecordingCheckService(
 				: "Speech assessment is unavailable. One check used. You can retry once for free.";
 			result = new(recordingId, audio.Length, message, null, !retry);
 		}
+
+		if (result.Assessment is { } completed)
+		{
+			try
+			{
+				await words.RecordAsync(userId, takeId, entry.LocalDate, passage, completed, lifetime.ApplicationStopping);
+			}
+			catch (Exception ex) when (!lifetime.ApplicationStopping.IsCancellationRequested)
+			{
+				// A storage failure must never offer a second paid speech assessment.
+				logger.LogWarning("Word progress could not be saved for recording {RecordingId} ({ErrorType}).",
+					recordingId, ex.GetType().Name);
+			}
+		}
+
 		entry.Complete(result);
 		return Results.Ok(result);
 	}
@@ -116,7 +135,10 @@ public sealed class RecordingCheckService(
 		await db.RecordingChecks.Where(row => row.CreatedAt < now.AddDays(-1)).ExecuteDeleteAsync(cancellationToken);
 		var inserted = await db.Database.ExecuteSqlAsync($"""
 			INSERT INTO "RecordingChecks" ("UserId", "TakeId", "CreatedAt")
-			VALUES ({userId}, {takeId}, {now})
+			SELECT {userId}, {takeId}, {now}
+			WHERE NOT EXISTS (
+				SELECT 1 FROM "WordAssessments" WHERE "UserId" = {userId} AND "TakeId" = {takeId}
+			)
 			ON CONFLICT ("UserId", "TakeId") DO NOTHING
 			""", cancellationToken);
 

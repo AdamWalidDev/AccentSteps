@@ -13,6 +13,8 @@ public sealed record SpeechAssessment(string Transcript, double PronunciationSco
 
 public sealed class SpeechRecognitionService(IConfiguration configuration)
 {
+	public const string TargetLocale = "en-US";
+
 	public async Task<SpeechAssessment?> AssessPassageAsync(
 		string wavPath, string passage, CancellationToken cancellationToken = default)
 	{
@@ -30,7 +32,7 @@ public sealed class SpeechRecognitionService(IConfiguration configuration)
 		config.OutputFormat = OutputFormat.Detailed;
 		config.RequestWordLevelTimestamps();
 		using var audio = AudioConfig.FromWavFileInput(wavPath);
-		using var recognizer = new SpeechRecognizer(config, "en-US", audio);
+		using var recognizer = new SpeechRecognizer(config, TargetLocale, audio);
 		// Continuous recognition keeps listening through pauses. It doesn't support miscue detection.
 		var assessment = new PronunciationAssessmentConfig(
 			passage, GradingSystem.HundredMark, Granularity.Phoneme, enableMiscue: false);

@@ -40,6 +40,7 @@ builder.Services.AddScoped<BetaSignupLinks>();
 builder.Services.AddScoped<FeedbackLimitService>();
 builder.Services.AddScoped<RecordingLimitService>();
 builder.Services.AddMemoryCache();
+builder.Services.AddScoped<WordAssessmentService>();
 builder.Services.AddScoped<RecordingCheckService>();
 builder.Services.AddScoped<GuestTrialService>();
 builder.Services.AddRateLimiter(options =>

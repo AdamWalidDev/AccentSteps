@@ -164,6 +164,9 @@ test("an interrupted last check can be recovered and retried once without consum
     assert.equal((await first(path)).status, 404)
     assert.equal((await first("/recordings", take(), false)).status, 400)
     assert.equal((await first("/recordings", take({ id: "invalid" }))).status, 400)
+    const invalidOffset = take()
+    invalidOffset.append("utcOffsetMinutes", "841")
+    assert.equal((await first("/recordings", invalidOffset)).status, 400)
     assert.equal((await first("/recordings", take({ audio: "invalid" }))).status, 400)
     assert.equal((await first("/recordings", take({ retry: true }))).status, 410)
     assert.equal(receiptCount(), "0")
@@ -206,6 +209,8 @@ test("an interrupted last check can be recovered and retried once without consum
     assert.equal((await second("/recordings", take())).status, 200)
     assert.equal(await balance(second), 9)
     assert.equal(receiptCount(), "2")
+    assert.equal(scalar('SELECT count(*) FROM "WordAssessments"'), "0", "failed checks leave no word history")
+    assert.equal(scalar('SELECT count(*) FROM "WordProgress"'), "0")
     assert.deepEqual(readdirSync(join(root, "Recordings")), [])
 
     // A restart drops the scores, but even with a refreshed allowance the same ID cannot spend again.
