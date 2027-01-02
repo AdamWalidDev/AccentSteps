@@ -1,4 +1,6 @@
-import { soundName, weakestSound } from "./coachingSound.ts"
+import { isolate, type Language } from "../../locale.ts"
+import { arabicWordTarget, soundKey, soundName, weakestSound } from "./coachingSound.ts"
+import { arabicArticulation, arabicExample } from "./listeningArabic.ts"
 import type { WordScore } from "./PassageRecorder"
 
 // Listening prompts for the current American English passages. These describe
@@ -113,8 +115,9 @@ const cues: Record<string, string> = {
 }
 
 // Before a take there is no learner audio to compare.
-export function exampleCue(word: string) {
+export function exampleCue(word: string, language: Language = "en") {
 	const key = word.toLowerCase()
+	if (language === "ar") return arabicExample(key) ?? "استمع إلى الكلمة وحدها ثم استمع إليها في العبارة."
 	if (key === "thursday") return "Listen for the “th” at the start of “Thursday”."
 	if (key === "three") return "Listen for the “th” flowing into the “r”."
 	if (key === "but") return "Listen to how lightly “but” leads into the next word."
@@ -124,8 +127,17 @@ export function exampleCue(word: string) {
 	return Object.hasOwn(cues, key) ? cues[key] : "Listen to the word, then hear it in the phrase."
 }
 
-export function listeningCue(word: string, original: WordScore, phoneme = weakestSound(original)) {
+export function listeningCue(word: string, original: WordScore, phoneme = weakestSound(original), language: Language = "en") {
 	// A word can contain several practice targets. Prefer the one the learner worked on.
+	if (language === "ar") {
+		const name = soundName(phoneme, language)
+		if (name) {
+			const target = arabicWordTarget(word, phoneme, original)
+			return `قارن صوت ${name} في ${target} بين المحاولتين. هل تسمع فرقًا؟`
+		}
+		const hint = !phoneme && arabicExample(word.toLowerCase())
+		return hint || `استمع إلى كلمة ${isolate(word)} في المحاولتين. ما الفرق بينهما؟`
+	}
 	if (phoneme === "θ") return `Listen for the soft airflow of “th” in “${word}”. Do you hear a difference?`
 	if (phoneme === "ð") return `Listen for the gentle buzz of “th” in “${word}”.`
 	const name = soundName(phoneme)
@@ -150,7 +162,8 @@ export function listeningCue(word: string, original: WordScore, phoneme = weakes
 }
 
 // Local American English cues describe a movement to try, never a diagnosis.
-export function articulationCue(sound?: string) {
+export function articulationCue(sound?: string, language: Language = "en") {
+	if (language === "ar") return arabicArticulation(soundKey(sound))
 	switch (sound) {
 		case "r":
 		case "ɹ": return "Lift your tongue slightly without touching the roof of your mouth. Try the word slowly."
@@ -192,6 +205,6 @@ export function articulationCue(sound?: string) {
 	}
 }
 
-export function sampleTip(word: string, score: WordScore, sound = weakestSound(score)) {
-	return articulationCue(sound) ?? (soundName(sound) ? listeningCue(word, score, sound) : exampleCue(word))
+export function sampleTip(word: string, score: WordScore, sound = weakestSound(score), language: Language = "en") {
+	return articulationCue(sound, language) ?? (soundName(sound) ? listeningCue(word, score, sound, language) : exampleCue(word, language))
 }

@@ -256,7 +256,7 @@ test("POST /feedback validates scores and enforces the daily tester limit", { ti
 
     async function signInForFeedback(email) {
         const account = await signInTester(url, owner, email)
-        return word => account("/feedback", { focusWord: word }, false)
+        return (word, language) => account("/feedback", { focusWord: word, language }, false)
     }
 
     const post = await signInForFeedback("first@example.invalid")
@@ -276,7 +276,11 @@ test("POST /feedback validates scores and enforces the daily tester limit", { ti
     assert.deepEqual(await noSounds.json(), { word: "three", accuracy: 64, weakestPhoneme: null, feedback: null })
     assert.equal(requests.length, 1)
     const zero = { phoneme: "θ", accuracy: 0 }
-    const zeroScore = await post({ ...focusWord, phonemes: [zero] })
+    assert.match(requests[0].body.instructions, /simple English/)
+    assert.equal((await post(focusWord, "unsupported")).status, 400)
+    const zeroScore = await post({ ...focusWord, phonemes: [zero] }, "ar")
+    assert.match(requests[1].body.instructions, /Modern Standard Arabic/)
+    assert.match(requests[1].body.input[0].content[0].text, /three.*\/θ\//)
     assert.deepEqual((await zeroScore.json()).weakestPhoneme, zero)
     assert.equal((await post(null)).status, 400)
     assert.equal((await post({ ...focusWord, word: " " })).status, 400)

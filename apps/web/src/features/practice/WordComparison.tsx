@@ -1,4 +1,6 @@
+import { useLanguage } from "../../language"
 import { useEffect, useId, useMemo, useRef, type RefObject } from "react"
+import { isolate } from "../../locale"
 import ExampleSpeed, { type ExampleSpeedProps } from "./ExampleSpeed"
 import { useClip, useClipPlayer } from "./useClip"
 import { joinTakes } from "./wordAudio"
@@ -32,7 +34,15 @@ type WordPlayerProps = Controls & {
     offset?: number
 }
 
+const arabicLabel = {
+    "You": "صوتك",
+    "First take": "المحاولة الأولى",
+    "Latest take": "آخر محاولة",
+    "Example": "المثال",
+}
+
 function WordPlayer({ label, text, clip, selectAudio, disabled, speed, sequence, offset = 0 }: WordPlayerProps) {
+    const { t } = useLanguage()
     const { audioProps, toggle, playing, failed } = useClipPlayer(
         clip?.wav, selectAudio, label === "Example" ? "example" : undefined, speed?.slow,
     )
@@ -64,14 +74,15 @@ function WordPlayer({ label, text, clip, selectAudio, disabled, speed, sequence,
             <audio {...audioProps} />
             <button type="button" className="play-word" data-playing={playing || !!sequence} onClick={toggle}
                 disabled={disabled || !clip || failed}
-                aria-label={`${playing ? "Stop" : "Play"} ${description} of “${text}”`}>
+                aria-label={t(`${playing ? "Stop" : "Play"} ${description} of “${text}”`,
+                    `${playing ? "إيقاف" : "تشغيل"} ${arabicLabel[label]} عند نطق «${isolate(text)}»`)}>
                 <svg className="word-play-icon" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
                     <circle cx="16" cy="16" r="14.5" fill="none" stroke="currentColor" strokeWidth="2" />
                     {playing
                         ? <rect x="11" y="11" width="10" height="10" rx="1" fill="currentColor" />
                         : <path d="M12 9.5 23 16 12 22.5Z" fill="currentColor" />}
                 </svg>
-                {label}
+                {t(label, arabicLabel[label])}
                 {clip && (
                     <svg className="word-waveform" viewBox="0 0 150 40" preserveAspectRatio="none" aria-hidden="true">
                         <g>
@@ -87,7 +98,8 @@ function WordPlayer({ label, text, clip, selectAudio, disabled, speed, sequence,
             </button>
             {speed && <ExampleSpeed {...speed} disabled={disabled || !clip || failed} />}
             {(clip === null || failed) && (
-                <p role="status">{speed ? "Example unavailable." : `Couldn’t isolate ${description}.`}</p>
+                <p role="status">{speed ? t("Example unavailable.", "المثال غير متاح.")
+                    : t(`Couldn’t isolate ${description}.`, "تعذّر فصل هذا المقطع من تسجيلك.")}</p>
             )}
         </div>
     )
@@ -105,6 +117,7 @@ type PlayersProps = ComparisonControls & {
 
 function Players({ first, latest, example, word, prefix, suffix, paired, slow, onSlowChange,
     onComparisonReady, ...controls }: PlayersProps) {
+    const { t } = useLanguage()
     const both = useMemo(() => first && latest ? joinTakes(first, latest) : null, [first, latest])
     const { audioProps, playing, toggle, failed } = useClipPlayer(both?.wav, controls.selectAudio, "comparison")
     const sequence = playing ? audioProps.ref : undefined
@@ -117,10 +130,10 @@ function Players({ first, latest, example, word, prefix, suffix, paired, slow, o
     }, [canPlayBoth, onComparisonReady])
 
     return (
-        <section className="word-comparison" aria-label={phrase ? "Compare the phrase" : "Compare the word"}>
+        <section className="word-comparison" aria-label={phrase ? t("Compare the phrase", "قارن نطق العبارة") : t("Compare the word", "قارن نطق الكلمة")}>
             {paired
-                ? <p className="comparison-phrase">{prefix}<mark>{word}</mark>{suffix}</p>
-                : <h3>Compare the word</h3>}
+                ? <p className="comparison-phrase" lang="en" dir="ltr">{prefix}<mark>{word}</mark>{suffix}</p>
+                : <h3>{t("Compare the word", "قارن نطق الكلمة")}</h3>}
             {paired && <WordPlayer {...controls} label="First take" text={text} clip={first} sequence={sequence} />}
             <WordPlayer {...controls} label={paired ? "Latest take" : "You"} text={text} clip={latest}
                 sequence={sequence} offset={both?.latestStart} />
@@ -133,9 +146,9 @@ function Players({ first, latest, example, word, prefix, suffix, paired, slow, o
                         <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                             {playing ? <rect x="4" y="4" width="12" height="12" rx="2" /> : <path d="M5 3 17 10 5 17Z" />}
                         </svg>
-                        {playing ? "Stop both" : "Play both"}
+                        {playing ? t("Stop both", "إيقاف التسجيلين") : t("Play both", "تشغيل التسجيلين")}
                     </button>
-                    {failed && <p role="status">Play each take separately.</p>}
+                    {failed && <p role="status">{t("Play each take separately.", "شغّل كل تسجيل على حدة.")}</p>}
                 </div>
             )}
         </section>

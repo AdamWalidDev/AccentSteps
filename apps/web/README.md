@@ -74,6 +74,19 @@ export default defineConfig([
 
 ```
 
+## Arabic and English practice
+
+Open `/try?lang=ar` to share the free sample with Arabic-speaking testers.
+For invitations, put `?lang=ar` before the existing `#` fragment. The language
+picker is also available on sign-in, in lesson headers and in the mobile menu.
+English is the default. The browser remembers the last choice when local
+storage is available. Use `?lang=en` to open a link in English.
+
+The Arabic interface reads right to left. Passages, example clips and
+American English scoring stay the same. Switching languages keeps the current
+take and its score. Local cues cover guests and language changes without a
+second audio upload or an additional AI request.
+
 ## Daily practice with Pip
 
 Signed-in testers and admins get a daily plan on the Lessons page. The API

@@ -20,7 +20,7 @@
     font-weight: 650;
     cursor: pointer;
 }
-.pip-browse { order: 1; margin-left: 12px; }
+.pip-browse { margin-inline: 12px; }
 .pip-error { font-size: .9rem; }
 .pip-home, .pip-practice {
     --ink: #08142b;
@@ -42,7 +42,7 @@
     font: bold 2rem/1.06 var(--serif);
     letter-spacing: -.04em;
 }
-:is(.pip-home, .pip-practice) button:not(:where(.discard-dialog *)) {
+:is(.pip-home, .pip-practice) button:not(:where(.discard-dialog *, .language-picker *)) {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -162,7 +162,7 @@
     display: grid;
     grid-template-columns: 42% 1fr auto;
     gap: 12px;
-    text-align: left;
+    text-align: start;
 }
 .pip-passage img {
     width: 100%;
@@ -183,7 +183,7 @@
 .pip-plan .pip-starter { padding: 0; overflow: hidden; }
 .pip-starter img { width: 100%; height: clamp(92px, 30vw, 164px); object-fit: cover; display: block; }
 .pip-starter div { padding: 14px 18px 16px; }
-.pip-starter p { margin-top: 6px; font: 1.15rem/1.36 var(--serif); }
+.pip-starter p { margin-top: 6px; font: 1.15rem/1.36 var(--serif); text-align: left; }
 
 .pip-practice {
     --edge: max(14px, (100% - 510px) / 2);
@@ -195,10 +195,11 @@
 .pip-practice .discard-dialog button { min-height: 46px; padding: 10px 16px; }
 .pip-practice header {
     display: grid;
-    grid-template-columns: 44px 1fr 44px;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
 }
-.pip-practice header button { height: 44px; transform: rotate(180deg); }
+.pip-practice header > button { justify-self: start; width: 44px; height: 44px; transform: rotate(180deg); }
+.pip-practice .language-picker { justify-self: end; }
 .pip-practice h1 { font-size: 1.6rem; }
 .pip-progress { display: flex; gap: 6px; margin: 16px 3px; }
 .pip-progress span { height: 7px; background: #ecdfcf; flex: 1; border-radius: 10px; }
@@ -250,7 +251,7 @@
 .pip-take .pip-listen { background: var(--orange); }
 .pip-tracks .recording-timer { min-height: 60px; justify-content: center; }
 .pip-cue {
-    text-align: left;
+    text-align: start;
     background: #ffebc5;
     border-radius: 18px;
     padding: 22px;
@@ -290,7 +291,6 @@
 
 @media (max-width: 559px) {
     .lesson-selection:not([data-session]):has(> .pip-home) { padding-top: 0; }
-    .lesson-selection-page:has(.pip-home) .lesson-brand { margin-right: auto; }
     .pip-welcome { margin-inline: calc(-1 * clamp(14px, 4.35vw, 20px)); }
 }
 @media (max-width: 375px) {
@@ -308,7 +308,7 @@
 }
 @media (min-width: 800px) {
     .lesson-selection-page:has(.pip-home) .lesson-selection-header {
-        padding-block: 15px;
+        padding-block: 9px;
         border-bottom: 1px solid #ebe2d9;
     }
     .lesson-selection:has(> .pip-home) { padding-inline: max(var(--lesson-inset), (100% - 1180px) / 2); }
@@ -334,3 +334,31 @@
     .pip-listen:enabled:hover, .pip-primary:enabled:hover { filter: brightness(.92); }
     .pip-passage:hover b, .pip-word:hover b, .pip-next:hover, .pip-browse:hover { color: var(--teal); text-decoration: underline; }
 }
+
+@media (width < 460px) {
+    .pip-practice header h1 { font-size: clamp(1.05rem, 4.8vw, 1.3rem); }
+    .pip-practice .language-toggle svg:last-child { display: none; }
+}
+
+/* Preserve the space for the greeting in the illustration. English examples
+   and playback controls keep their original reading direction. */
+:root[dir="rtl"] .pip-welcome img, :root[dir="rtl"] .pip-arrow { transform: scaleX(-1); }
+:root[dir="rtl"] .pip-welcome p {
+    left: auto;
+    right: 5.2%;
+    font: 700 7.5cqi/1.35 var(--arabic);
+    letter-spacing: normal;
+}
+:root[dir="rtl"] :is(.pip-kicker, .pip-passage, .pip-starter) strong { letter-spacing: normal; }
+:root[dir="rtl"] :is(.pip-plan h2, .pip-cue h2, .pip-practice h1, .pip-passage b, .pip-primary) {
+    font-family: var(--arabic);
+    letter-spacing: normal;
+    line-height: 1.45;
+}
+:root[dir="rtl"] .pip-plan h2 { font-size: clamp(1.8rem, 8.5vw, 2.55rem); }
+:root[dir="rtl"] .pip-primary { font-size: 1.2rem; }
+:root[dir="rtl"] :is(.pip-reason, .pip-cue p, .pip-privacy) { line-height: 1.65; }
+:root[dir="rtl"] .pip-word b { margin-right: 0; margin-left: auto; }
+:root[dir="rtl"] .pip-track select { margin-left: 0; margin-right: auto; }
+:root[dir="rtl"] .pip-air h2 { font-size: clamp(1.1rem, 5vw, 1.5rem); }
+:root[dir="rtl"] .pip-air p { font-size: clamp(.9rem, 3.8vw, 1.1rem); }

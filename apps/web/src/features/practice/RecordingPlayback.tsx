@@ -1,3 +1,4 @@
+import { useLanguage } from "../../language"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import Waveform from "./Waveform"
 
@@ -19,6 +20,7 @@ function formatTime(seconds: number, showTenths: boolean): string {
 }
 
 export default function RecordingPlayback({ take, selectAudio, disabled, compact, children }: PlaybackProps) {
+    const { t } = useLanguage()
     const audioRef = useRef<HTMLAudioElement>(null)
     const [isPlaying, setIsPlaying] = useState(false)
     const [currentTime, setCurrentTime] = useState(0)
@@ -56,17 +58,17 @@ export default function RecordingPlayback({ take, selectAudio, disabled, compact
         <>
             {compact ? (
                 <div className="preview-title">
-                    <h2>Your recording</h2>
-                    <span>{isPlaying || currentTime > 0 ? elapsedLabel : durationLabel}</span>
+                    <h2>{t("Your recording", "تسجيلك")}</h2>
+                    <span dir="ltr">{isPlaying || currentTime > 0 ? elapsedLabel : durationLabel}</span>
                 </div>
             ) : children}
-            <div className={compact ? "preview-player" : "playback-row"} aria-busy={!take}>
+            <div className={compact ? "preview-player" : "playback-row"} dir="ltr" aria-busy={!take}>
                 <button
                     type="button"
                     className="play-pause"
                     onClick={handlePlayPause}
                     disabled={disabled || !take}
-                    aria-label={isPlaying ? "Pause recording" : "Play recording"}
+                    aria-label={isPlaying ? t("Pause recording", "إيقاف التسجيل مؤقتًا") : t("Play recording", "تشغيل التسجيل")}
                 >
                     <svg
                         width="24"
@@ -89,8 +91,8 @@ export default function RecordingPlayback({ take, selectAudio, disabled, compact
                     <Waveform audioBlob={take?.audio} progress={progress} onDuration={setDuration} compact={compact} />
                     <input type="range" min="0" max={duration} step="0.1" value={currentTime}
                         disabled={duration <= 0 || disabled}
-                        aria-label="Seek in your recording" title="Tap to jump"
-                        aria-valuetext={`${elapsedLabel} of ${durationLabel}`}
+                        aria-label={t("Seek in your recording", "التنقّل في تسجيلك")} title={t("Tap to jump", "اضغط للانتقال")}
+                        aria-valuetext={t(`${elapsedLabel} of ${durationLabel}`, `${elapsedLabel} من ${durationLabel}`)}
                         onChange={event => {
                             const time = event.currentTarget.valueAsNumber
                             if (audioRef.current) audioRef.current.currentTime = time

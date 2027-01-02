@@ -62,7 +62,7 @@
     background: linear-gradient(115deg, white 12%, #f4fcf9);
     color: #0b132b;
     box-shadow: 0 3px 7px #542d090a;
-    text-align: left;
+    text-align: start;
 }
 
 .listening-intro {
@@ -70,14 +70,14 @@
     align-items: center;
     gap: 12px;
     min-height: 78px;
-    padding-right: 14px;
+    padding-inline-end: 14px;
 }
 
 .listening-intro .coach-fox { width: clamp(59px, 19.5vw, 82px); }
 
 .listening-intro h2 {
     margin: 0 0 5px;
-    padding-right: 8px;
+    padding-inline-end: 8px;
     font: bold clamp(1.42rem, 7.35vw, 1.95rem)/1.1 Georgia, serif;
     letter-spacing: -.035em;
     color: inherit;
@@ -95,7 +95,7 @@
 .main-content .listening-card .close-listening {
     position: absolute;
     top: 0;
-    right: 0;
+    inset-inline-end: 0;
     width: 44px;
     padding: 0;
     display: grid;
@@ -177,4 +177,11 @@
     .main-content .listening-actions button { gap: 5px; font-size: .78rem; }
     .listening-actions svg { width: 16px; }
     .listening-intro .coach-fox { width: 54px; }
+}
+
+:root[dir="rtl"] .listening-hint,
+:root[dir="rtl"] .listening-actions button { line-height: 1.6; }
+
+@media (width < 800px) {
+    :root[dir="rtl"] .listening-intro .coach-fox { transform: scaleX(-1); }
 }

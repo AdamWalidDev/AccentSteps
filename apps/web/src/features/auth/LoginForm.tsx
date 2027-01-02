@@ -1,3 +1,4 @@
+import { useLanguage } from "../../language"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { login, type CurrentUser } from "./auth"
 import PocketCard from "./PocketCard"
@@ -13,8 +14,8 @@ type LoginFormProps = {
 }
 
 export default function LoginForm({ initialEmail, checkingSession, sessionError, onLogin, onBrowse, onTrial }: LoginFormProps) {
+    const { t } = useLanguage()
     const [phase, setPhase] = useState<"idle" | "pending" | "success" | "error">("idle")
-    const [error, setError] = useState("")
     const active = useRef(true)
     const submitting = useRef(false)
     const celebration = useRef<number | undefined>(undefined)
@@ -31,7 +32,6 @@ export default function LoginForm({ initialEmail, checkingSession, sessionError,
     function clearFailure() {
         if (phase === "error") {
             setPhase("idle")
-            setError("")
         }
     }
 
@@ -40,7 +40,6 @@ export default function LoginForm({ initialEmail, checkingSession, sessionError,
         if (checkingSession || submitting.current) return
         submitting.current = true
         const data = new FormData(event.currentTarget)
-        setError("")
         setPhase("pending")
         try {
             const current = await login(String(data.get("email") ?? ""), String(data.get("password") ?? ""))
@@ -53,29 +52,29 @@ export default function LoginForm({ initialEmail, checkingSession, sessionError,
             if (!active.current) return
             submitting.current = false
             setPhase("error")
-            setError("Couldn’t sign in. Check your email and password or try again later.")
         }
     }
 
     return (
-        <PocketCard title="Welcome back" phase={phase}>
-            <p className="pocket-intro">Sign in with your beta account or try a free check.</p>
-            <form className="pocket-signin" onSubmit={signIn} onInput={clearFailure} aria-label="Sign in" aria-busy={busy || checkingSession}>
-                <label htmlFor="pocket-email">Email</label>
-                <input id="pocket-email" name="email" type="email" autoComplete="username"
+        <PocketCard title={t("Welcome back", "أهلًا بعودتك")} phase={phase}>
+            <p className="pocket-intro">{t("Sign in with your beta account or try a free check.", "سجّل الدخول بحسابك التجريبي أو جرّب تقييم النطق مجانًا.")}</p>
+            <form className="pocket-signin" onSubmit={signIn} onInput={clearFailure} aria-label={t("Sign in", "تسجيل الدخول")} aria-busy={busy || checkingSession}>
+                <label htmlFor="pocket-email">{t("Email", "البريد الإلكتروني")}</label>
+                <input id="pocket-email" name="email" type="email" dir="ltr" autoComplete="username"
                     defaultValue={initialEmail} placeholder="you@example.com" required disabled={busy || checkingSession} />
-                <PocketPassword name="password" label="Password" disabled={busy || !!checkingSession} />
+                <PocketPassword name="password" label={t("Password", "كلمة المرور")} disabled={busy || !!checkingSession} />
                 <div className="pocket-message">
-                    <p role="alert">{!busy && (error || sessionError)}</p>
-                    <p role="status">{checkingSession ? "Checking your session…" : phase === "success" ? "You’re in!" : ""}</p>
+                    <p role="alert">{!busy && (phase === "error" ? t("Couldn’t sign in. Check your email and password or try again later.",
+                        "تعذّر تسجيل الدخول. تحقّق من البريد الإلكتروني وكلمة المرور أو حاول لاحقًا.") : sessionError)}</p>
+                    <p role="status">{checkingSession ? t("Checking your session…", "جارٍ التحقق من جلستك…") : phase === "success" ? t("You’re in!", "أهلًا بك!") : ""}</p>
                 </div>
                 <button className="pocket-submit" type="submit" disabled={busy || checkingSession}>
-                    {phase === "success" ? "Signed in!" : phase === "pending" ? "Signing in…" : "Sign in"}
+                    {phase === "success" ? t("Signed in!", "تم تسجيل الدخول!") : phase === "pending" ? t("Signing in…", "جارٍ تسجيل الدخول…") : t("Sign in", "تسجيل الدخول")}
                 </button>
             </form>
-            <button className="pocket-trial" type="button" disabled={busy} onClick={onTrial}>Try a free pronunciation check</button>
-            <button className="pocket-browse" type="button" disabled={busy} onClick={onBrowse}>Browse lessons</button>
-            <p className="pocket-hint">No account needed. Record as often as you like and check one sample for free.</p>
+            <button className="pocket-trial" type="button" disabled={busy} onClick={onTrial}>{t("Try a free pronunciation check", "جرّب تقييم النطق مجانًا")}</button>
+            <button className="pocket-browse" type="button" disabled={busy} onClick={onBrowse}>{t("Browse lessons", "تصفّح الدروس")}</button>
+            <p className="pocket-hint">{t("No account needed. Record as often as you like and check one sample for free.", "لا تحتاج إلى حساب. سجّل قدر ما تشاء واحصل على تقييم مجاني واحد.")}</p>
         </PocketCard>
     )
 }

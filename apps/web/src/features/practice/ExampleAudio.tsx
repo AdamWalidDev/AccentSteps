@@ -1,3 +1,4 @@
+import { useLanguage } from "../../language"
 import { useContext, useMemo, useRef, useState } from "react"
 import ExampleSpeed, { type ExampleSpeedProps } from "./ExampleSpeed"
 import { PracticeActivity } from "./practiceActivity"
@@ -19,6 +20,7 @@ function clock(seconds: number) {
 }
 
 export default function ExampleAudio({ src, decoded, onPlaying, expanded, disabled, selectAudio, slow, onSlowChange }: ExampleAudioProps) {
+    const { t } = useLanguage()
     const count = useContext(PracticeActivity)
     const countedPlay = useRef(false)
     const audioRef = useRef<HTMLAudioElement>(null)
@@ -56,9 +58,9 @@ export default function ExampleAudio({ src, decoded, onPlaying, expanded, disabl
 
     return (
         <div className={expanded ? "example-controls expanded" : "example-controls"}>
-            {expanded && <h3>Listen to example</h3>}
+            {expanded && <h3>{t("Listen to example", "استمع للمثال")}</h3>}
             <button type="button" className="listen-example" data-playing={playing} onClick={toggleExample}
-                disabled={disabled} aria-label={playing ? "Pause example" : "Listen to example"}>
+                disabled={disabled} aria-label={playing ? t("Pause example", "إيقاف المثال مؤقتًا") : t("Listen to example", "استمع للمثال")}>
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                     strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     {playing ? (
@@ -69,15 +71,16 @@ export default function ExampleAudio({ src, decoded, onPlaying, expanded, disabl
                         <path d="M11 4 5 9H2v6h3l6 5z M15 9a4 4 0 0 1 0 6 M18 5a9 9 0 0 1 0 14" />
                     )}
                 </svg>
-                {!expanded && (playing ? "Pause" : "Example")}
+                {!expanded && (playing ? t("Pause", "إيقاف مؤقت") : t("Example", "استمع للمثال"))}
             </button>
             <ExampleSpeed slow={slow} onSlowChange={onSlowChange} disabled={disabled} />
             {expanded && (
                 <>
-                    <div className="recording-waveform">
+                    <div className="recording-waveform" dir="ltr">
                         <WaveformGraphic bars={bars} progress={duration ? elapsed / duration : 0} color="#184a7b" />
                         <input type="range" min="0" max={duration} value={elapsed} step="0.1"
-                            aria-label="Seek in the example" aria-valuetext={`${clock(elapsed)} of ${clock(duration)}`}
+                            aria-label={t("Seek in the example", "التنقّل في المثال")}
+                            aria-valuetext={t(`${clock(elapsed)} of ${clock(duration)}`, `${clock(elapsed)} من ${clock(duration)}`)}
                             disabled={disabled || !duration}
                             onChange={event => {
                                 const time = event.currentTarget.valueAsNumber
@@ -85,7 +88,7 @@ export default function ExampleAudio({ src, decoded, onPlaying, expanded, disabl
                                 setElapsed(time)
                             }} />
                     </div>
-                    <span className="example-time">{clock(elapsed)} / {duration ? clock(duration) : "--:--"}</span>
+                    <span className="example-time" dir="ltr">{clock(elapsed)} / {duration ? clock(duration) : "--:--"}</span>
                 </>
             )}
             <audio
@@ -108,7 +111,7 @@ export default function ExampleAudio({ src, decoded, onPlaying, expanded, disabl
                     setFailed(true)
                 }}
             />
-            {failed && <p className="example-error" role="status">Couldn’t play the example. Try again.</p>}
+            {failed && <p className="example-error" role="status">{t("Couldn’t play the example. Try again.", "تعذّر تشغيل المثال. حاول مجددًا.")}</p>}
         </div>
     )
 }

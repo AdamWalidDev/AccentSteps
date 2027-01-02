@@ -25,7 +25,7 @@
 }
 .pocket-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .pocket-header img { max-width: 75%; height: auto; }
-.pocket-header span {
+.pocket-header > span {
     color: var(--pocket-teal); background: #e6f7f3; border-radius: 20px;
     padding: 4px 11px; font-size: .75rem; font-weight: 700;
 }
@@ -157,3 +157,30 @@
 .pocket-setup #password-hint { margin: 6px 0 12px; font-size: .8rem; line-height: 1.4; color: #565766; }
 .pocket-card:has(.pocket-setup) .pocket-stage { height: clamp(100px, 15svh, 136px); margin-bottom: 12px; }
 .pocket-setup .pocket-message { min-height: 3.3em; padding: 4px 0; }
+
+.pocket-header img { min-width: 0; margin-inline-end: auto; }
+@media (width > 500px) {
+    /* Fit the full touch target into the existing logo row. */
+    .pocket-header .language-picker { margin-block: -6px; }
+}
+@media (width < 460px) {
+    .pocket-header > span { display: none; }
+}
+:root[dir="rtl"] .pocket-login { text-align: right; }
+:root[dir="rtl"] .pocket-card :is(h1, label, .pocket-submit) {
+    font-family: var(--arabic) !important;
+    line-height: 1.5 !important;
+}
+:root[dir="rtl"] .pocket-stage .coach-fox { left: 3%; right: auto; }
+:root[dir="rtl"] .pocket-password input { padding: 10px 14px 10px 56px; }
+:root[dir="rtl"] .pocket-eye { left: 2px; right: auto; }
+@media (max-width: 500px) {
+    @supports (grid-template-rows: subgrid) and selector(:has(*)) {
+        :root[dir="rtl"] .pocket-card:has(.pocket-signin) .pocket-stage {
+            margin: 9px 0 1px var(--fox-inset);
+        }
+        :root[dir="rtl"] .pocket-signin label[for="pocket-password"] {
+            margin: 0 0 7px calc(var(--fox-width) + var(--fox-inset));
+        }
+    }
+}

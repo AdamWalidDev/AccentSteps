@@ -1,5 +1,8 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import "./PracticePage.css"
+import "./RecorderArabic.css"
+import { useLanguage } from "../../language"
+import { labels, recorderMessage, type RecorderMessage } from "./recorderMessage"
 import CoachFox from "./CoachFox"
 import RecorderControl, { MicrophoneIcon, MobileRetake } from "./RecorderControl"
 import RecordingPlayback from "./RecordingPlayback"
@@ -64,6 +67,7 @@ export default function PassageRecorder({
     renderWord, passage, status, guestTrial, uploadsEnabled, hasFeedback, mobileReview, cue, listeningCard, selectAudio,
     onTakeStart, onTakeCaptured, onStatusChange, onWordScores, onNext,
 }: PassageRecorderProps) {
+    const { language, t, ar } = useLanguage()
     const count = useContext(PracticeActivity)
     const recorderRef = useRef<ReturnType<typeof startRecording> | null>(null)
     const captureRef = useRef<AbortController | null>(null)
@@ -76,7 +80,10 @@ export default function PassageRecorder({
     const [retake, setRetake] = useState<RetakeOrigin | null>(null)
     const [recording, setRecording] = useState<Recording | null>(null)
     const [microphoneStream, setMicrophoneStream] = useState<MediaStream | null>(null)
-    const [notice, setNotice] = useState("")
+    const [notice, setNotice] = useState<RecorderMessage | null>(null)
+    const noticeText = recorderMessage(notice, language, mobileReview && hasFeedback)
+    const dailyLimit = t("No checks left today. Keep practising locally. Checks reset at midnight UTC.",
+        "نفد رصيد التقييمات لهذا اليوم. يمكنك متابعة التدريب على جهازك. يتجدّد الرصيد عند منتصف الليل بالتوقيت العالمي المنسّق.")
     const check = useCheckGuard(analyseRecording)
 
     const audioUrl = recording?.url
@@ -94,11 +101,11 @@ export default function PassageRecorder({
             compact={compact} disabled={status !== "idle"} selectAudio={selectAudio}>
             <div className="recording-review">
                 {!hasFeedback && !mobileReview && <CoachFox pose="resting" />}
-                <h2>{mobileReview && !hasFeedback ? "New recording" : "Your recording"}</h2>
+                <h2>{mobileReview && !hasFeedback ? t("New recording", "تسجيل جديد") : t("Your recording", "تسجيلك")}</h2>
                 {mobileReview ? (
-                    <span role="status">{hasFeedback ? notice?.replace(/^Pronunciation score: (\d+\/100)\.$/, "Overall $1")
-                        : stopping ? "Preparing playback…" : "Local playback"}</span>
-                ) : hasFeedback && <div role="status">{notice}</div>}
+                    <span role="status">{hasFeedback ? noticeText
+                        : stopping ? t("Preparing playback…", "جارٍ تجهيز التسجيل…") : t("Local playback", "تشغيل على جهازك")}</span>
+                ) : hasFeedback && <div role="status">{noticeText}</div>}
             </div>
         </RecordingPlayback>
     )
@@ -132,7 +139,8 @@ export default function PassageRecorder({
                 if (!audio) {
                     capture.abort()
                     setRetake(null)
-                    setNotice("We couldn’t capture your recording. Please try again.")
+                    setNotice(labels("We couldn’t capture your recording. Please try again.",
+                        "تعذّر حفظ التسجيل. حاول مرة أخرى."))
                     onStatusChange("idle")
                     return
                 }
@@ -147,10 +155,19 @@ export default function PassageRecorder({
                     audio, url: URL.createObjectURL(audio), takeId: crypto.randomUUID(),
                     action: eligible ? "check" : undefined, checked: false, token: pendingToken,
                 })
-                setNotice(timedOut
-                    ? guestTrial ? "Time’s up. This take stayed local. Record again and tap Stop before 20 seconds to check it."
-                    : `Recording stopped at ${maxSeconds} seconds. This take stayed in your browser.`
-                    : (uploadsEnabled || guestTrial) && tooLarge ? `This recording is over ${guestTrial ? 2 : 5} MiB. Record a shorter take to check it.` : "")
+                if (timedOut) {
+                    setNotice(guestTrial
+                        ? labels("Time’s up. This take stayed local. Record again and tap Stop before 20 seconds to check it.",
+                            "انتهى الوقت وبقي التسجيل على جهازك. سجّل من جديد واضغط على «إيقاف» قبل مرور 20 ثانية لتتمكّن من طلب التقييم.")
+                        : labels(`Recording stopped at ${maxSeconds} seconds. This take stayed in your browser.`,
+                            `توقّف التسجيل بعد ${maxSeconds} ثانية. بقي التسجيل في متصفّحك.`))
+                } else if ((uploadsEnabled || guestTrial) && tooLarge) {
+                    const limit = guestTrial ? 2 : 5
+                    setNotice(labels(`This recording is over ${limit} MiB. Record a shorter take to check it.`,
+                        `يتجاوز حجم التسجيل ${limit} ميبيبايت. سجّل مقطعًا أقصر لتقييم نطقك.`))
+                } else {
+                    setNotice(null)
+                }
                 setRetake(null)
                 onStatusChange("idle")
             }, maxSeconds)
@@ -171,7 +188,8 @@ export default function PassageRecorder({
             stream?.getTracks().forEach((track) => track.stop())
             setMicrophoneStream(null)
             onStatusChange("idle")
-            setNotice("Could not start recording. Check your microphone permissions.")
+            setNotice(labels("Could not start recording. Check your microphone permissions.",
+                "تعذّر بدء التسجيل. تأكّد من السماح باستخدام الميكروفون."))
             console.error("Could not start recording:", error)
         }
     }
@@ -227,7 +245,7 @@ export default function PassageRecorder({
         selectAudio(null)
         assessmentRef.current = controller
         onStatusChange("analysing")
-        setNotice("")
+        setNotice(null)
         try {
             // Start immediately. A fast response can arrive mid-transition.
             const transition = window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -241,7 +259,7 @@ export default function PassageRecorder({
                 const renewable = result.status === "busy" || result.status === "session"
                 setRecording({ ...recording, checked: result.status === "used", token: undefined,
                     action: renewable ? "check" : undefined })
-                setNotice(renewable ? "" : result.message)
+                setNotice(renewable ? null : { message: result.message, arabic: result.arabic })
                 return
             }
             const result = await requestAssessment(audio, passage, controller.signal, { action, takeId, token })
@@ -254,18 +272,20 @@ export default function PassageRecorder({
                 ...recording, action: result.exhausted ? "check" : result.next,
                 checked: recording.checked || !!result.accepted, token: undefined,
             })
-            setNotice(result.exhausted ? "" : result.message)
+            setNotice(result.exhausted ? null : { message: result.message, arabic: result.arabic })
         } catch {
             if (!controller.signal.aborted) {
                 if (guestTrial) {
                     guest.refresh()
                     setRecording({ ...recording, token: undefined })
-                    setNotice("We couldn’t confirm your check. Your audio won’t be resent automatically.")
+                    setNotice(labels("We couldn’t confirm your check. Your audio won’t be resent automatically.",
+                        "تعذّر تأكيد التقييم. لن نعيد إرسال تسجيلك تلقائيًا."))
                     return
                 }
                 afterCheck(false)
                 setRecording({ ...recording, token: undefined })
-                setNotice("We couldn’t send this take. No new check used. Please try again.")
+                setNotice(labels("We couldn’t send this take. No new check used. Please try again.",
+                    "تعذّر إرسال التسجيل. لم يُخصم تقييم جديد. حاول مرة أخرى."))
             }
         } finally {
             assessmentRef.current = null
@@ -277,7 +297,7 @@ export default function PassageRecorder({
 
     const nextPassage = (
         <button type="button" className="next-passage" disabled={status !== "idle" || check.cancelled} onClick={onNext}>
-            Next passage <span aria-hidden="true">→</span>
+            {t("Next passage", "النص التالي")} <span aria-hidden="true">{ar ? "←" : "→"}</span>
         </button>
     )
     const actions = (
@@ -291,8 +311,8 @@ export default function PassageRecorder({
                     </svg>
                 ) : <MicrophoneIcon />}
                 <span className="retake-label">
-                    <span>Record again</span>
-                    {status === "starting" && <span>Starting…</span>}
+                    <span>{t("Record again", "سجّل من جديد")}</span>
+                    {status === "starting" && <span>{t("Starting…", "جارٍ البدء…")}</span>}
                 </span>
             </button>
             {nextPassage}
@@ -301,25 +321,25 @@ export default function PassageRecorder({
 
     const checkCost = (
         <div className="check-cost" id="check-cost">
-            {preparingCheck ? "Waiting for the server. Your recording is safe here."
-                : guestTrial ? "Free check · Audio and text go to Azure Speech"
-                : action === "recover" ? "Won’t resend audio or use a check"
-                : action === "retry" ? "Resends audio · No extra check"
-                : remaining === null ? "Admin · No daily limit" : "Uses 1 check"}
-            {action === "check" && typeof remaining === "number" && ` · ${remaining} left today`}
+            {preparingCheck ? t("Waiting for the server. Your recording is safe here.", "ننتظر استجابة الخادم. تسجيلك لا يزال هنا.")
+                : guestTrial ? t("Free check · Audio and text go to Azure Speech", "تقييم مجاني · يُرسَل صوتك والنص إلى Azure Speech")
+                : action === "recover" ? t("Won’t resend audio or use a check", "من دون إعادة إرسال التسجيل أو خصم تقييم")
+                : action === "retry" ? t("Resends audio · No extra check", "إعادة إرسال التسجيل من دون خصم تقييم إضافي")
+                : remaining === null ? t("Admin · No daily limit", "مسؤول · بلا حدّ يومي") : t("Uses 1 check", "يُخصم تقييم واحد")}
+            {action === "check" && typeof remaining === "number" && t(` · ${remaining} left today`, ` · المتبقّي اليوم ${remaining}`)}
         </div>
     )
     // The daily word layout shares the exact capture, cost, recovery and upload path.
     if (renderWord) return <WordLayout render={renderWord} audio={recording?.audio}
-        notice={outOfChecks ? "No checks left today. Keep practising locally. Checks reset at midnight UTC." : notice}
+        notice={outOfChecks ? dailyLimit : noticeText}
         start={handleStartRecording} stop={handleStopRecording} cancel={handleCancelRecording}
         settling={check.settling || check.cancelled}
         checkButton={(preview || status === "analysing") && (
             <div className="pip-check">
                 <button type="button" aria-describedby="check-cost" {...check.handlers}
                     disabled={status !== "idle" || check.settling || check.cancelled}>
-                    {status === "analysing" ? "Checking…" : action === "recover" ? "Get result"
-                        : action === "retry" ? "Retry check" : "Check pronunciation"}
+                    {status === "analysing" ? t("Checking…", "جارٍ التقييم…") : action === "recover" ? t("Get result", "عرض النتيجة")
+                        : action === "retry" ? t("Retry check", "أعِد التقييم") : t("Check pronunciation", "قيّم نطقي")}
                 </button>
                 {checkCost}
             </div>
@@ -343,7 +363,7 @@ export default function PassageRecorder({
                                 <div className="retake-check">
                                     <button type="button" aria-describedby="check-cost" {...check.handlers}
                                         disabled={status !== "idle" || check.settling || preparingCheck}>
-                                        {status === "analysing" ? "Checking…" : "Check pronunciation"}
+                                        {status === "analysing" ? t("Checking…", "جارٍ التقييم…") : t("Check pronunciation", "قيّم نطقي")}
                                     </button>
                                     {checkCost}
                                 </div>
@@ -376,41 +396,54 @@ export default function PassageRecorder({
                             {nextPassage}
                             {guestTrial ? (
                                 <div className="assessment-note">
-                                    <p>Stop within {guestSeconds} seconds. Only <strong>Check pronunciation</strong> sends
-                                        your audio and the sample to Microsoft Azure Speech.</p>
+                                    <p>{ar ? <>أوقف التسجيل خلال {guestSeconds} ثانية. لن نرسل صوتك والنص إلى
+                                        {" "}<bdi>Microsoft Azure Speech</bdi> إلا عند الضغط على «<strong>قيّم نطقي</strong>».</>
+                                        : <>Stop within {guestSeconds} seconds. Only <strong>Check pronunciation</strong> sends
+                                            your audio and the sample to Microsoft Azure Speech.</>}</p>
                                     <details className="recording-privacy">
-                                        <summary>How the free check works</summary>
-                                        <p>Record and replay locally as often as you like. Once sent for assessment, the
-                                            check is used even if no speech is detected or the service fails.</p>
-                                        <p>We delete temporary audio after processing. A one-year cookie and a server record
-                                            of its random ID, time and outcome limit repeat checks. Admins see totals only.</p>
+                                        <summary>{t("How the free check works", "كيف يعمل التقييم المجاني؟")}</summary>
+                                        <p>{t("Record and replay locally as often as you like. Once sent for assessment, the check is used even if no speech is detected or the service fails.",
+                                            "يمكنك التسجيل والاستماع على جهازك كما تشاء. عند إرسال التسجيل للتقييم، تُحسب المحاولة حتى إن لم نرصد كلامًا أو تعطّلت الخدمة.")}</p>
+                                        <p>{t("We delete temporary audio after processing. A one-year cookie and a server record of its random ID, time and outcome limit repeat checks. Admins see totals only.",
+                                            "نحذف التسجيل المؤقت بعد معالجته. للحدّ من تكرار التقييم، نستخدم ملف تعريف ارتباط لمدة سنة ونحفظ على الخادم معرّفه العشوائي ووقت التقييم ونتيجته. لا يرى المسؤولون سوى الأعداد الإجمالية.")}</p>
                                     </details>
                                 </div>
                             ) : uploadsEnabled ? (
                                 <div className="assessment-note">
-                                    <p>Your take stays in this browser until you select <strong>Check pronunciation</strong>. Up to {maxRecordingSeconds} seconds and 5 MiB.</p>
+                                    <p>{ar ? <>يبقى التسجيل في متصفّحك إلى أن تختار «<strong>قيّم نطقي</strong>». الحد الأقصى {maxRecordingSeconds} ثانية و5 ميبيبايت.</>
+                                        : <>Your take stays in this browser until you select <strong>Check pronunciation</strong>. Up to {maxRecordingSeconds} seconds and 5 MiB.</>}</p>
                                     <details className="recording-privacy">
-                                        <summary>How we use your voice</summary>
-                                        <p>AccentSteps sends your audio and the passage to Microsoft Azure Speech to assess
-                                            pronunciation. For coaching tips, OpenAI receives a word and its target sound.</p>
-                                        <p>Our server deletes temporary audio after processing. Your playback copy stays in this
-                                            browser. We keep daily usage counts with your account.</p>
-                                        <p>To plan reviews, we save which lesson words and sounds you passed or need
-                                            to practise, the target accent, local date, take ID and review schedule with your account.
-                                            Deleting your account removes this history.</p>
-                                        <p>To recover a lost result, we keep the transcript and scores in server memory for up to
-                                            15 minutes. A check receipt lasts 24 hours. Only <strong>Retry check</strong>
-                                            {" "}resends audio after a speech service failure.</p>
-                                        {count && <p>We count starts (including cancellations), completed recordings,
-                                            local and guided retakes, checks, example plays and comparisons available or
-                                            played. Admins see group totals for the last 30 days. These counts contain no audio.</p>}
-                                        <p>You can record again or skip a passage without uploading. If the timer stops your
-                                            recording, it stays local. For data questions or deletion, reply to your invitation email.</p>
+                                        <summary>{t("How we use your voice", "كيف نستخدم تسجيلك؟")}</summary>
+                                        {ar ? <>
+                                            <p>يرسل <bdi>AccentSteps</bdi> صوتك والنص إلى <bdi>Microsoft Azure Speech</bdi> لتقييم النطق. ولتقديم النصائح، تتلقّى <bdi>OpenAI</bdi> الكلمة والصوت المستهدف.</p>
+                                            <p>يحذف الخادم الصوت المؤقت بعد معالجته. تبقى نسخة الاستماع في متصفّحك، ونحفظ أعداد الاستخدام اليومية مع حسابك.</p>
+                                            <p>لتنظيم المراجعة، نحفظ مع حسابك كلمات الدرس وأصواته التي أتقنتها أو تحتاج إلى التدريب عليها، واللهجة المستهدفة، والتاريخ المحلي، ومعرّف التسجيل وجدول المراجعة. يُحذف هذا السجل عند حذف حسابك.</p>
+                                            <p>لاستعادة نتيجة مفقودة، نحتفظ بالنص المنطوق والدرجات في ذاكرة الخادم لمدة تصل إلى 15 دقيقة، وبإيصال التقييم لمدة 24 ساعة. لا نعيد إرسال الصوت بعد تعطّل الخدمة إلا عند الضغط على «<strong>أعِد التقييم</strong>».</p>
+                                            {count && <p>نحصي مرات بدء التسجيل، بما فيها المحاولات الملغاة، والتسجيلات المكتملة، وإعادة التسجيل محليًا وبإرشاد، والتقييمات، وتشغيل الأمثلة، والمقارنات المتاحة أو التي استمعت إليها. يرى المسؤولون إجماليات المجموعة لآخر 30 يومًا من دون أي تسجيلات صوتية.</p>}
+                                            <p>يمكنك التسجيل مجددًا أو تخطّي النص من دون إرسال صوتك. إذا أوقف المؤقّت التسجيل، يبقى على جهازك. للاستفسار عن بياناتك أو طلب حذفها، رُدّ على رسالة الدعوة.</p>
+                                        </> : <>
+                                            <p>AccentSteps sends your audio and the passage to Microsoft Azure Speech to assess
+                                                pronunciation. For coaching tips, OpenAI receives a word and its target sound.</p>
+                                            <p>Our server deletes temporary audio after processing. Your playback copy stays in this
+                                                browser. We keep daily usage counts with your account.</p>
+                                            <p>To plan reviews, we save which lesson words and sounds you passed or need
+                                                to practise, the target accent, local date, take ID and review schedule with your account.
+                                                Deleting your account removes this history.</p>
+                                            <p>To recover a lost result, we keep the transcript and scores in server memory for up to
+                                                15 minutes. A check receipt lasts 24 hours. Only <strong>Retry check</strong>
+                                                {" "}resends audio after a speech service failure.</p>
+                                            {count && <p>We count starts (including cancellations), completed recordings,
+                                                local and guided retakes, checks, example plays and comparisons available or
+                                                played. Admins see group totals for the last 30 days. These counts contain no audio.</p>}
+                                            <p>You can record again or skip a passage without uploading. If the timer stops your
+                                                recording, it stays local. For data questions or deletion, reply to your invitation email.</p>
+                                        </>}
                                     </details>
                                 </div>
                             ) : (
-                                <p className="assessment-note">Record up to {maxRecordingSeconds} seconds. Your audio stays in this browser.
-                                    Sign in as a beta tester for AI feedback.</p>
+                                <p className="assessment-note">{t(
+                                    `Record up to ${maxRecordingSeconds} seconds. Your audio stays in this browser. Sign in as a beta tester for AI feedback.`,
+                                    `يمكنك التسجيل حتى ${maxRecordingSeconds} ثانية. يبقى صوتك في هذا المتصفّح. سجّل الدخول بحساب تجريبي للحصول على نصائح بالذكاء الاصطناعي.`)}</p>
                             )}
                         </div>
                     )}
@@ -418,20 +451,18 @@ export default function PassageRecorder({
             )}
             {guestTrial && !hasFeedback && !mobileReview && status === "idle" && !preview && (
                 <div className="assessment-note" role="status">
-                    {(!notice || guest.status === "loading") && guest.message}
+                    {(!noticeText || guest.status === "loading") && recorderMessage(guest.message, language)}
                     {(guest.status === "busy" || guest.status === "offline" || guest.status === "session") && (
                         <button className="retry-feedback" type="button" onClick={() => {
-                            setNotice("")
+                            setNotice(null)
                             guest.refresh()
-                        }}>Check availability</button>
+                        }}>{t("Check availability", "تحقّق من التوفّر")}</button>
                     )}
                 </div>
             )}
             {!hasFeedback && (
                 <div className="assessment-status" role="status" aria-atomic="true">
-                    {status === "idle" && (outOfChecks
-                        ? "No checks left today. Keep practising locally. Checks reset at midnight UTC."
-                        : notice)}
+                    {status === "idle" && (outOfChecks ? dailyLimit : noticeText)}
                 </div>
             )}
         </section>

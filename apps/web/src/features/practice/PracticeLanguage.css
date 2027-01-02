@@ -1,0 +1,47 @@
+/* Keep the English reading order and word timings independent of the UI language. */
+:root[dir="rtl"] .practice-header img:first-child { margin: 0 0 0 auto; }
+:root[dir="rtl"] .practice-header .accent-name {
+    margin: 0 -6px 0 0;
+    padding: 0 0 0 16px;
+    border: 0;
+    border-left: 1px solid #e6ddd1;
+}
+:root[dir="rtl"] .back-to-lessons { margin: 0; }
+:root[dir="rtl"] :is(.back-to-lessons svg, .lesson-art, .feedback-intro .coach-fox) {
+    transform: scaleX(-1);
+}
+:root[dir="rtl"] :is(.lesson-banner, .focus-word-card, .practice-card) { text-align: right; }
+:root[dir="rtl"] .lesson-banner h1 {
+    line-height: 1.45;
+    margin-bottom: 0;
+    max-width: 53vw;
+    text-wrap: balance;
+}
+:root[dir="rtl"] .practice-eyebrow { font-size: .9rem; }
+:root[dir="rtl"] .lesson-meta { gap: .55rem; }
+:root[dir="rtl"] .practice-text { font-family: Georgia, serif; }
+:root[dir="rtl"] :is(.focus-word-card, .practice-card) :is(h2,h3) { line-height: 1.55; }
+:root[dir="rtl"] .coaching-tip p { line-height: 1.65; }
+:root[dir="rtl"] .focus-word-accuracy { line-height: 1.7; }
+:root[dir="rtl"] .focus-word-card .assessment-note { width: 100%; }
+
+@media (width < 800px) {
+    .main-content .practice-header { gap: clamp(4px, 2vw, 10px); }
+    .main-content .practice-header img:first-child { flex: 0 1 auto; }
+    .main-content .practice-header img:nth-child(2) { flex: none; }
+    .practice-header .back-to-lessons { flex: none; }
+    :root[dir="rtl"] .lesson-banner { display: grid; align-content: center; }
+    :root[dir="rtl"] .lesson-banner h1 { font-size: clamp(1.25rem, 6.7vw, 1.75rem); }
+    :root[dir="rtl"] .lesson-banner[data-image="making_an_appointment.jpg"] h1,
+    :root[dir="rtl"] .lesson-banner[data-image="work_update.jpg"] h1 { font-size: 1.25rem; }
+}
+@media (width < 500px) {
+    /* Keep a touch target for Back next to the picker even at 320px. */
+    .practice-header .back-to-lessons span { display: none; }
+    .main-content .practice-header .back-to-lessons {
+        justify-content: center;
+        width: 40px;
+        margin: 0;
+    }
+    .practice-header .back-to-lessons svg { width: 20px; height: 20px; }
+}

@@ -154,18 +154,81 @@ html:has(.mobile-menu[open]) { overflow: hidden; }
 
 .menu-panel footer button { width: 100%; }
 
-@media (height < 780px) {
-    .menu-brand { min-height: 52px; }
-    .menu-greeting { min-height: 112px; }
-    .menu-panel nav { padding-block: 12px; gap: 2px; }
-    .menu-panel nav button { min-height: 46px; }
-    .menu-panel footer { padding-block: 4px max(8px, env(safe-area-inset-bottom)); }
-}
-
 @media (width < 380px) {
     .menu-panel nav button {
         gap: 9px;
         padding-inline: 10px;
         font-size: .9375rem;
     }
+}
+
+.menu-panel .language-options {
+    flex: none;
+    margin-inline: 18px;
+    padding-block: 16px;
+    border-bottom: 1px solid #eaded2;
+}
+.menu-panel .language-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    background: #f7f0e9;
+    border: 1px solid #e6d9cc;
+    padding: 4px;
+    border-radius: 16px;
+}
+.menu-panel .language-choices button[lang] {
+    min-height: 42px;
+    padding: 5px;
+    justify-content: center;
+    font-size: .9375rem;
+    color: #564943;
+}
+.menu-panel .language-choices button[aria-pressed="true"] {
+    border-color: #ffb47e;
+    background: white;
+    color: #a63309;
+    box-shadow: 0 2px 6px #70320a12;
+}
+.menu-panel nav { padding-block: 14px; gap: 4px; }
+.menu-panel nav button { min-height: 52px; }
+.menu-panel footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+.menu-greeting { min-height: 144px; }
+
+:root[dir="rtl"] .menu-trigger { margin: 0 0 0 -10px; }
+:root[dir="rtl"] .menu-trigger svg {
+    border: 0;
+    border-right: 1px solid #e6ded6;
+    padding: 0 12px 0 0;
+}
+:root[dir="rtl"] .menu-panel {
+    margin: 0;
+    margin-right: auto;
+    border-radius: 0 22px 22px 0;
+    box-shadow: 12px 0 40px #100f251c;
+}
+:root[dir="rtl"] :is(.menu-brand, .menu-greeting) { padding-inline: 24px 15px; }
+:root[dir="rtl"] .menu-greeting h2 { font: 700 1.8rem/1.45 var(--arabic); }
+:root[dir="rtl"] .menu-panel button { text-align: right; }
+:root[dir="rtl"] .menu-panel button[aria-current]::after { margin: 0 auto 0 0; }
+:root[dir="rtl"] .menu-panel footer svg { transform: scaleX(-1); }
+@media (prefers-reduced-motion: no-preference) {
+    :root[dir="rtl"] .mobile-menu:not([open]) .menu-panel { transform: translateX(-110%); }
+    @starting-style {
+        :root[dir="rtl"] .mobile-menu[open] .menu-panel { transform: translateX(-110%); }
+    }
+}
+
+@media (height < 850px) {
+    .menu-brand { min-height: 52px; }
+    .menu-greeting { min-height: 112px; }
+    .menu-panel .language-options { padding-block: 10px; }
+    .menu-panel nav { padding-block: 10px; gap: 2px; }
+    .menu-panel nav button { min-height: 46px; }
+    .menu-panel footer { padding-block: 4px max(8px, env(safe-area-inset-bottom)); }
+}
+@media (height < 700px) {
+    .menu-panel .language-label { position: absolute; clip-path: inset(50%); }
+    .menu-panel .language-options { padding-block: 6px; }
+    .menu-panel .language-choices { padding: 2px; }
+    .menu-panel nav { padding-block: 4px; gap: 0; }
+    .menu-panel nav button, .menu-panel footer button { min-height: 44px; padding-block: 6px; }
 }

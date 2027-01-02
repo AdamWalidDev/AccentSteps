@@ -3,7 +3,7 @@ using AccentSteps.Api.Services;
 
 namespace AccentSteps.Api.Endpoints;
 
-public sealed record FeedbackRequest(WordScore FocusWord);
+public sealed record FeedbackRequest(WordScore FocusWord, string? Language = null);
 
 public static class FeedbackEndpoints
 {
@@ -13,6 +13,9 @@ public static class FeedbackEndpoints
 			FeedbackService feedbackService, FeedbackLimitService limitService,
 			ClaimsPrincipal user, CancellationToken cancellationToken) =>
 		{
+			if (request.Language is not (null or "en" or "ar"))
+				return Results.BadRequest("Unsupported feedback language.");
+
 			var focusWord = request.FocusWord;
 			if (focusWord is null || string.IsNullOrWhiteSpace(focusWord.Word))
 			{
@@ -39,7 +42,8 @@ public static class FeedbackEndpoints
 						return Results.StatusCode(StatusCodes.Status429TooManyRequests);
 				}
 
-				feedback = await feedbackService.GenerateFeedbackAsync(focusWord.Word, weakestPhoneme.Phoneme);
+				feedback = await feedbackService.GenerateFeedbackAsync(
+					focusWord.Word, weakestPhoneme.Phoneme, arabic: request.Language == "ar");
 			}
 
 			return Results.Ok(new { focusWord.Word, focusWord.Accuracy, weakestPhoneme, feedback });

@@ -20,7 +20,7 @@
 /* The score change already celebrated on the practice screen. Keep the smile here. */
 .session-recap .coach-fox[data-pose] [class] { animation: none; }
 
-.recap-heading { grid-area: title; padding-right: 20px; }
+.recap-heading { grid-area: title; padding-inline-end: 20px; }
 
 .recap-heading h2 {
     margin: 0 0 3px;
@@ -58,12 +58,14 @@
     background: transparent;
     font: inherit;
     font-weight: 700;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
 
 .recap-next button { width: 100%; justify-content: space-between; }
 .recap-next button svg { flex: none; }
+:root[dir="rtl"] .recap-next button svg { transform: scaleX(-1); }
+:root[dir="rtl"] .recap-heading h2 { line-height: 1.5; }
 
 .recap-next button:hover, .lesson-intro .recap-restore:hover {
     text-decoration: underline;
@@ -73,7 +75,7 @@
 .session-recap .recap-close {
     position: absolute;
     top: 0;
-    right: 0;
+    inset-inline-end: 0;
     width: 44px;
     justify-content: center;
     color: #3e655e;
@@ -87,7 +89,8 @@
         grid-template-columns: clamp(72px, 9vw, 98px) minmax(0, 1fr) min(30vw, 310px);
         grid-template-areas: "fox title next" "fox gain next";
         column-gap: clamp(16px, 2vw, 26px);
-        padding: 16px 40px 16px 2vw;
+        padding: 16px 40px;
+        padding-inline-start: 2vw;
     }
 
     .recap-heading {
@@ -103,8 +106,8 @@
 
     .recap-next {
         border: 0;
-        border-left: 1px solid #b6dfcf;
-        padding-left: clamp(16px, 2.7vw, 30px);
+        border-inline-start: 1px solid #b6dfcf;
+        padding-inline-start: clamp(16px, 2.7vw, 30px);
     }
 
     .recap-next button { justify-content: start; font-size: 1.08rem; }

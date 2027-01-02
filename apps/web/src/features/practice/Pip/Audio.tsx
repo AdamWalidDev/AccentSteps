@@ -2,27 +2,31 @@ import type { useAudioSelection } from "./useAudioSelection"
 import { useClip, useClipPlayer } from "../useClip"
 import { WaveformGraphic } from "../Waveform"
 import type { DailyWord } from "./useDailyPractice"
+import { useLanguage } from "../../../language"
+import { isolate } from "../../../locale"
 
 type Selection = ReturnType<typeof useAudioSelection>
 
 export function Example({ word, select, slow = false, compact = false, disabled = false }: {
     word: DailyWord; select: Selection; slow?: boolean; compact?: boolean; disabled?: boolean
 }) {
+    const { t } = useLanguage()
     const clip = useClip(word.audio, word.timing)
     const player = useClipPlayer(clip?.wav, select, "example", slow)
     const unavailable = clip === null || player.failed
-    const label = compact ? word.word : "example"
+    const label = compact ? t(word.word, isolate(word.word)) : t("example", "المثال")
     return <>
         <audio {...player.audioProps} />
         <button type="button" className="pip-listen" disabled={disabled || !clip || unavailable}
-            aria-label={unavailable ? "Example unavailable for " + word.word : (player.playing ? "Pause " : "Play ") + label}
+            aria-label={unavailable ? t("Example unavailable for " + word.word, "المثال غير متاح لكلمة " + isolate(word.word))
+                : (player.playing ? t("Pause ", "إيقاف مؤقت لنطق ") : t("Play ", "استمع إلى ")) + label}
             onClick={player.toggle}>
             <PlayIcon playing={player.playing} speaker={compact} unavailable={unavailable} />
         </button>
         {!compact && <>
-            <strong>Example</strong>
+            <strong>{t("Example", "المثال")}</strong>
             {clip && !unavailable ? <WaveformGraphic bars={clip.bars} progress={0} color="currentColor" />
-                : <small>{unavailable ? "Unavailable" : "Loading…"}</small>}
+                : <small>{unavailable ? t("Unavailable", "غير متاح") : t("Loading…", "جارٍ التحميل…")}</small>}
         </>}
     </>
 }
@@ -41,7 +45,7 @@ export function PlayIcon({ playing, speaker, unavailable }: {
 }
 
 export function Arrow({ small = false }: { small?: boolean }) {
-    return <svg width={small ? 20 : 24} height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    return <svg className="pip-arrow" width={small ? 20 : 24} height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d={small ? "m9 5 7 7-7 7" : "M3 12h17m-7-7 7 7-7 7"} />
     </svg>

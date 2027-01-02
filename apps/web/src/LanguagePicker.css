@@ -1,0 +1,75 @@
+.language-picker {
+    flex: none;
+    color: #0b132b;
+    letter-spacing: normal;
+}
+
+.language-picker button.language-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 3px;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: 700 .9375rem/1.6 var(--sans);
+    cursor: pointer;
+}
+
+.language-toggle bdi { font-family: var(--arabic); }
+.language-picker button:focus-visible { outline: 3px solid #155e67; outline-offset: 2px; }
+.language-picker button:disabled { cursor: default; opacity: .6; }
+
+.language-panel {
+    box-sizing: border-box;
+    width: min(270px, 100vw - 64px);
+    max-height: calc(100dvh - 88px);
+    margin: 0;
+    position: fixed;
+    inset: auto;
+    padding: 12px;
+    border-radius: 18px;
+    border: 1px solid #e8dfd7;
+    color: #0b132b;
+    background: #fffaf4;
+    box-shadow: 0 12px 34px #14172a29;
+    color-scheme: light;
+}
+.language-panel::backdrop { background: rgb(16 22 39 / 18%); }
+.language-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+    font: 700 .9375rem/1.6 var(--sans);
+}
+.language-choices { display: grid; gap: 3px; }
+.language-choices button[lang] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 44px;
+    margin: 0;
+    padding: 5px 14px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: #0b132b;
+    font: 600 1rem/1.5 var(--sans);
+    cursor: pointer;
+}
+.language-choices button[lang="ar"] { font-family: var(--arabic); }
+.language-panel .language-label { padding: 3px 8px 10px; border-bottom: 1px solid #eaded2; }
+.language-panel .language-choices button { flex-direction: row-reverse; justify-content: flex-end; }
+.language-panel .language-choices button[aria-pressed="true"] { background: #ffead6; color: #ae3d00; justify-content: space-between; }
+.language-panel .language-choices button[lang="ar"] { order: -1; }
+.language-panel .language-choices button:hover { background: #ffefde; }
+
+@media (width <= 359px) {
+    .language-picker button.language-toggle { gap: 4px; padding: 0; font-size: .875rem; }
+    .language-toggle svg:last-child { display: none; }
+}

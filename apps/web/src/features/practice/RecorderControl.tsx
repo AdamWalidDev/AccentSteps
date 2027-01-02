@@ -1,3 +1,4 @@
+import { useLanguage } from "../../language"
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react"
 import CoachFox from "./CoachFox"
 import { microphoneBarHeights, startMicrophoneWaveform } from "./microphoneWaveform"
@@ -40,6 +41,7 @@ function clock(seconds: number) {
 }
 
 export function RecordingTimer({ maxSeconds }: { maxSeconds: number }) {
+    const { t } = useLanguage()
     const [seconds, setSeconds] = useState(0)
 
     useEffect(() => {
@@ -51,7 +53,7 @@ export function RecordingTimer({ maxSeconds }: { maxSeconds: number }) {
     }, [])
 
     return (
-        <span className="recording-timer" role="timer" aria-label="Recording time">
+        <span className="recording-timer" dir="ltr" role="timer" aria-label={t("Recording time", "وقت التسجيل")}>
             {clock(seconds)} / {clock(maxSeconds)}
         </span>
     )
@@ -118,6 +120,7 @@ type MobileReviewProps = Pick<ControlProps, "cue" | "stream" | "maxSeconds" | "o
 
 // Keep the same two rows and fixed action slots as the scored player.
 export function MobileRetake({ cue, stream, maxSeconds, onStop, onCancel, uploadsEnabled, takeNumber }: MobileReviewProps) {
+    const { t } = useLanguage()
     const stopButton = useRef<HTMLButtonElement>(null)
     const cancelButton = useRef<HTMLButtonElement>(null)
 
@@ -128,10 +131,10 @@ export function MobileRetake({ cue, stream, maxSeconds, onStop, onCancel, upload
     return (
         <>
             <div className="recording-review">
-                <h2 className="live-title">Recording</h2>
-                <span>Take {takeNumber}</span>
+                <h2 className="live-title">{t("Recording", "جارٍ التسجيل")}</h2>
+                <span>{t("Take", "المحاولة")} {takeNumber}</span>
             </div>
-            <div className="playback-row live-row">
+            <div className="playback-row live-row" dir="ltr">
                 <div className="live-mic"><MicrophoneIcon /></div>
                 <div className="recording-waveform" aria-hidden="true">
                     <LiveWaveform stream={stream} cancelButton={cancelButton} />
@@ -140,18 +143,18 @@ export function MobileRetake({ cue, stream, maxSeconds, onStop, onCancel, upload
             </div>
             <div className="recorder-actions has-recording">
                 <button type="button" ref={stopButton} className="start-recording stop-retake" {...pressFeedback}
-                    onClick={onStop} aria-label="Stop recording" aria-description={cue}>
+                    onClick={onStop} aria-label={t("Stop recording", "أوقف التسجيل")} aria-description={cue}>
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <rect x="4" y="4" width="16" height="16" rx="3" />
                     </svg>
-                    Stop
+                    {t("Stop", "إيقاف")}
                 </button>
                 <button type="button" ref={cancelButton} className="cancel-take" {...pressFeedback}
-                    onClick={onCancel} aria-label={uploadsEnabled ? "Cancel take (won’t use a check)" : undefined}>
+                    onClick={onCancel} aria-label={uploadsEnabled ? t("Cancel take (won’t use a check)", "إلغاء التسجيل (لن يُخصم تقييم)") : undefined}>
                     <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
                         <path d="M4 4l10 10M14 4 4 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                     </svg>
-                    Cancel take
+                    {t("Cancel take", "إلغاء التسجيل")}
                 </button>
             </div>
         </>
@@ -162,14 +165,15 @@ export default function RecorderControl({
     retake, cue, listeningCard, status, stream, onStart, onStop, onCancel, uploadsEnabled, maxSeconds, preview, action,
     preparingCheck, check, children,
 }: ControlProps) {
+    const { t } = useLanguage()
     const pill = useRef<HTMLButtonElement>(null)
     const cancelButton = useRef<HTMLButtonElement>(null)
     const fox = useRef<SVGSVGElement>(null)
     const waveOrigin = useRef<DOMRect | undefined>(undefined)
     const caption = useRef<HTMLDivElement>(null)
-    const checkLabel = preview && preparingCheck ? "Preparing check…"
-        : action === "recover" ? "Get result" : action === "retry" ? "Retry check" : "Check pronunciation"
-    const checking = action === "recover" ? "Getting your result" : "Checking your take"
+    const checkLabel = preview && preparingCheck ? t("Preparing check…", "جارٍ تجهيز التقييم…")
+        : action === "recover" ? t("Get result", "عرض النتيجة") : action === "retry" ? t("Retry check", "أعِد التقييم") : t("Check pronunciation", "قيّم نطقي")
+    const checking = action === "recover" ? t("Getting your result", "جارٍ استرجاع النتيجة") : t("Checking your take", "جارٍ تقييم نطقك")
     const state = preview ? "preview" : status
     const starting = status === "starting"
     const recording = status === "recording"
@@ -214,13 +218,13 @@ export default function RecorderControl({
                     <div ref={caption} className="recorder-caption">
                         {preview || (recording ? (
                             <>
-                                {cue ? <strong id="retake-cue">{cue}</strong> : <strong>I’m listening</strong>}
+                                {cue ? <strong id="retake-cue">{cue}</strong> : <strong>{t("I’m listening", "أستمع إليك")}</strong>}
                                 <RecordingTimer maxSeconds={maxSeconds} />
                             </>
                         ) : (
                             <>
                                 <strong role="status">
-                                    {analysing ? checking : starting ? "Speak when the timer starts" : "Ready when you are!"}
+                                    {analysing ? checking : starting ? t("Speak when the timer starts", "تكلّم عندما يبدأ المؤقّت") : t("Ready when you are!", "ابدأ عندما تكون جاهزًا!")}
                                 </strong>
                                 {analysing || starting ? (
                                     <span className="coach-dots" aria-hidden="true"><i /><i /><i /></span>
@@ -244,8 +248,8 @@ export default function RecorderControl({
                     if (event.repeat && event.key === "Enter") event.preventDefault()
                 }}
                 aria-describedby={preview ? "check-cost" : recording && cue ? "retake-cue" : undefined}
-                aria-label={preview ? checkLabel : starting ? "Starting microphone"
-                    : recording ? "Stop recording" : analysing ? "Analyzing recording" : "Start recording"}>
+                aria-label={preview ? checkLabel : starting ? t("Starting microphone", "جارٍ تشغيل الميكروفون")
+                    : recording ? t("Stop recording", "أوقف التسجيل") : analysing ? t("Analyzing recording", "جارٍ تحليل التسجيل") : t("Start recording", "ابدأ التسجيل")}>
                 {preview || analysing ? (
                     <span className="pill-check" aria-hidden="true">
                         <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -257,12 +261,12 @@ export default function RecorderControl({
                 ) : starting || recording ? (
                     <span className="pill-recording" aria-hidden="true">
                         <LiveWaveform stream={stream} fox={fox} cancelButton={cancelButton} />
-                        <span className="pill-stop">{starting ? "Starting…" : "Stop"}</span>
+                        <span className="pill-stop">{starting ? t("Starting…", "نبدأ…") : t("Stop", "إيقاف")}</span>
                     </span>
                 ) : (
                     <span className="pill-start" aria-hidden="true">
                         <MicrophoneIcon />
-                        <span>Start recording</span>
+                        <span>{t("Start recording", "ابدأ التسجيل")}</span>
                     </span>
                 )}
                 {analysing && (
@@ -280,7 +284,7 @@ export default function RecorderControl({
                     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                         <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
                     </svg>
-                    Cancel take{uploadsEnabled && " (won’t use a check)"}
+                    {uploadsEnabled ? t("Cancel take (won’t use a check)", "إلغاء التسجيل (لن يُخصم تقييم)") : t("Cancel take", "إلغاء التسجيل")}
                 </button>
             )}
             {children}

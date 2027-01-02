@@ -1,3 +1,5 @@
+import { LanguagePicker } from "../../LanguagePicker"
+import { useLanguage } from "../../language"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import CoachFox from "../practice/CoachFox"
 import "./PocketLogin.css"
@@ -9,6 +11,7 @@ type Props = {
 }
 
 export default function PocketCard({ title, phase, children }: Props) {
+    const { t } = useLanguage()
     const heading = useRef<HTMLHeadingElement>(null)
     const [focus, setFocus] = useState<"email" | "password" | null>(null)
     const [gaze, setGaze] = useState(0)
@@ -35,7 +38,8 @@ export default function PocketCard({ title, phase, children }: Props) {
                 onBlur={() => setFocus(null)}>
                 <header className="pocket-header">
                     <img src="/images/accentsteps-wordmark.svg" alt="AccentSteps" width="184" height="32" />
-                    <span>Beta</span>
+                    <span>{t("Beta", "تجريبي")}</span>
+                    <LanguagePicker disabled={phase === "pending" || phase === "success"} />
                 </header>
                 <div className="pocket-stage" aria-hidden="true">
                     <CoachFox pose={pose} pocket gaze={gaze} />

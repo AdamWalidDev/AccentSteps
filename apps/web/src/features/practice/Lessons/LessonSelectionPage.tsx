@@ -8,6 +8,9 @@ import SessionRecap from "./SessionRecap";
 import type { PracticeSession, SoundFocus } from "./practiceSession";
 import { passages, type Passage } from "../passage";
 import { useDesktopLayout } from "../useDesktopLayout";
+import { useLanguage } from "../../../language";
+import { LanguagePicker } from "../../../LanguagePicker";
+import { lessonTitle, levelName } from "../../../locale";
 
 type LessonSelectionPageProps = {
   menu: PracticeNavigation["menu"];
@@ -36,6 +39,7 @@ export default function LessonSelectionPage({
   onDifficultyChange,
   onStartPractice,
 }: LessonSelectionPageProps) {
+  const { language, t } = useLanguage();
   const wide = useDesktopLayout();
   const compact = !wide || !!session;
   const showFeaturedHeading = !wide && !session;
@@ -73,12 +77,14 @@ export default function LessonSelectionPage({
         <img
           className="lesson-accent-indicator"
           src="/images/us-flag.svg"
-          alt={wide ? "" : "American English"}
+          alt={wide ? "" : t("American English", "الإنجليزية الأمريكية")}
           width="30"
           height="20"
         />
-        {wide && daily && <button type="button" className="pip-browse" onClick={browseLessons}>All lessons</button>}
-        {wide ? <span>American English</span> : (
+        {wide && <span>{t("American English", "الإنجليزية الأمريكية")}</span>}
+        {wide && daily && <button type="button" className="pip-browse" onClick={browseLessons}>{t("All lessons", "كل الدروس")}</button>}
+        <LanguagePicker />
+        {!wide && (
           <MobileMenu menu={menu} account={account} onPassage={onStartPractice}
             onLessons={daily ? () => menu.leave(() => requestAnimationFrame(browseLessons)) : undefined} />
         )}
@@ -94,54 +100,39 @@ export default function LessonSelectionPage({
         )}
         {daily}
         <header className="lesson-intro">
-          {!session && !daily && <p className="lesson-eyebrow">YOUR DAILY PRACTICE</p>}
-          <h1 tabIndex={daily ? -1 : undefined}>Choose your lesson</h1>
+          {!session && !daily && <p className="lesson-eyebrow">{t("YOUR DAILY PRACTICE", "تدريبك اليومي")}</p>}
+          <h1 tabIndex={daily ? -1 : undefined}>{t("Choose your lesson", "اختر درسك")}</h1>
           {session && recapHidden && (
             <button type="button" className="recap-restore" onClick={() => toggleRecap(false)}>
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor"
                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M3 8a7.4 7.4 0 1 1 .8 6M2.5 3.5V8h4.8M10 6v4l2.8 2" />
               </svg>
-              Show recap
+              {t("Show recap", "عرض الملخص")}
             </button>
           )}
-          {!session && !daily && <p className="lesson-greeting">A little practice, every day.</p>}
+          {!session && !daily && <p className="lesson-greeting">{t("A little practice, every day.", "تدرّب قليلًا كل يوم.")}</p>}
           {!session && !daily && wide && <CoachFox pose="ready" />}
         </header>
         {children}
-        <div className="difficulty-filters" role="group" aria-label="Filter by difficulty">
+        <div className="difficulty-filters" role="group" aria-label={t("Filter by difficulty", "اختر مستوى الصعوبة")}>
           <button
             type="button"
-            aria-label="All levels"
+            aria-label={t("All levels", "كل المستويات")}
             aria-pressed={selectedDifficulty === null}
             onClick={() => onDifficultyChange(null)}
           >
-            {compact ? "All" : "All levels"}
+            {compact ? t("All", "الكل") : t("All levels", "كل المستويات")}
           </button>
-          <button
-            type="button"
-            aria-pressed={selectedDifficulty === "Beginner"}
-            onClick={() => onDifficultyChange("Beginner")}
-          >
-            Beginner
-          </button>
-          <button
-            type="button"
-            aria-pressed={selectedDifficulty === "Intermediate"}
-            onClick={() => onDifficultyChange("Intermediate")}
-          >
-            Intermediate
-          </button>
-          <button
-            type="button"
-            aria-pressed={selectedDifficulty === "Advanced"}
-            onClick={() => onDifficultyChange("Advanced")}
-          >
-            Advanced
-          </button>
+          {(["Beginner", "Intermediate", "Advanced"] as const).map(level => (
+            <button key={level} type="button" aria-pressed={selectedDifficulty === level}
+              onClick={() => onDifficultyChange(level)}>
+              {levelName(level, language)}
+            </button>
+          ))}
         </div>
         <section className="passages">
-          {showFeaturedHeading && cards.length > 0 && <h2>Featured lesson</h2>}
+          {showFeaturedHeading && cards.length > 0 && <h2>{t("Featured lesson", "درس مميّز")}</h2>}
           {cards.map((passage, index) => (
             <LessonCard
               key={passage.id}
@@ -155,15 +146,16 @@ export default function LessonSelectionPage({
           ))}
           {remainingPassages.length > 0 && (
             <section className="more-lessons" aria-labelledby="more-lessons-title">
-              <h2 id="more-lessons-title">More lessons</h2>
+              <h2 id="more-lessons-title">{t("More lessons", "المزيد من الدروس")}</h2>
               <ul className="more-lessons-list">
                 {remainingPassages.map((passage) => {
+                  const title = lessonTitle(passage.title, language);
                   return (
                     <li key={passage.id}>
                       <button
                         type="button"
                         className="lesson-row"
-                        aria-label={`Practise passage: ${passage.title}`}
+                        aria-label={t(`Practise passage: ${title}`, `تدرّب على نص «${title}»`)}
                         onClick={() => onStartPractice(passage.id)}
                       >
                         <img
@@ -174,7 +166,7 @@ export default function LessonSelectionPage({
                           height="64"
                         />
                         <span className="lesson-row-copy">
-                          <span className="lesson-row-title">{passage.title}</span>
+                          <span className="lesson-row-title">{title}</span>
                           <span className="lesson-row-meta">
                             <LessonMeta passage={passage} />
                           </span>
@@ -203,7 +195,8 @@ export default function LessonSelectionPage({
         </section>
         {onRetryDaily && (
           <div className="pip-error" aria-live="polite">
-            Today’s practice is unavailable. <button type="button" onClick={onRetryDaily}>Try again</button>
+            {t("Today’s practice is unavailable.", "تعذّر تحميل تدريب اليوم.")}{" "}
+            <button type="button" onClick={onRetryDaily}>{t("Try again", "حاول مرة أخرى")}</button>
           </div>
         )}
       </main>
@@ -212,12 +205,14 @@ export default function LessonSelectionPage({
 }
 
 function LessonMeta({ passage, wide = false }: { passage: Passage; wide?: boolean }) {
+  const { language, t } = useLanguage();
+  const level = levelName(passage.difficulty, language);
   const count = passage.text.match(/\S+/g)?.length ?? 0;
   return (
     <>
       {wide && <LevelIcon difficulty={passage.difficulty} />}
-      {wide ? <span className="lesson-level">{passage.difficulty}</span> : passage.difficulty}
-      {" "}<span aria-hidden="true">·</span> {count} {count === 1 ? "word" : "words"}
+      {wide ? <span className="lesson-level">{level}</span> : level}
+      {" "}<span aria-hidden="true">·</span> {count} {t(count === 1 ? "word" : "words", "كلمة")}
     </>
   );
 }
@@ -239,6 +234,8 @@ type LessonCardProps = {
 };
 
 function LessonCard({ passage, wide, heading: Heading, showExcerpt, featured, onStartPractice }: LessonCardProps) {
+  const { language, t } = useLanguage();
+  const title = lessonTitle(passage.title, language);
   return (
     <article className="lesson-card">
       <img className="lesson-card-image" src={`/images/${passage.image}`} alt="" />
@@ -247,21 +244,21 @@ function LessonCard({ passage, wide, heading: Heading, showExcerpt, featured, on
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="m12 1 3.25 7.3 7.75.9-5.8 5.5 1.55 7.85L12 18.5l-6.75 4.05L6.8 14.7 1 9.2l7.75-.9z" />
           </svg>
-          Featured
+          {t("Featured", "مميّز")}
         </span>
       )}
-      <Heading>{passage.title}</Heading>
+      <Heading>{title}</Heading>
       <p className="lesson-card-meta">
         <LessonMeta passage={passage} wide={wide} />
       </p>
-      <p className="lesson-preview">{showExcerpt ? excerpt(passage.text) : passage.text}</p>
+      <p className="lesson-preview" lang="en" dir="ltr">{showExcerpt ? excerpt(passage.text) : passage.text}</p>
       <button
         type="button"
         className="practise-passage"
-        aria-label={`Practise passage: ${passage.title}`}
+        aria-label={t(`Practise passage: ${title}`, `تدرّب على نص «${title}»`)}
         onClick={() => onStartPractice(passage.id)}
       >
-        Practise passage
+        {t("Practise passage", "تدرّب على النص")}
         {wide && (
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

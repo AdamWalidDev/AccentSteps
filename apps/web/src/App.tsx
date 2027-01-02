@@ -1,3 +1,5 @@
+import { useLanguage } from './language'
+import { isolate } from './locale'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getCurrentUser, logout, type CurrentUser } from './features/auth/auth'
 import LoginForm from './features/auth/LoginForm'
@@ -35,7 +37,11 @@ function readGuestMode() {
 
 export default function App() {
 	const [user, setUser] = useState<CurrentUser | null>()
-	const [authError, setAuthError] = useState('')
+	const { t } = useLanguage()
+	const [error, setAuthError] = useState<"session" | "signOut" | "">("")
+	const authError = error === "session"
+		? t("Couldn’t check your session. Refresh to retry.", "تعذّر التحقق من جلستك. حدّث الصفحة للمحاولة مجددًا.")
+		: error === "signOut" ? t("Couldn’t sign out. Please try again.", "تعذّر تسجيل الخروج. حاول مرة أخرى.") : ""
 	const [signingOut, setSigningOut] = useState(false)
 	const [invitation, setInvitation] = useState(() => readInvitation(window.location.hash))
 	const [signInEmail, setSignInEmail] = useState('')
@@ -70,7 +76,7 @@ export default function App() {
 				if (active) setUser(current)
 			})
 			.catch(() => {
-				if (active) setAuthError('Couldn’t check your session. Refresh to retry.')
+				if (active) setAuthError("session")
 			})
 
 		return () => { active = false }
@@ -100,7 +106,7 @@ export default function App() {
 			setUser(null)
 			setGuestMode(false)
 		} catch {
-			setAuthError('Couldn’t sign out. Please try again.')
+			setAuthError("signOut")
 		} finally {
 			setSigningOut(false)
 		}
@@ -162,11 +168,11 @@ export default function App() {
 		window.scrollTo(0, 0)
 	}
 
-	const guestLabel = user ? "Continue to account" : "Sign in"
+	const guestLabel = user ? t("Continue to account", "الانتقال إلى حسابك") : t("Sign in", "تسجيل الدخول")
 	const account: AccountAction | undefined = uploadsConfigured && guestMode
 		? { label: guestLabel, run: leaveGuestMode }
 		: user && !signingOut
-			? { label: "Sign out", run: signOut }
+			? { label: t("Sign out", "تسجيل الخروج"), run: signOut }
 			: undefined
 
 	return (
@@ -176,10 +182,10 @@ export default function App() {
 				{authError && <p role="alert">{authError}</p>}
 				{uploadsConfigured && guestMode && (
 					<div className="account-bar guest-account">
-						{trial ? <p>Guest practice · One free check on “A rainy day”. Other lessons stay local.</p> : (
+						{trial ? <p>{t("Guest practice · One free check on “A rainy day”. Other lessons stay local.", "تدرّب كضيف واحصل على تقييم مجاني واحد لنص «يوم ممطر». تبقى تسجيلات الدروس الأخرى على جهازك.")}</p> : (
 							<>
-								<p>Guest practice: recordings stay in your browser.</p>
-								<button type="button" onClick={startTrial}>Try a free pronunciation check</button>
+								<p>{t("Guest practice: recordings stay in your browser.", "تتدرّب كضيف. تبقى تسجيلاتك في متصفحك.")}</p>
+								<button type="button" onClick={startTrial}>{t("Try a free pronunciation check", "جرّب تقييم النطق مجانًا")}</button>
 							</>
 						)}
 						{wide && <button type="button" onClick={leaveGuestMode}>{guestLabel}</button>}
@@ -187,16 +193,16 @@ export default function App() {
 				)}
 				{user && !guestMode && (
 					<div className="account-bar">
-						<span role="status">{user.email ? `Signed in as ${user.email}` : 'Signed in'}</span>{' '}
+						<span role="status">{user.email ? t(`Signed in as ${user.email}`, `سجّلت الدخول باسم ${isolate(user.email)}`) : t("Signed in", "تم تسجيل الدخول")}</span>{' '}
 						{wide && <button type="button" onClick={signOut} disabled={signingOut}>
-							{signingOut ? 'Signing out…' : 'Sign out'}
+							{signingOut ? t("Signing out…", "جارٍ تسجيل الخروج…") : t("Sign out", "تسجيل الخروج")}
 						</button>}
 						{user.isAdmin && !signingOut && <PracticeSummary />}
 						{user.isAdmin && !signingOut && <InviteBetaTester />}
 						{countPractice && (
 							<p className="practice-notice">
-								Daily counts on your beta account cover recording starts and completions, local and guided retakes,
-								checks, example plays and comparisons offered and played. These counts contain no audio.
+								{t("Daily counts on your beta account cover recording starts and completions, local and guided retakes, checks, example plays and comparisons offered and played. These counts contain no audio.",
+									"نحصي يوميًا عدد مرات بدء التسجيل وإكماله وإعادته محليًا أو بتوجيه، والتقييمات وتشغيل الأمثلة وعرض المقارنات وتشغيلها. لا تشمل هذه الإحصاءات أي صوت.")}
 							</p>
 						)}
 					</div>

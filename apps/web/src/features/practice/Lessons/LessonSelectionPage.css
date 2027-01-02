@@ -42,7 +42,7 @@
   background: #fff8ee;
   color: #09152b;
   color-scheme: light;
-  text-align: left;
+  text-align: start;
 }
 
 .lesson-selection .lesson-intro {
@@ -111,7 +111,7 @@
   background: white;
   color: #09152b;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -185,6 +185,7 @@
 }
 
 .lesson-selection .lesson-preview {
+  text-align: left;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -253,7 +254,29 @@
   line-clamp: 3;
 }
 
+:root[dir="rtl"] .lesson-selection :is(.lesson-intro > h1, .lesson-card h2, .lesson-card h3, .lesson-row-title) {
+  font-family: var(--arabic);
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+
+:root[dir="rtl"] .lesson-selection :is(.practise-passage, .lesson-row) > svg { transform: scaleX(-1); }
+
 @media (width < 800px) {
+  .lesson-selection-page .lesson-selection-header {
+    gap: 10px;
+    padding-inline: 14px;
+  }
+
+  .lesson-selection-header .lesson-brand:first-child {
+    width: min(39vw, 155px);
+    margin: 0;
+  }
+
+  .lesson-selection-header .lesson-accent-indicator { margin-inline-end: auto; }
+
+  :root[dir="rtl"] .lesson-card-image { transform: scaleX(-1); }
+
   .lesson-selection {
     padding-inline: clamp(14px, 4.35vw, 20px);
     gap: 12px;
