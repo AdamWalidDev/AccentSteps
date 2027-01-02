@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { getToken } from "../../auth/auth"
 import { passages, type Passage } from "../passage"
+import { useLanguage } from "../../../language"
+import { isolate } from "../../../locale"
 
 type Recommendation = {
     practiceDate: string
@@ -46,11 +48,16 @@ function offset() {
 }
 
 export function useDailyPractice(enabled: boolean, onLessons: boolean, dailyDate?: string) {
+    const { t } = useLanguage()
     const [plan, setPlan] = useState<DailyPlan>()
     const atHome = onLessons && (!dailyDate || dailyDate !== plan?.practiceDate)
     const [failed, setFailed] = useState(false)
     const [attempt, setAttempt] = useState(0)
-    const [saveError, setSaveError] = useState("")
+    const [saveIssue, setSaveIssue] = useState<"newDay" | { word: string }>()
+    const saveError = !saveIssue ? "" : saveIssue === "newDay"
+        ? t("A new day has started. Return home for today’s practice.", "بدأ يوم جديد. عُد إلى الصفحة الرئيسية لتدريب اليوم.")
+        : t(`Couldn’t save your progress on “${saveIssue.word}”. You can keep practising.`,
+            `تعذّر حفظ تقدّمك في كلمة ${isolate(saveIssue.word)}. يمكنك مواصلة التدريب.`)
     const pending = useRef(new Map<string, AbortController>())
 
     useEffect(() => {
@@ -90,7 +97,7 @@ export function useDailyPractice(enabled: boolean, onLessons: boolean, dailyDate
                     return { ...next, words: next.words.map(word => done.includes(word.wordId)
                         ? { ...word, completed: true } : word) }
                 })
-                setSaveError("")
+                setSaveIssue(undefined)
                 setFailed(false)
             } catch {
                 if (signal.aborted) return
@@ -123,7 +130,7 @@ export function useDailyPractice(enabled: boolean, onLessons: boolean, dailyDate
             })
             if (signal.aborted) return
             if (response.status === 409) {
-                setSaveError("A new day has started. Return home for today’s practice.")
+                setSaveIssue("newDay")
                 return
             }
             if (!response.ok) throw new Error("Could not save practice")
@@ -131,9 +138,9 @@ export function useDailyPractice(enabled: boolean, onLessons: boolean, dailyDate
                 ...current,
                 words: current.words.map(item => item.wordId === word.wordId ? { ...item, completed: true } : item),
             } : current)
-            setSaveError("")
+            setSaveIssue(undefined)
         } catch {
-            if (!signal.aborted) setSaveError("Couldn’t save your progress on “" + word.word + "”. You can keep practising.")
+            if (!signal.aborted) setSaveIssue({ word: word.word })
         } finally {
             if (!signal.aborted) pending.current.delete(word.wordId)
         }

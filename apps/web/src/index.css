@@ -116,3 +116,13 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+:root {
+  --arabic: 'Noto Sans Arabic', 'Geeza Pro', Tahoma, Arial, sans-serif;
+}
+:root[dir="rtl"] {
+  --sans: var(--arabic);
+  --heading: var(--arabic);
+  letter-spacing: normal;
+}
+:root[dir="rtl"] :is(h1, h2, h3, button):lang(ar) { letter-spacing: normal; }

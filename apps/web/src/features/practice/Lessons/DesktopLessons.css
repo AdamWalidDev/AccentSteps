@@ -6,6 +6,7 @@
 
   .lesson-selection-header {
     gap: 10px;
+    padding-block: 10px;
     font-size: .875rem;
     font-weight: 600;
   }
@@ -13,7 +14,7 @@
   .lesson-selection-header .lesson-accent-indicator {
     width: 24px;
     height: 16px;
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 
   .lesson-selection {
@@ -83,7 +84,7 @@
     content: "";
     position: absolute;
     top: calc(50% - 6px);
-    right: -7px;
+    inset-inline-end: -7px;
     width: 12px;
     height: 12px;
     transform: rotate(45deg);
@@ -91,6 +92,8 @@
     border: solid #e2dacf;
     border-width: 1px 1px 0 0;
   }
+
+  :root[dir="rtl"] .lesson-greeting::after { transform: rotate(225deg); }
 
   .lesson-selection .difficulty-filters {
     gap: clamp(8px, 1.2vw, 16px);
@@ -139,7 +142,8 @@
 
   .lesson-featured {
     position: absolute;
-    inset: 14px auto auto 14px;
+    top: 14px;
+    inset-inline-start: 14px;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -247,7 +251,7 @@
 }
 
 @media (min-width: 800px) and (height < 710px) {
-  .lesson-selection-header { padding-block: 8px; }
+  .lesson-selection-header { padding-block: 2px; }
   .lesson-selection { padding-bottom: 8px; }
   .lesson-selection .lesson-intro > h1 { font-size: 34px; }
   .lesson-intro .coach-fox { width: 62px; }

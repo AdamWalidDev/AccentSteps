@@ -1,3 +1,4 @@
+import { useLanguage } from "../../language"
 import type { PracticeNavigation } from "./usePracticeNavigation"
 
 function showDiscardDialog(dialog: HTMLDialogElement | null) {
@@ -5,6 +6,7 @@ function showDiscardDialog(dialog: HTMLDialogElement | null) {
 }
 
 export default function DiscardDialog({ discard, word }: { discard: PracticeNavigation["discard"]; word?: boolean }) {
+	const { t } = useLanguage()
 	if (!discard) return null
 	return (
 		<dialog
@@ -22,11 +24,13 @@ export default function DiscardDialog({ discard, word }: { discard: PracticeNavi
 					strokeWidth="5" strokeLinecap="round" aria-hidden="true">
 					<path d="M4 14v4M12 9v14M20 4v24M28 12v8" />
 				</svg>
-				<h2 id="discard-title">Discard this recording?</h2>
-				<p id="discard-description">You’ll lose this take if you leave this {word ? "word" : "passage"}.</p>
-				<button type="submit" className="keep-recording">Keep recording</button>
+				<h2 id="discard-title">{t("Discard this recording?", "هل تريد حذف هذا التسجيل؟")}</h2>
+				<p id="discard-description">{word
+					? t("You’ll lose this take if you leave this word.", "ستفقد هذا التسجيل إذا تركت هذه الكلمة.")
+					: t("You’ll lose this take if you leave this passage.", "ستفقد هذا التسجيل إذا تركت هذا النص.")}</p>
+				<button type="submit" className="keep-recording">{t("Keep recording", "متابعة التسجيل")}</button>
 				<button type="button" className="discard-recording" onClick={discard.leave}>
-					Discard recording
+					{t("Discard recording", "حذف التسجيل")}
 				</button>
 			</form>
 		</dialog>

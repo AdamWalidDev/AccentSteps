@@ -1,0 +1,31 @@
+/* Arabic controls follow the page. Audio timelines always advance left to right. */
+:root[dir="rtl"] .recorder-caption::before {
+    left: auto;
+    right: -8px;
+    transform: rotate(225deg);
+}
+
+:root[dir="rtl"] .example-controls:not(.expanded) {
+    margin-left: 0;
+    margin-right: auto;
+}
+
+:root[dir="rtl"] .main-content .listen-example { min-inline-size: 0; }
+:root[dir="rtl"] .recording-review [role="status"] { margin-left: 0; margin-right: auto; }
+:root[dir="rtl"] .recording-privacy[open],
+:root[dir="rtl"] .main-content .play-word { text-align: start; }
+
+:root[dir="rtl"] .recorder-navigation { order: 1; }
+:root[dir="rtl"] .recorder-navigation button { font-family: inherit; }
+:root[dir="rtl"] .recorder-section .assessment-note { line-height: 1.65; }
+:root[dir="rtl"] .recorder-caption { line-height: 1.4; }
+:root[dir="rtl"] #retake-cue { line-height: 1.35; }
+:root[dir="rtl"] .pill-recording .live-waveform { left: auto; right: 6%; }
+:root[dir="rtl"] .pill-stop {
+    left: 6%;
+    right: auto;
+    padding-left: 0;
+    padding-right: 6%;
+    border-left: none;
+    border-right: 1px solid rgb(255 255 255 / 84%);
+}

@@ -1,3 +1,4 @@
+import type { RecorderMessage } from "./recorderMessage"
 import type { WordScore } from "./PassageRecorder"
 
 export const maxRecordingSeconds = 60
@@ -47,8 +48,7 @@ export function startRecording(recorder: MediaRecorder, onComplete: (audio: Blob
 
 export type CheckAction = "check" | "recover" | "retry"
 
-type AssessmentResult = {
-    message: string
+type AssessmentResult = RecorderMessage & {
     assessment: { words: WordScore[] } | null
     canRetry?: boolean
     exhausted?: boolean
@@ -78,12 +78,14 @@ type CheckRequest = {
 
 const tooLarge = {
     message: "No check used. This recording is over 5 MiB. You can replay it or record a shorter take.",
+    arabic: "لم يُخصم أي تقييم. يتجاوز حجم التسجيل 5 ميبيبايت. يمكنك الاستماع إليه أو تسجيل مقطع أقصر.",
     assessment: null, canRetry: false,
 }
 
 function interrupted(): AssessmentResult {
     return {
         message: "We couldn’t confirm your check. Select “Get result” to see if it went through.",
+        arabic: "تعذّر تأكيد التقييم. اضغط على «عرض النتيجة» للتحقّق من وصول التسجيل.",
         assessment: null, next: "recover",
     }
 }
@@ -99,6 +101,7 @@ export async function requestAssessment(
             if (response.status === 404) {
                 return {
                     message: "We couldn’t find this check. You can submit the same take again.",
+                    arabic: "لم نجد هذا التقييم. يمكنك إرسال التسجيل نفسه مجددًا.",
                     assessment: null, next: "check",
                 }
             }
@@ -138,38 +141,51 @@ async function readResult(response: Response): Promise<AssessmentResult> {
     if (response.status === 401 || response.status === 403) {
         return {
             message: "We couldn’t verify your account. You can still play your take or record again.",
+            arabic: "تعذّر التحقّق من حسابك. يمكنك الاستماع إلى تسجيلك أو التسجيل من جديد.",
             assessment: null,
         }
     }
     if (response.status === 202) {
         return {
             message: "Your check is still running. Get the result in a moment.",
+            arabic: "التقييم قيد التنفيذ. اضغط على «عرض النتيجة» بعد قليل.",
             assessment: null, accepted: true, next: "recover",
         }
     }
     if (response.status === 410) {
         return {
             message: "Your check went through, but the result is no longer available. You can still play your take.",
+            arabic: "تمّ التقييم وانتهت صلاحية النتيجة. لا يزال بإمكانك الاستماع إلى تسجيلك.",
             assessment: null, accepted: true,
         }
     }
     if (response.status === 409) {
-        return { message: "This take doesn’t match the original check. No extra check used.", assessment: null }
+        return {
+            message: "This take doesn’t match the original check. No extra check used.",
+            arabic: "هذا التسجيل لا يطابق التسجيل الأصلي. لم يُخصم تقييم إضافي.",
+            assessment: null,
+        }
     }
 
     if (response.status === 413) return tooLarge
     if (response.status === 422) {
         return {
             message: `No check used. This take is too long. Record again and stop within ${maxRecordingSeconds} seconds.`,
+            arabic: `لم يُخصم أي تقييم. التسجيل طويل جدًا. سجّل من جديد وتوقّف خلال ${maxRecordingSeconds} ثانية.`,
             assessment: null, canRetry: false,
         }
     }
     if (response.status === 400 || response.status === 415) {
-        return { message: "No new check used. We couldn’t read the audio. Please record another take.", assessment: null }
+        return {
+            message: "No new check used. We couldn’t read the audio. Please record another take.",
+            arabic: "لم يُخصم تقييم جديد. تعذّرت قراءة التسجيل. سجّل من جديد.",
+            assessment: null,
+        }
     }
     if (response.status === 429) {
         return {
             message: "You’ve used all 10 pronunciation checks for today. You can still listen to your recording. Checks reset at midnight UTC.",
+            arabic: "استخدمت تقييماتك العشرة لهذا اليوم. يمكنك الاستماع إلى تسجيلك. يتجدّد رصيدك عند منتصف الليل بالتوقيت العالمي المنسّق.",
             assessment: null,
             canRetry: false,
             exhausted: true,

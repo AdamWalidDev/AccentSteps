@@ -1,3 +1,4 @@
+import { useLanguage } from "../../language"
 import { useState } from "react"
 
 type Props = {
@@ -8,6 +9,7 @@ type Props = {
 }
 
 export default function PocketPassword({ name, label, disabled, creating = false }: Props) {
+    const { t } = useLanguage()
     const [revealed, setRevealed] = useState(false)
     const visible = revealed && !disabled
     const id = "pocket-" + name
@@ -19,10 +21,11 @@ export default function PocketPassword({ name, label, disabled, creating = false
             }}>
                 <input id={id} name={name} type={visible ? "text" : "password"}
                     autoComplete={creating ? "new-password" : "current-password"}
-                    placeholder={creating ? undefined : "Your password"} required disabled={disabled}
+                    placeholder={creating ? undefined : t("Your password", "أدخل كلمة المرور")} dir="auto" required disabled={disabled}
                     minLength={creating ? 6 : undefined} maxLength={creating ? 256 : undefined}
                     aria-describedby={creating && name === "password" ? "password-hint" : undefined} />
-                <button type="button" className="pocket-eye" aria-label={`${visible ? "Hide" : "Show"} ${label.toLowerCase()}`}
+                <button type="button" className="pocket-eye" aria-label={t(`${visible ? "Hide" : "Show"} ${label.toLowerCase()}`,
+                    `${visible ? "إخفاء" : "إظهار"} ${label}`)}
                     disabled={disabled}
                     onMouseDown={event => {
                         // Safari does not always focus a clicked button.

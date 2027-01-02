@@ -1,4 +1,5 @@
 import { soundName } from "../coachingSound"
+import { useLanguage } from "../../../language"
 
 // Only highlight an identifiable spelling. A sound from an assessment may
 // occur in words outside the curated examples, or have no simple spelling.
@@ -21,8 +22,10 @@ export function FocusWord({ word, sound }: { word: string; sound: string | null 
 }
 
 export function FocusTitle({ sound }: { sound: string | null }) {
-    const name = sound === "θ" ? "soft “th”" : soundName(sound ?? undefined)
-    if (!name) return <>Word review</>
+    const { ar, language, t } = useLanguage()
+    const name = !ar && sound === "θ" ? "soft “th”" : soundName(sound ?? undefined, language)
+    if (!name) return <>{t("Word review", "مراجعة الكلمات")}</>
+    if (ar) return <>صوت <em>{name}</em></>
     const [prefix, letters] = name.split(/[“”]/)
     return <>The {prefix}‘<em>{letters}</em>’{!prefix && " sound"}</>
 }

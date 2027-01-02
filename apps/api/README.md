@@ -218,6 +218,14 @@ failure, **Retry check** explicitly resends the same take, passage and ID with
 daily check. It cannot reserve a new check, even after expiry. Simultaneous
 retries share that single attempt.
 
+## Coaching language
+
+`POST /feedback` accepts an optional `language` alongside `focusWord`.
+Omit it or use `"en"` for English. Use `"ar"` for a short tip in Modern
+Standard Arabic. Other language codes return HTTP 400 before quota is reserved.
+The target word and sound remain in American English. The language setting
+only changes the instructions for the tip. It has no effect on speech scoring.
+
 ## Daily beta limits
 
 Authenticated `GET /recordings/usage` returns the current account’s remaining
